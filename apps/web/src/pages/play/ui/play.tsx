@@ -7,9 +7,9 @@ import { MainMenu, PauseMenu, Results } from "~/widgets/menu";
 import { Minimap, Navigation } from "~/widgets/navigation";
 import { PadLayer } from "~/features/game-controls";
 import { startEvent } from "~/entities/event";
+import { useUpdateNotice } from "./update-notice";
 
-export default function Play({ children }: { children: ReactNode }) {
-  const phase = useGame((s) => s.phase);
+function useWorldReady() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -38,6 +38,13 @@ export default function Play({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  return open;
+}
+
+export default function Play({ children }: { children: ReactNode }) {
+  const phase = useGame((s) => s.phase);
+  const open = useWorldReady();
+  const notice = useUpdateNotice(phase === "playing");
   if (!open)
     return (
       <>
@@ -50,6 +57,7 @@ export default function Play({ children }: { children: ReactNode }) {
       <Suspense fallback={<LoadingScreen />}>{children}</Suspense>
       {/* These hide themselves until needed; mounting early lets the map pre-render behind the menu. */}
       <Hud />
+      {(phase === "playing" || phase === "menu") && notice}
       {!onTrack && <Minimap />}
       {!onTrack && <Navigation />}
       <Radio />
@@ -58,6 +66,7 @@ export default function Play({ children }: { children: ReactNode }) {
       {phase === "menu" && <MainMenu onPlay={() => useGame.setState({ phase: "playing" })} onStart={startEvent} />}
       {phase === "paused" && (
         <PauseMenu
+          notice={notice}
           onResume={() => useGame.setState({ phase: "playing" })}
           onQuit={() => useGame.setState({ phase: "menu" })}
         />

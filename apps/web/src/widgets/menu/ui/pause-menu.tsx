@@ -1,30 +1,26 @@
+import type { ReactNode } from "react";
 import { restoreStreet, useDamage } from "@arraona/simulation";
 import { LANES, launch, onTrack, useGame } from "@arraona/shared";
 import { Dialog, Prompt, Wordmark } from "~/features/game-controls";
 import { leaveEvent, startEvent } from "~/entities/event";
 import { COMMON_SHEETS, Menu, type MenuItem } from "./menu";
 
-export function PauseMenu({ onResume, onQuit }: { onResume: () => void; onQuit: () => void }) {
+export function PauseMenu({
+  onResume,
+  onQuit,
+  notice,
+}: {
+  onResume: () => void;
+  onQuit: () => void;
+  notice: ReactNode;
+}) {
   const streetName = useGame((state) => state.streetName);
-  const eventId = useGame((state) => state.eventId);
   const intact = useDamage((state) => state.broken === 0);
-
-  const eventItems: MenuItem[] = eventId
-    ? [
-        { label: "Reiniciar prueba", run: () => startEvent(eventId) },
-        {
-          label: "Abandonar prueba",
-          run: () => {
-            leaveEvent();
-            onResume();
-          },
-        },
-      ]
-    : [];
+  const eventItems = useEventItems(onResume);
 
   return (
     <Dialog label="Pausa" className="ui bolt" onClose={onResume}>
-      <Wordmark className="wordmark wordmark-small" />
+      {notice ?? <Wordmark className="wordmark wordmark-small" />}
       <h1 className="bolt-title">Pausa</h1>
       <p className="tagline">{streetName}</p>
       <Menu
@@ -78,4 +74,20 @@ export function PauseMenu({ onResume, onQuit }: { onResume: () => void; onQuit: 
       </p>
     </Dialog>
   );
+}
+
+function useEventItems(onResume: () => void): MenuItem[] {
+  const eventId = useGame((state) => state.eventId);
+  return eventId
+    ? [
+        { label: "Reiniciar prueba", run: () => startEvent(eventId) },
+        {
+          label: "Abandonar prueba",
+          run: () => {
+            leaveEvent();
+            onResume();
+          },
+        },
+      ]
+    : [];
 }
