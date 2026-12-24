@@ -1,16 +1,8 @@
 import { Color, Euler, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
-import {
-  CHUNKS,
-  type PropType,
-  type Ring,
-  SIGN_VARIANT,
-  type Tree,
-  type WorldData,
-  chunkIndex,
-  sampleTerrain,
-} from "@arraona/shared";
+import { CHUNKS, type Ring, SIGN_VARIANT, type Tree, type WorldData, chunkIndex, sampleTerrain } from "@arraona/shared";
 import { platesOf } from "@arraona/engine";
 import type { Steps } from "@arraona/world";
+import { itemModel, itemTint } from "./appearance";
 import type { PropModels, TreeModel } from "./models";
 import { inShape, ShapeIndex, type Shape } from "./plane2d";
 
@@ -35,9 +27,6 @@ export const ANONYMOUS = 0xffff;
 
 /** By name: "tree:" and a model, "cards", "pit", or a kind of furniture. */
 export type CellProps = Map<string, Instances>;
-
-const CONTAINERS = ["#1d4f8c", "#d9a514", "#2c6b3c", "#5d6467"].map((c) => new Color(c));
-const CANOPIES = ["#e6dcc6", "#8f2f2a", "#2f5145", "#d8d4cb"].map((c) => new Color(c));
 
 const PIT_HALF = 0.55;
 const PIT_SIZES = [1, 0.8, 0.62] as const;
@@ -281,7 +270,7 @@ export function* placeProps(
     const own = prop++;
     // Ground draws manhole covers as decals.
     if (item.type === "manhole") continue;
-    const palette = item.type === "terrace_set" ? CANOPIES : CONTAINERS;
+    const model = itemModel(item.type, item.variant);
     const placed: Placement = {
       x: item.x,
       y: groundHeight(item.x, item.z),
@@ -292,8 +281,8 @@ export function* placeProps(
       phase: 0,
       variant: item.variant,
       prop: own,
-      tint: palette[item.variant % palette.length]!,
-      ...items[item.type]!,
+      tint: itemTint(item.type, item.variant),
+      ...items[model]!,
     };
     const post =
       item.type === "sign" || item.type === "sign_wall" ? world.props.posts?.[item.variant - SIGN_VARIANT] : undefined;
@@ -323,7 +312,7 @@ export function* placeProps(
     ) {
       // The median of Avinguda dels Paraires. Both arms belong to the same breakable post.
       add("paraires", { ...placed, yaw: 0.095, height: 9.6, radius: 5.9 });
-    } else add(item.type satisfies PropType, placed);
+    } else add(model, placed);
   }
   yield;
   const result: CellProps = new Map();

@@ -1,5 +1,6 @@
 import type { PropType } from "@arraona/shared";
 import type { HitMaterial } from "../collisions";
+import { chairFragments } from "./terrace";
 
 /** What flies about when something breaks. Particles only: nothing collides with them. */
 export type Bit = "glass" | "splinter" | "leaf" | "bark" | "soil" | "stone" | "litter" | "metal" | "water";
@@ -89,7 +90,11 @@ const BACK: PieceKind = {
   shapes: [box(0.88, 0.17, 0.025, [0, 0.64, 0.25])],
 };
 const SHARD: PieceKind = { model: "planter_shard", mass: 48, shapes: [box(0.29, 0.31, 0.05, [0, 0.36, 0.36])] };
-const TABLE: PieceKind = { model: "terrace_table", mass: 17, shapes: [pole(0.34, 0.02, 0.73), pole(0.2, 0.35, 0.36)] };
+const TABLE: PieceKind = {
+  model: "terrace_table",
+  mass: 17,
+  shapes: [box(0.35, 0.014, 0.35, [0, 0.73, 0]), box(0.315, 0.358, 0.315, [0, 0.358, 0])],
+};
 const CHAIR: PieceKind = {
   model: "terrace_chair",
   mass: 4,
@@ -97,13 +102,6 @@ const CHAIR: PieceKind = {
   shapes: [box(0.23, 0.22, 0.23, [0, 0.23, 0]), box(0.21, 0.2, 0.03, [0, 0.65, 0.23])],
 };
 const PARASOL: PieceKind = { model: "terrace_parasol", mass: 9, shapes: [pole(0.03, 0.85, 1.6), pole(1, 0.12, 2.36)] };
-
-/** As in terrace_set() of tools/blender/props.py. */
-const CHAIRS: readonly Fragment[] = [0.06, -0.09, 0.04, -0.05].map((turn, k) => {
-  const yaw = (Math.PI / 2) * (k + 0.5) + turn;
-  const away = 0.66 + [0, 0.05, 0.02, 0.07][k]!;
-  return { piece: CHAIR, at: [Math.sin(yaw) * away, 0, Math.cos(yaw) * away], yaw, burst: 1.2 };
-});
 
 export const KINDS: Partial<Record<PropType, PropKind>> = {
   lamp_post: {
@@ -327,7 +325,7 @@ export const KINDS: Partial<Record<PropType, PropKind>> = {
     radius: 0.35,
     hold: 0,
     whole: TABLE,
-    shatters: { from: 0, work: 0, into: [{ piece: TABLE }, { piece: PARASOL, burst: 2.4 }, ...CHAIRS] },
+    shatters: { from: 0, work: 0, into: [{ piece: TABLE }, { piece: PARASOL, burst: 2.4 }, ...chairFragments(CHAIR)] },
     bits: [{ bit: "glass", count: 8, at: 0.8 }],
   },
 };

@@ -711,6 +711,7 @@ export class Street {
     nz: number,
     speed: number,
   ) {
+    if (piece.model === "terrace_parasol" && cell.props.variants[prop] === 4) return;
     const [ax, ay, az] = at ?? [0, 0, 0];
     const cos = Math.cos(heading);
     const sin = Math.sin(heading);

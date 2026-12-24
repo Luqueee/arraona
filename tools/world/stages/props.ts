@@ -20,6 +20,7 @@ import { PLAQUE_HEIGHT } from "@arraona/engine";
 import { centroid, segmentDistance } from "../lib/buildings/geom";
 import type { Planned } from "../lib/signs/plan";
 import { loadOsm } from "../lib/streets/sources/osm";
+import { fitPasseigTerraces, onLane, terraceGrid } from "../lib/terraces";
 import { CELL_CACHE, CELL_ID, CELLS, holds, MAP, NEIGHBOURS, offsetOf, toLocal, toUtm, WORLD } from "../lib/cell";
 
 const INVENTORY = `${CELL_CACHE}/sabadell_pij_arbrat.json`;
@@ -233,7 +234,7 @@ const FOOTPRINT: Record<PropType, [hx: number, hz: number]> = {
   terrace_set: [1.25, 1.25],
 };
 
-const obstacles = new Uint8Array(N * N);
+let obstacles = new Uint8Array(N * N);
 const walkable = (i: number, k = kind[i]!): boolean =>
   k === Kind.sidewalk || k === Kind.pedestrian || k === Kind.green || k === Kind.court;
 
@@ -1078,37 +1079,13 @@ for (const { path } of lines) {
 
 // Terraces in front of the bars and restaurants that open onto pedestrian ground, and on squares.
 const FOOD = /^(cafe|bar|restaurant|pub|fast_food|ice_cream)$/;
-const SPACING = 3.1;
-/** Free middle of a pedestrian street that service vehicles need. */
-function onLane(x: number, z: number, half: number): boolean {
-  return streets.ways.some((w) => {
-    if (w.highway === "footway" || w.highway === "steps") return false;
-    for (let i = 0; i + 3 < w.path.length; i += 2) {
-      if (segmentDistance(x, z, w.path[i]!, w.path[i + 1]!, w.path[i + 2]!, w.path[i + 3]!) < half) return true;
-    }
-    return false;
-  });
-}
 function terrace(x: number, z: number, sets: number, reach: number): number {
   const canopy = Math.floor(random(x, z, 7) * 4);
-  const spots: { x: number; z: number; d: number }[] = [];
-  // Rows follow the closest facade.
-  const [wx, wz] = towards(wallField, x, z, 1.5);
-  const ax = wx === 0 && wz === 0 ? 1 : wx;
-  const az = wx === 0 && wz === 0 ? 0 : wz;
-  for (let i = -6; i <= 6; i++) {
-    for (let j = -6; j <= 6; j++) {
-      const px = x + (ax * i - az * j) * SPACING;
-      const pz = z + (az * i + ax * j) * SPACING;
-      const d = Math.hypot(px - x, pz - z);
-      if (d <= reach) spots.push({ x: px, z: pz, d });
-    }
-  }
-  spots.sort((a, b) => a.d - b.d);
+  const { spots, ax, az } = terraceGrid(x, z, reach, towards(wallField, x, z, 1.5));
   let placed = 0;
   for (const s of spots) {
     if (placed >= sets) break;
-    if (kindAt(s.x, s.z) !== Kind.pedestrian || onLane(s.x, s.z, 3)) continue;
+    if (kindAt(s.x, s.z) !== Kind.pedestrian || onLane(streets.ways, s.x, s.z, 3)) continue;
     const turn = headingOf(ax, az) + (random(s.x, s.z, 8) - 0.5) * 0.5;
     if (place("terrace_set", s.x, s.z, turn, canopy, { on: [Kind.pedestrian], wall: 1.3, kerb: 1 })) placed++;
   }
@@ -1136,7 +1113,7 @@ for (let gz = -HALF + 4; gz < HALF - 4; gz += 4) {
     if (at !== Kind.pedestrian && at !== Kind.sidewalk) continue;
     const wall = fieldAt(wallField, x, z);
     const road = fieldAt(roadField, x, z);
-    if (at === Kind.pedestrian && wall > 4 && !onLane(x, z, 2.4)) {
+    if (at === Kind.pedestrian && wall > 4 && !onLane(streets.ways, x, z, 2.4)) {
       if (lampNear(x, z) > 20) place("lamp_post", x, z, headingOf(...towards(wallField, x, z, 2)) + Math.PI);
       else if (nearest("bench", x, z) > 9) {
         // Benches turn their back to the wall or the traffic and look into the square.
@@ -1229,6 +1206,23 @@ function layOutAround(gone: PropsFile["items"][number]): void {
     if (underfoot(it) && Math.hypot(it.x - gone.x, it.z - gone.z) < 6)
       stampBox(everything, it.x, it.z, it.heading, ...FOOTPRINT[it.type], 1);
   }
+}
+
+// Fit the rows last: moving seats earlier would also move neighbouring benches and planters.
+if (CELL_ID === "0_0") {
+  fitPasseigTerraces(
+    osm.nodes,
+    items,
+    () => {
+      layOut();
+      obstacles = everything;
+    },
+    ({ x, z, heading, variant }) => {
+      if (onLane(streets.ways, x, z, 3 + Math.SQRT2 * 1.25) || nearest("terrace_set", x, z) < 2.85) return;
+      if (place("terrace_set", x, z, heading, variant, { on: [Kind.pedestrian], wall: 1.3, kerb: 1 }))
+        return items.pop();
+    },
+  );
 }
 
 // ---------------------------------------------------------------- output and checks

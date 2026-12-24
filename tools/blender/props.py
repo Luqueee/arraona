@@ -2207,46 +2207,89 @@ def tree_pit(m, _lod):
         m.box((s * e, 0.0, 0), (0.05, 0.05, 2 * e - 0.05), edge, 0.004, 1)
 
 
-def chair(m, lod, wicker):
-    alu = Mat(STEEL, "#b5b8b8", 0.35, 0.95, tile=0.7)
-    k = (8, 3)[lod]
-    for x in (-0.23, 0.23):
-        m.pipe([(x, 0.0, -0.24), (x, 0.42, -0.215), (x, 0.64, -0.20), (x * 1.02, 0.665, -0.16), (x * 1.02, 0.665, 0.16)], 0.0125, alu, k)
-        m.pipe([(x, 0.0, 0.25), (x, 0.42, 0.20), (x * 0.96, 0.66, 0.235), (x * 0.86, 0.85, 0.275)], 0.0125, alu, k)
-    m.pipe([(-0.198, 0.85, 0.275), (-0.12, 0.875, 0.285), (0.12, 0.875, 0.285), (0.198, 0.85, 0.275)], 0.0125, alu, k)
-    m.box((0, 0.435, -0.01), (0.45, 0.022, 0.42), wicker, (0.009, 0)[lod])
-    m.matrix = m.matrix @ Matrix.Translation((0, 0.66, 0.232)) @ Matrix.Rotation(0.19, 4, "X")
-    m.box((0, 0, 0), (0.40, 0.34, 0.016), wicker, (0.006, 0)[lod])
-
-
-def terrace_table(m, lod):
-    steel = Mat(STEEL, "#b9bcbc", 0.3, 0.95, tile=0.8)
-    s = (28, 10)[lod]
-    m.lathe([(0.335, 0.715), (0.35, 0.72), (0.352, 0.735), (0.345, 0.742), (0, 0.744)], steel, s)
-    m.lathe([(0.24, 0), (0.24, 0.018), (0.05, 0.035), (0.03, 0.05), (0.028, 0.70), (0.10, 0.715)], CAST, (20, 6)[lod])
-
-
-WICKER = Mat(FABRIC, "#8a6b4a", 0.8, tile=0.5)
+# Use the low-contrast finish rather than the mottled galvanised steel texture.
+ALUMINIUM = Mat(PAINT, "#e2e4e6", 0.22, 0.92, tile=1.6)
 
 
 def terrace_chair(m, lod):
-    chair(m, lod, WICKER)
+    # A bent aluminium hoop runs from one armrest around the back to the other.
+    sides = (8, 3)[lod]
+    # Keep both welds on the hoop even when the distant mesh drops samples.
+    weld = math.acos(0.15 / 0.225)
+    angles = np.linspace(0, math.pi / 2, (8, 4)[lod])
+    joint = (3, 2)[lod]
+    angles[joint] = weld
+    half = [(0.225 * math.cos(a), 0.645 + 0.21 * math.sin(a), 0.125 + 0.20 * math.sin(a))
+            for a in angles]
+    hoop = half + [(-x, y, z) for x, y, z in reversed(half[:-1])]
+    for sign in (-1, 1):
+        x = sign * 0.225
+        if lod:
+            m.pipe([(x, 0, -0.26), (x, 0.64, -0.19), (x, 0.645, 0.125), (x, 0, 0.26)], 0.018, ALUMINIUM, sides)
+        else:
+            for dx in (0, -sign * 0.023):
+                a = x + dx
+                m.pipe([(a, 0, -0.26), (a, 0.44, -0.20), (a, 0.60, -0.20),
+                        (a, 0.63, -0.19), (a, 0.645, -0.16), (a, 0.645, 0.125),
+                        (a, 0.63, 0.157), (a, 0.60, 0.17), (a, 0, 0.26)], 0.0115, ALUMINIUM, sides)
+            m.pipe([(x, 0.42, -0.2), (x, 0.42, 0.2)], 0.011, ALUMINIUM, sides)
+        top = hoop[joint if sign > 0 else -joint - 1]
+        m.pipe([(top[0], 0.42, 0.16), (top[0], 0.46, 0.205), top], 0.009, ALUMINIUM, sides)
+    m.pipe(hoop, 0.012, ALUMINIUM, sides)
+    if not lod:
+        m.pipe([(-0.22, 0.36, -0.21), (0.22, 0.36, -0.21)], 0.008, ALUMINIUM, sides)
+    for z in ([0] if lod else np.linspace(-0.17, 0.17, 6)):
+        m.box((0, 0.43, z), (0.425, 0.014, 0.40 if lod else 0.065), ALUMINIUM)
+    base = m.matrix
+    m.matrix = base @ Matrix.Translation((0, 0.68, 0.249)) @ Matrix.Rotation(0.197, 4, "X")
+    for y in (-0.09, 0, 0.09):
+        m.box((0, y, 0), (0.30, 0.069, 0.012), ALUMINIUM, 0 if lod else 0.004, 1)
+        if not lod:
+            # Rolled ribs on the inside of the backrest, open against the slat.
+            for offset in (-0.024, -0.012, 0, 0.012, 0.024):
+                strip = [(x, y + offset + dy, z) for x in (-0.145, 0.145)
+                         for dy, z in ((-0.002, -0.006), (0, -0.007), (0.002, -0.006))]
+                m.add(strip, [(0, 1, 4, 3), (1, 2, 5, 4)], ALUMINIUM, crease=20)
+    m.matrix = base
 
 
-def terrace_set(m, lod):
+def terrace_table(m, lod):
+    m.box((0, 0.73, 0), (0.70, 0.028, 0.70), ALUMINIUM, 0 if lod else 0.005, 1)
+    # Each edge has a U-shaped rail. The adjacent rails form paired legs.
+    for sign in (-1, 1):
+        if lod:
+            for x in (-0.30, 0.30):
+                m.box((x, 0.358, sign * 0.30), (0.038, 0.716, 0.038), ALUMINIUM)
+            continue
+        path = [(-0.315, 0), (-0.315, 0.635), (-0.307, 0.67), (-0.28, 0.695),
+                (-0.245, 0.702), (0.245, 0.702), (0.28, 0.695), (0.307, 0.67), (0.315, 0.635), (0.315, 0)]
+        m.pipe([(x, y, sign * 0.295) for x, y in path], 0.014, ALUMINIUM)
+        m.pipe([(sign * 0.295, y, z) for z, y in path], 0.014, ALUMINIUM)
+
+
+def terrace_group(m, lod, parasol):
     terrace_table(m, lod)
-    # kinds.ts has these places too, for when the set is knocked apart.
+    # Keep chair offsets in sync with damage-kinds.ts.
     for k in range(4):
-        a = TAU * (k + 0.5) / 4 + (0.06, -0.09, 0.04, -0.05)[k]
+        a = TAU * k / 4 + (0.06, -0.09, 0.04, -0.05)[k]
         m.matrix = Matrix.Rotation(a, 4, "Y") @ Matrix.Translation((0, 0, 0.66 + (0.0, 0.05, 0.02, 0.07)[k]))
-        chair(m, lod, WICKER)
+        terrace_chair(m, lod)
     m.matrix = Matrix.Identity(4)
-    terrace_parasol(m, lod)
+    if parasol:
+        terrace_parasol(m, lod)
     if lod == 0:
         # Cups and an ashtray
         china = Mat(PAINT, "#f0eee8", 0.18)
         for x, z in ((0.17, 0.10), (-0.14, -0.16)):
             m.lathe([(0.030, 0.744), (0.062, 0.750), (0.064, 0.754), (0.028, 0.750), (0.024, 0.756), (0.036, 0.800), (0.033, 0.800), (0.024, 0.765), (0, 0.763)], china, 14, (x, 0, z))
+
+
+def terrace_set(m, lod):
+    terrace_group(m, lod, True)
+
+
+def terrace_open(m, lod):
+    terrace_group(m, lod, False)
 
 
 def terrace_parasol(m, lod):
@@ -2417,7 +2460,7 @@ FURNITURE = [
     ("lamp_wall", lamp_wall), ("lamp_post", lamp_post), ("lamp_eix", lamp_eix), ("bench", bench), ("bin", bin_), ("bollard", bollard),
     ("container", container), ("signal", signal), ("sign", sign), ("bus_shelter", bus_shelter), ("bus_pole", bus_pole),
     ("bus_shelter_glass", bus_shelter_glass), ("planter", planter), ("fountain", fountain), ("hydrant", hydrant),
-    ("terrace_set", terrace_set), ("tree_pit", tree_pit),
+    ("terrace_set", terrace_set), ("terrace_open", terrace_open), ("tree_pit", tree_pit),
 ]  # fmt: skip
 
 
