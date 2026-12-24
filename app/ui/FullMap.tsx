@@ -9,6 +9,8 @@ import {
   useState,
 } from "react";
 import { cellAt, type CellId, cellCentre, type DrivingEvent, HALF, type Placed } from "../game/contracts";
+import { useRace } from "../game/multiplayer/client";
+import { drawOnline } from "./onlineMap";
 import { prepareRoutes, previewRoute, startRoute, stopRoute } from "../game/nav/guide";
 import { live } from "../game/nav/live";
 import { type Destination, useNav } from "../game/nav/store";
@@ -108,6 +110,7 @@ function boundsOf(known: readonly CellId[]) {
 
 export function FullMap({ route, searching, onClose }: FullMapProps) {
   const streetName = useGame((state) => state.streetName);
+  const status = useRace(state => state.status);
   const known = useCells((state) => state.known);
   const events = useCells((state) => state.events);
   const theme = useGame((state) => themeAt(state.timeOfDay));
@@ -435,6 +438,7 @@ export function FullMap({ route, searching, onClose }: FullMapProps) {
       topCtx.setTransform(1, 0, 0, 1, 0, 0);
       topCtx.clearRect(0, 0, top.width, top.height);
       drawTraffic(topCtx, theme, x, z, 0, s, cx, cy, 9 * mark);
+      drawOnline(topCtx, marks, x, z, 0, s, cx, cy, mark, false);
       if (route) {
         const { checkpoints } = route.event;
         const { next } = runtime.run;
@@ -653,7 +657,8 @@ export function FullMap({ route, searching, onClose }: FullMapProps) {
       <canvas ref={overlay} className="map-overlay" aria-hidden="true" />
 
       <header className="map-head swatch">
-        <h2>{route ? route.event.name : "Sabadell"}</h2>
+        <h2>{route ? route.event.name : status || "Sabadell"}</h2>
+        {route && status && <p>{status}</p>}
         {(route || streetName) && (
           <p>{[streetName, route && formatLength(route.event.length)].filter(Boolean).join(" · ")}</p>
         )}

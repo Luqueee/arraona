@@ -1,5 +1,6 @@
 import { Quaternion, Vector3 } from "three";
 import { create } from "zustand";
+import type { CarState } from "../contracts";
 import { onTrack } from "../mode";
 import type { Simulation } from "../player/simulation";
 import type { DriveControls } from "../player/vehicle";
@@ -8,7 +9,14 @@ import { ROOM, type Drive, type Pose, type Update } from "./protocol";
 
 const name = onTrack && new URLSearchParams(location.search).get("sala");
 export const room = name && ROOM.test(name) ? name : null;
-export const useRace = create<{ status: string; rival: Pick<Pose, "carId" | "modId"> | null }>(() => ({ status: "", rival: null }));
+export type Peer = Pick<Pose, "carId" | "modId"> & { id: string; car: CarState };
+export const playerMarkers = new Map<string, { x: number; z: number; heading: number; name: string }>();
+export const useRace = create<{
+  status: string;
+  online: number;
+  rival: Pick<Pose, "carId" | "modId"> | null;
+  peers: readonly Peer[];
+}>(() => ({ status: "", online: 0, rival: null, peers: [] }));
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export class TrackClient {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { drawOnline } from "./onlineMap";
 import { inMenu } from "../game/player/pad";
 import { live } from "../game/nav/live";
 import { useNav } from "../game/nav/store";
@@ -109,6 +110,7 @@ function drawMinimap(
   if (names && zoom >= ZOOM_NAMES) drawNames(ctx, names, px, pz, heading, scale, cx, cy, reach);
 
   drawTraffic(ctx, theme, px, pz, heading, scale, cx, cy, 8 * mark);
+  drawOnline(ctx, marks, px, pz, heading, scale, cx, cy, mark, true);
 
   /** Pinned to the border when it falls outside, pointing the way. */
   const drawPinned = (shape: Path2D, x: number, z: number, angle: number, size: number, fill: string) => {

@@ -17,6 +17,7 @@ interface Seat {
 }
 type Socket = ServerWebSocket<Seat>;
 const rooms = new Map<string, Set<Socket>>();
+const parked = { ...idleControls, handbrake: true };
 const mods = new Map<string, CarMod>();
 let track: Awaited<ReturnType<typeof makeTestTrack>>;
 let loading: Promise<void> | undefined;
@@ -75,7 +76,8 @@ function tick() {
         seat.reset = false;
       }
       sim.vehicle.easy = d.easy;
-      sim.advance(dt, now - seat.received < 300 ? { ...idleControls, ...d } : idleControls);
+      // Background tabs stop producing frames. Keep their cars visible with the brake on.
+      sim.advance(dt, now - seat.received < 300 ? { ...idleControls, ...d } : parked);
     }
     if (!publish) continue;
     for (const socket of room) {

@@ -227,6 +227,7 @@ export class Simulation {
   }
 
   dispose() {
+    this.street.dispose();
     this.physics.free();
   }
 

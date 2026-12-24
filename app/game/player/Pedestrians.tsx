@@ -13,6 +13,8 @@ import { type Quality, runtime, useGame, whereabouts } from "../state";
 import { groundHeight } from "../world/cells";
 import { GROUPS } from "./colliders";
 import type { Simulation } from "./simulation";
+import { listen, sendEvent, worldClock, worldConnected } from "../multiplayer/world";
+import type { Output } from "../multiplayer/cityProtocol";
 
 const COUNT = { low: 2, medium: 4, high: 6, ultra: 8 };
 const UPRIGHT = { x: 0, y: 0, z: 0, w: 1 };
@@ -31,6 +33,8 @@ interface Passer extends Bystander {
 
 const square = (x: number) => x * x;
 
+type CrowdState = Output["crowd:state"];
+
 /** A short look ahead on the actual pavement. Static and moving obstacles come from the same world as the player. */
 export class Crowd {
   readonly people = PEOPLE.map(({ id }): Passer => ({
@@ -41,6 +45,26 @@ export class Crowd {
   private readonly centre = { x: 0, y: 0, z: 0 };
   private nextSpawn = 0;
   private readonly falls = this.people.map(p => new Fall(p));
+  private readonly source = crypto.randomUUID();
+  private readonly remote = new Map<string, { state: CrowdState; at: number }>();
+  private readonly impacts: { id: string; vehicle: number[] }[] = [];
+  private nextPublish = 0;
+  private readonly unlisten = [
+    listen("crowd:state", (state: CrowdState) => {
+      if (state.source === this.source || !this.people.some(p => p.id === state.id)) return;
+      const [x, , z] = whereabouts();
+      if (square(state.position[0] - x) + square(state.position[2] - z) > 80 ** 2) return;
+      this.remote.set(state.id, { state, at: worldClock() });
+    }),
+    listen("crowd:impact", impact => {
+      if (impact.source === this.source) this.impacts.push(impact);
+    }),
+  ];
+
+  dispose(world: RAPIER.World) {
+    for (const unsubscribe of this.unlisten) unsubscribe();
+    for (const fall of this.falls) fall.clear(world);
+  }
 
   collide(world: RAPIER.World, vehicle: Vehicle, cars: readonly TrafficCar[]) {
     const { position, velocity, size } = vehicle;
@@ -49,7 +73,11 @@ export class Crowd {
       if (!p.visible || p.tumble) continue;
       const fall = this.falls[i]!;
       if (vehicle.present) fall.check(world, position.x, position.y, position.z, vehicle.heading, size.width, size.length, velocity.x, velocity.z);
-      if (!fall.active) fall.traffic(world, cars);
+      const remote = worldConnected() && this.remote.get(p.id);
+      if (fall.active && remote) {
+        sendEvent("crowd:impact", { source: remote.state.source, id: p.id, vehicle: [position.x, position.y, position.z, vehicle.heading, size.width, size.length, velocity.x, velocity.z] });
+      }
+      if (!fall.active && !remote) fall.traffic(world, cars);
       if (fall.active && !p.returning) {
         p.homeX = p.position[0];
         p.homeZ = p.position[2];
@@ -63,9 +91,49 @@ export class Crowd {
     this.nextSpawn -= dt;
     const limit = runtime.mode === "fly" && runtime.drone.height > 100 ? 0 : COUNT[quality];
     const chosen = useGame.getState().personId;
+    const connected = worldConnected();
+    const now = worldClock();
+    if (!connected) this.nextPublish = 0;
+    for (const [id, entry] of this.remote) {
+      if (connected && now - entry.at <= 1500) continue;
+      const index = this.people.findIndex(p => p.id === id);
+      if (index >= 0) this.falls[index]!.clear(sim.physics);
+      this.remote.delete(id);
+    }
+    for (const impact of this.impacts.splice(0)) {
+      const index = this.people.findIndex(p => p.id === impact.id);
+      if (index < 0 || this.remote.has(impact.id)) continue;
+      const [vx, vy, vz, heading, width, length, dx, dz] = impact.vehicle;
+      const p = this.people[index]!;
+      const fall = this.falls[index]!;
+      fall.check(sim.physics, vx!, vy!, vz!, heading!, width!, length!, dx!, dz!);
+      if (fall.active && !p.returning) {
+        p.homeX = p.position[0];
+        p.homeZ = p.position[2];
+        p.returning = true;
+      }
+    }
     let active = 0;
     for (let i = 0; i < this.people.length; i++) {
       const p = this.people[i]!;
+      const remote = this.remote.get(p.id);
+      if (remote && connected && p.id !== chosen && active < limit) {
+        const state = remote.state;
+        if (square(state.position[0] - x) + square(state.position[2] - z) <= 68 ** 2) {
+          this.falls[i]!.clear(sim.physics);
+          p.position[0] = state.position[0];
+          p.position[1] = state.position[1];
+          p.position[2] = state.position[2];
+          p.heading = state.heading;
+          p.speed = state.speed;
+          p.gait = state.gait;
+          p.tumble = state.tumble ? [...state.tumble] : undefined;
+          p.visible = true;
+          p.returning = false;
+          active++;
+          continue;
+        }
+      }
       if (!p.visible) continue;
       const pos = p.position;
       if (active >= limit || p.id === chosen || square(pos[0] - x) + square(pos[2] - z) > 68 ** 2) {
@@ -127,6 +195,15 @@ export class Crowd {
       this.nextSpawn = 0.12;
       this.place(sim, x, z, active % 2 === 0, chosen);
     }
+    if (connected && now >= this.nextPublish) {
+      this.nextPublish = now + 150;
+      const states: CrowdState[] = [];
+      for (const p of this.people) {
+        if (!p.visible || this.remote.has(p.id)) continue;
+        states.push({ source: this.source, id: p.id, position: [...p.position], heading: p.heading, speed: p.speed, gait: p.gait, tumble: p.tumble });
+      }
+      if (states.length) sendEvent("crowd:state", states);
+    }
   }
 
   private place(sim: Simulation, x: number, z: number, ahead: boolean, chosen: string) {
@@ -140,7 +217,7 @@ export class Crowd {
       if (!sim.surfaces.walkable(px, pz) || sim.ground.isShutIn(px, pz)) continue;
       const y = groundHeight(px, pz);
       const p = pickResident(this.people, chosen, px, pz, Math.random());
-      if (!p || !this.clear(p, sim, px, y, pz, 4)) continue;
+      if (!p || this.remote.has(p.id) || !this.clear(p, sim, px, y, pz, 4)) continue;
       p.returning = false;
       p.heading = sim.streets.nearest(px, pz, 18, "named") ? sim.streets.hit.heading : a;
       if (Math.random() < 0.5) p.heading += Math.PI;

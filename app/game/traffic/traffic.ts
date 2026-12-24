@@ -1,6 +1,8 @@
 import { CAR, CELL, type CellId, type TrafficCar } from "../contracts";
 import { runtime, whereabouts } from "../state";
 import { onRestoreStreet } from "../destruction/restore";
+import { worldClock } from "../multiplayer/world";
+import { syncTraffic } from "./sync";
 import { cells, groundHeight, useCells } from "../world/cells";
 import { type Network, Yield } from "./network";
 import { Road, RoadMask, SightMask } from "./raster";
@@ -230,7 +232,7 @@ export class Simulation {
   }
 
   suspend(slot: number) {
-    if (this.state[slot] === Off) return;
+    if (!this.cars[slot]?.active) return;
     this.state[slot] = Held;
     this.granted[slot] = -1;
     this.occupied[slot] = -1;
@@ -296,6 +298,49 @@ export class Simulation {
     }
   }
 
+  followTraffic(cars: readonly TrafficCar[], elapsed: number) {
+    if (this.net) this.updateSignals(this.net);
+    for (let i = 0; i < POOL; i++) {
+      if (this.state[i] === Held) continue;
+      const car = this.cars[i]!;
+      Object.assign(car, cars[i]!);
+      const distance = car.speed * elapsed;
+      car.x -= Math.sin(car.heading) * distance;
+      car.z -= Math.cos(car.heading) * distance;
+      car.spin += distance / CAR.wheelRadius;
+    }
+  }
+
+  /** Restore lane ownership after following another player's traffic. */
+  takeOver() {
+    if (!this.net) return;
+    for (let i = 0; i < POOL; i++) {
+      const c = this.cars[i]!;
+      if (!c.active) {
+        this.remove(i);
+        continue;
+      }
+      this.state[i] = c.hazards ? Loose : Driving;
+      this.v[i] = Math.max(0, c.speed);
+      this.eager[i] = 1;
+      this.headway[i] = 1.3;
+      this.crashed[i] = this.clock;
+      this.resumes[i] = this.clock + SHAKEN[0];
+      this.resettle(this.net, i);
+    }
+  }
+
+  updateLights() {
+    if (this.net) this.updateSignals(this.net);
+  }
+
+  remoteImpact(slot: number, car: TrafficCar, knock: number) {
+    if (slot < 0 || slot >= POOL || this.cars[slot]!.serial !== car.serial || !this.cars[slot]!.active) return;
+    this.suspend(slot);
+    Object.assign(this.cars[slot]!, car);
+    this.release(slot, knock);
+  }
+
   private rand(): number {
     this.random = (this.random + 0x6d2b79f5) | 0;
     let t = Math.imul(this.random ^ (this.random >>> 15), 1 | this.random);
@@ -355,16 +400,17 @@ export class Simulation {
     const first = this.net?.signalsOf.get(cell);
     const phase = first === undefined ? Red : this.phases[first + index]!;
     if (phase !== Out) return PHASES[phase]!;
-    return this.fallen.get(cell)?.has(index) || this.clock % 1 > 0.5 ? "off" : "amber";
+    return this.fallen.get(cell)?.has(index) || worldClock() % 1000 > 500 ? "off" : "amber";
   }
 
   private updateSignals({ signalGroup, signalPhase, groupPhases, groupStart }: Network) {
+    const clock = worldClock() / 1000;
     for (let i = 0; i < signalGroup.length; i++) {
       const group = signalGroup[i]!;
       const phases = groupPhases[group]!;
       const share = GREEN + AMBER + CLEARING;
       const cycle = phases > 1 ? phases * share : share + WALK;
-      const t = (this.clock + groupStart[group]! + (phases - signalPhase[i]!) * share) % cycle;
+      const t = (clock + groupStart[group]! + (phases - signalPhase[i]!) * share) % cycle;
       this.phases[i] = this.dark[group] ? Out : t < GREEN ? 0 : t < GREEN + AMBER ? 1 : Red;
       this.amberLeft[i] = GREEN + AMBER - t;
     }
@@ -1560,13 +1606,18 @@ export function createTraffic(seed = 1859): Traffic {
     },
   });
   const stopListening = onRestoreStreet(() => simulation.restore());
+  const shared = syncTraffic(runtime.traffic, simulation);
   return {
-    step: (dt) => simulation.step(dt),
+    step: (dt) => shared.step(dt),
     suspend: (slot) => simulation.suspend(slot),
-    release: (slot, knock) => simulation.release(slot, knock),
+    release: (slot, knock) => {
+      simulation.release(slot, knock);
+      shared.impact(slot, knock ?? 0);
+    },
     dispose() {
       unsubscribe();
       stopListening();
+      shared.dispose();
       worker.terminate();
       if (current === simulation) current = null;
     },

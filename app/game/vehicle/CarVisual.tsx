@@ -1105,18 +1105,27 @@ class ModBoundary extends Component<{ fallback: ReactNode; children: ReactNode }
   }
 }
 
-export function RivalCar({ state }: { state: CarState }) {
-  const rival = useRace((race) => race.rival);
-  const mod = useMods(({ mods }) => mods.find(({ id }) => id === rival?.modId) ?? null);
-  if (!rival) return null;
-  const fallback = <DrivenCar remote state={state} carId={rival.carId} mod={null} />;
+function RemoteCar({ state, carId, modId }: { state: CarState; carId: CarId; modId: string | null }) {
+  const mod = useMods(({ mods }) => mods.find(({ id }) => id === modId) ?? null);
+  const fallback = <DrivenCar remote state={state} carId={carId} mod={null} />;
   return (
-    <Suspense fallback={null}>
-      <ModBoundary key={mod?.id} fallback={fallback}>
-        <DrivenCar remote state={state} carId={rival.carId} mod={mod} />
+    <Suspense fallback={fallback}>
+      <ModBoundary key={`${carId}:${modId}`} fallback={fallback}>
+        <DrivenCar remote state={state} carId={carId} mod={mod} />
       </ModBoundary>
     </Suspense>
   );
+}
+
+export function RivalCar({ state }: { state: CarState }) {
+  const rival = useRace((race) => race.rival);
+  return rival ? <RemoteCar state={state} {...rival} /> : null;
+}
+
+/** All city players, each following the interpolated state held by the multiplayer client. */
+export function PeerCars() {
+  const peers = useRace((race) => race.peers);
+  return <>{peers.map((peer) => <RemoteCar key={peer.id} state={peer.car} carId={peer.carId} modId={peer.modId} />)}</>;
 }
 
 /** The player's car, whichever they chose. The previous one stays until the new model has loaded. */

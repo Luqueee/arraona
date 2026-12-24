@@ -3,6 +3,11 @@ import { ROOM } from "../app/game/multiplayer/protocol";
 import { prepareTrack, sockets } from "./multiplayer/rooms";
 const [ROOT = "releases/current", PORT = "5320"] = process.argv.slice(2);
 
+if (await Bun.file(`${ROOT}/world/cells.json`).exists()) {
+  const { serveCity } = await import("./multiplayer/global");
+  await serveCity(ROOT);
+}
+
 const server = Bun.serve({
   port: Number(PORT),
   hostname: "localhost",

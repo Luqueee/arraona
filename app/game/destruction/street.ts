@@ -11,6 +11,8 @@ import type { StaticWorld } from "../player/staticWorld";
 import { KINDS, STUMP, TREES, allPieces, treeMass, treeSize, trunkHold, trunkRadius } from "./kinds";
 import type { Bit, Fragment, PieceKind, PropKind } from "./kinds";
 import { useDamage } from "./restore";
+import { damageInCell, onSharedDamage, shareDamage } from "./shared";
+import type { StreetDamage } from "./shared";
 
 /** Pieces there can be at once, and how many of them can move. */
 export const PIECES = 160;
@@ -171,6 +173,7 @@ export class Street {
   /** Pieces in use, for tests and budgets. */
   used = 0;
   private readonly cells = new Map<CellId, Cell>();
+  private readonly unlisten: () => void;
   private readonly pieces: Piece[] = [];
   private readonly bodies: Slot[] = [];
   private readonly shapes = new Map<PieceKind, RapierModule.Shape[]>();
@@ -207,6 +210,7 @@ export class Street {
     private readonly ground: StaticWorld,
     private readonly groundHeight: GroundHeight,
   ) {
+    this.unlisten = onSharedDamage((damage) => this.applyShared(damage));
     for (const kind of allPieces()) {
       this.shapes.set(kind, kind.shapes.map(({ half: [x, y, z] }) => new R.Cuboid(x, y, z)));
     }
@@ -234,6 +238,45 @@ export class Street {
       leanX: new Float32Array(count),
       leanZ: new Float32Array(count),
     });
+    for (const damage of damageInCell(id)) this.applyShared(damage);
+  }
+
+  dispose() {
+    this.unlisten();
+  }
+
+  private applyShared(damage: StreetDamage) {
+    const cell = this.cells.get(damage.cell);
+    const i = damage.prop;
+    if (!cell || i < 0 || i >= cell.stage.length || cell.stage[i]! >= damage.stage) return;
+    if (cell.stage[i] === 0) this.broken++;
+    cell.stage[i] = damage.stage;
+    cell.leanX[i] = damage.dx;
+    cell.leanZ[i] = damage.dz;
+    if (damage.stage >= 2) {
+      this.ground.setGone(cell.id, i, true);
+      if (PROP_KINDS[cell.props.kinds[i]!] === "signal") this.effects?.signal(cell.id, cell.props.variants[i]!);
+    }
+    this.view?.hidePanes(cell.id, i, true);
+    if (damage.stage === 2) {
+      this.view?.setDark(cell.id, i, true);
+      this.view?.lean(cell.id, i, damage.dx, damage.dz, BENT);
+    } else if (damage.stage === 3) {
+      this.view?.hide(cell.id, i, true);
+      const at = i * PLACE_SIZE;
+      const { places, kinds } = cell.props;
+      const tree = kinds[i] === TREE;
+      const stump = tree ? STUMP : kindOf(kinds[i]!)?.stump;
+      if (stump) this.place(stump, cell, i, cell.x + places[at]!, places[at + 1]!, cell.z + places[at + 2]!,
+        places[at + 3]!, tree ? trunkRadius(places[at + 4]!) : 1);
+    }
+    this.report();
+  }
+
+  private share(cell: Cell, i: number, dx: number, dz: number) {
+    const at = i * PLACE_SIZE;
+    shareDamage({ cell: cell.id, prop: i, stage: cell.stage[i] as 1 | 2 | 3,
+      x: cell.x + cell.props.places[at]!, z: cell.z + cell.props.places[at + 2]!, dx, dz });
   }
 
   removeCell(id: CellId) {
@@ -278,6 +321,7 @@ export class Street {
     for (let i = 0; i < cell.stage.length; i++) {
       const stage = cell.stage[i] as Stage;
       if (stage === 0 && cell.wear[i] === 0) continue;
+      if (stage >= 2 && PROP_KINDS[cell.props.kinds[i]!] === "signal") this.effects?.signal(id, cell.props.variants[i]!);
       if (stage === 3) view.hide(id, i, true);
       if (stage > 0) view.hidePanes(id, i, true);
       if (stage === 2) view.setDark(id, i, true);
@@ -370,7 +414,10 @@ export class Street {
     const mass = 1 / (1 / striker.mass + (arm * arm) / striker.inertia);
     const energy = 0.5 * mass * speed * speed;
 
-    if (kind?.panes !== undefined && cell.stage[i] === 0 && speed > kind.panes) this.breakPanes(cell, i, nx * speed, nz * speed);
+    if (kind?.panes !== undefined && cell.stage[i] === 0 && speed > kind.panes) {
+      this.breakPanes(cell, i, nx * speed, nz * speed);
+      this.share(cell, i, nx, nz);
+    }
     const hold = (tree ? trunkHold(size) : kind!.hold) * (1 - cell.wear[i]!);
     if (energy < hold) {
       this.withstand(cell, i, energy, hold, nx, nz, tree, size, x, z, speed);
@@ -400,6 +447,7 @@ export class Street {
     const height = foot + 0.45;
     if (tree) this.fell(cell, i, size, nx, nz, after, speed);
     else this.tear(cell, i, kind!, crushed?.into, nx, nz, after, speed);
+    this.share(cell, i, nx, nz);
     this.effects?.sound(material, energy, x, z);
     hit.x = x;
     hit.y = height;

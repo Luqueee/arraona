@@ -13,12 +13,13 @@ import { setStreet, takeSounds } from "../destruction/stage";
 import { onTrack } from "../mode";
 import { room, TrackClient, useRace } from "../multiplayer/client";
 import { profile, record } from "../profile";
-import { RivalCar } from "../vehicle/CarVisual";
+import { CityClient } from "../multiplayer/city";
+import { PeerBodies } from "./peerBodies";
 import { radio } from "../radio/player";
 import { runtime, useGame, whereabouts } from "../state";
 import type { GameState } from "../state";
 import { createTraffic } from "../traffic/traffic";
-import { type CarFittings, CarVisual, ParkedCars, TrafficCars, usePlayerFittings } from "../vehicle/CarVisual";
+import { type CarFittings, CarVisual, ParkedCars, PeerCars, RivalCar, TrafficCars, usePlayerFittings } from "../vehicle/CarVisual";
 import { repairPlayerCar } from "../vehicle/damage";
 import { findMod } from "../vehicle/mods";
 import { cells, groundHeight, requestCells, useCells, waterLevel } from "../world/cells";
@@ -137,6 +138,8 @@ interface Trip {
 /** The non-React half of the game: physics, input, camera and sound, advanced once per frame. */
 class Session {
   readonly online = room ? new TrackClient() : null;
+  private readonly city = onTrack ? null : new CityClient();
+  private readonly peerBodies: PeerBodies | null;
   readonly simulation: Simulation;
   readonly crowd = onTrack ? null : new Crowd();
   /** Everything the session itself draws. */
@@ -215,6 +218,7 @@ class Session {
       runtime.traffic,
       this.traffic,
     );
+    this.peerBodies = this.city ? new PeerBodies(RAPIER, this.simulation.physics) : null;
     const builtWith = new Set(cells.loaded.keys());
     this.unsubscribe = cells.subscribe({
       arrive: (cell) => {
@@ -267,7 +271,7 @@ class Session {
       },
       state: () => {
         const { phase, hint, streetName } = useGame.getState();
-        const online = this.online && { ...useRace.getState(), position: this.online.car.position };
+        const online = this.city ? useRace.getState() : this.online && { ...useRace.getState(), position: this.online.car.position };
         return structuredClone({ ...runtime, phase, hint, streetName, online, profile, pedestrians: this.crowd?.people ?? [] });
       },
       input: (partial, seconds) => this.input.play(partial, seconds),
@@ -277,6 +281,9 @@ class Session {
   dispose() {
     this.disposed = true;
     this.online?.disconnect();
+    this.city?.disconnect();
+    this.peerBodies?.dispose();
+    this.crowd?.dispose(this.simulation.physics);
     delete window.__arraona;
     this.unsubscribe();
     this.unrestore();
@@ -312,8 +319,15 @@ class Session {
     const game = useGame.getState();
     const { vehicle } = simulation;
     const playing = game.phase === "playing" && !this.trip;
-    if (!playing) this.online?.disconnect();
+    // Losing tab focus pauses local input, not membership of the race.
+    if (game.phase === "menu" || game.phase === "loading") {
+      this.online?.disconnect();
+      this.city?.disconnect();
+    }
     if (playing) {
+      this.city?.start();
+      this.city?.frame();
+      this.peerBodies?.update();
       vehicle.drivetrain.manual = !this.online && game.transmission === "manual";
       vehicle.easy = game.handling === "easy";
       input.poll(dt, runtime.mode);
@@ -816,6 +830,7 @@ export function Gameplay() {
     <>
       <CarVisual state={runtime.car} />
       {session.online && <RivalCar state={session.online.car} />}
+      {!onTrack && <PeerCars />}
       <CharacterVisual state={runtime.person} />
       {session.crowd && <Pedestrians crowd={session.crowd} />}
       <Driver car={runtime.car} />

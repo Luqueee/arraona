@@ -172,7 +172,7 @@ export function Hud() {
     <div className={`ui hud ${theme}`}>
       {(streetName || status) && !flying && (
         <p key={streetName} className="street swatch">
-          {status || streetName}
+          {room ? status : [streetName, status].filter(Boolean).join(" · ")}
         </p>
       )}
       {event && <EventHud key={event.id} event={event} />}
