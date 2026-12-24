@@ -50,6 +50,10 @@ async function load(url: string): Promise<CarMod[]> {
 }
 
 if (typeof window !== "undefined")
-  Promise.all([RACE_CARS_URL, MODS_URL].map((url) => load(url).catch((): CarMod[] => []))).then(([raceCars, mods]) =>
-    useMods.setState({ mods: [...raceCars!, ...mods!], ready: true }),
-  );
+  Promise.all([RACE_CARS_URL, MODS_URL].map((url) => load(url).catch((): CarMod[] => []))).then(([raceCars, mods]) => {
+    // A former local mod may now ship with the game. Keep its saved id and show one card.
+    const catalog = new Map<string, CarMod>();
+    for (const car of raceCars!) catalog.set(car.id, car);
+    for (const car of mods!) if (!catalog.has(car.id)) catalog.set(car.id, car);
+    useMods.setState({ mods: [...catalog.values()], ready: true });
+  });

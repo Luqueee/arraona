@@ -1745,5 +1745,229 @@
         "frontShare": 0.62
       }
     }
+  },
+  {
+    "id": "toyota-supra-rz",
+    "name": "Toyota Supra RZ (A80)",
+    "base": "garbi",
+    "description": "Japón, agosto de 1997. 2JZ-GTE VVT-i, seis cilindros en línea, doble turbo secuencial, 280 CV y 451 Nm. Propulsión trasera y cambio manual de seis marchas.",
+    "model": "/race-cars/toyota-supra-rz/car.glb",
+    "picture": "/race-cars/toyota-supra-rz/side.webp",
+    "paint": "#e8e7e2",
+    "credit": {
+      "author": "OUTPISTON",
+      "license": "CC BY-NC-SA 4.0 · https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "url": "https://sketchfab.com/3d-models/1997-toyota-supra-rz-d6ed1376d91e4fd3b8e6fc061065c44f",
+      "changes": "Adaptación para Arraona del modelo 1997 Toyota Supra RZ: materiales, pivotes, cuadro, cámaras, sombras, nivel de detalle y vista lateral. Modelo adaptado y vista lateral bajo la misma licencia. Dinámica y sonido estimados a partir de la ficha japonesa de 1997."
+    },
+    "size": {
+      "length": 4.52,
+      "width": 1.81,
+      "height": 1.275,
+      "wheelbase": 2.55,
+      "track": 1.52,
+      "wheelRadius": 0.322,
+      "wheelWidth": 0.235,
+      "mass": 1510
+    },
+    "dynamics": {
+      "engine": {
+        "name": "2JZ-GTE VVT-i, 3.0 L, seis en línea biturbo",
+        "power": 280,
+        "idle": 750,
+        "redline": 6800,
+        "torque": [
+          [
+            0,
+            115
+          ],
+          [
+            750,
+            155
+          ],
+          [
+            1500,
+            205
+          ],
+          [
+            2200,
+            250
+          ],
+          [
+            3000,
+            285
+          ],
+          [
+            3600,
+            290.83
+          ],
+          [
+            4100,
+            263
+          ],
+          [
+            4700,
+            250
+          ],
+          [
+            5200,
+            229
+          ],
+          [
+            5600,
+            214.2
+          ],
+          [
+            6000,
+            197
+          ],
+          [
+            6500,
+            174
+          ],
+          [
+            6800,
+            154
+          ]
+        ],
+        "boostGain": 0.8,
+        "maxBoost": 0.8,
+        "turbos": [
+          {
+            "pressure": 0.6,
+            "from": 1450,
+            "to": 3000,
+            "lag": 0.2
+          },
+          {
+            "pressure": 0.2,
+            "from": 3200,
+            "to": 4100,
+            "lag": 0.28
+          }
+        ],
+        "friction": [
+          18,
+          0.008
+        ],
+        "inertia": 0.24,
+        "backfire": {
+          "from": 5200,
+          "chance": 0.04,
+          "pops": [
+            1,
+            1
+          ],
+          "strength": [
+            0.04,
+            0.08
+          ],
+          "upshift": 0,
+          "limiter": 0,
+          "flames": false
+        }
+      },
+      "gearbox": {
+        "gears": [
+          3.724,
+          2.246,
+          1.541,
+          1.205,
+          1,
+          0.818
+        ],
+        "reverse": 3.192,
+        "finalDrive": 3.266,
+        "efficiency": 0.89,
+        "inertia": [
+          0.012,
+          0.025
+        ],
+        "clutch": 610,
+        "shiftTime": 0.35,
+        "launchRevs": 3100,
+        "upshift": 6400,
+        "liftHold": 1.1,
+        "kickdown": [
+          2600,
+          5200
+        ],
+        "slideKickdown": [
+          3000,
+          5100
+        ]
+      },
+      "frontDrive": 0,
+      "torqueBias": 2.5,
+      "frontShare": 0.53,
+      "comHeight": 0.49,
+      "inertia": {
+        "x": 2380,
+        "y": 2650,
+        "z": 590
+      },
+      "tyres": {
+        "width": [
+          0.235,
+          0.255
+        ],
+        "radius": [
+          0.322,
+          0.318
+        ],
+        "grip": [
+          1.01,
+          1.04
+        ],
+        "along": 1.04,
+        "loadSensitivity": 0.13,
+        "peakAngle": [
+          7.6,
+          7.3
+        ],
+        "peakSlip": 0.11,
+        "relaxation": [
+          0.21,
+          0.35
+        ]
+      },
+      "suspension": {
+        "frequency": [
+          1.56,
+          1.7
+        ],
+        "bump": 0.32,
+        "rebound": 0.56,
+        "antiRoll": [
+          20500,
+          15300
+        ],
+        "rollCentre": [
+          0.072,
+          0.124
+        ],
+        "antiPitch": [
+          0.11,
+          0.13
+        ],
+        "travel": [
+          0.091,
+          0.095
+        ],
+        "unsprung": 42
+      },
+      "brakes": {
+        "pedal": 23500,
+        "handbrake": 7800,
+        "frontShare": 0.65
+      },
+      "turningCircle": 10.8,
+      "dragArea": 0.62,
+      "liftArea": [
+        0.022,
+        -0.04
+      ],
+      "topSpeed": 50
+    }
   }
 ]

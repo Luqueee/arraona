@@ -1,4 +1,4 @@
-"""Rig the user-supplied OUTPISTON Supra RZ (CC BY-NC-SA 4.0) for local use only.
+"""Rig the OUTPISTON Supra RZ for the noncommercial catalog (CC BY-NC-SA 4.0).
 https://sketchfab.com/3d-models/1997-toyota-supra-rz-d6ed1376d91e4fd3b8e6fc061065c44f
 Place the original GLB at data/cache/supra/source.glb, then run with Blender -b -P.
 """
@@ -24,9 +24,9 @@ with source.open("rb") as stream:
     length = int.from_bytes(stream.read(4), "little")
     stream.seek(20)
     doc = json.loads(stream.read(length))
-entry = json.loads(Path(__file__).with_name("toyota-supra-rz.json").read_text())
-listing = root / "mods/cars.json"
-cars = json.loads(listing.read_text()) if listing.exists() else []
+listing = root / "public/race-cars/cars.json"
+entry = next(car for car in json.loads(listing.read_text()) if car["id"] == "toyota-supra-rz")
+size = entry["size"]
 out = listing.parent / entry["id"]
 out.mkdir(parents=True, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -70,6 +70,7 @@ def mesh(name, verts, faces, mat, parent):
 
 
 body = empty("body")
+interior = empty("interior")
 glass = empty("glass")
 steer = empty("steering_wheel", (0.375, 0.126, 0.826), 0.32)
 lever = empty("gear_lever", (0.012, 0.065, 0.51))
@@ -81,8 +82,8 @@ empty("bonnet_eye", (0, 0.82, 0.955))
 empty("lamp", (0.593, 1.98, 0.61))
 empty("exhaust_0", (-0.379, -2.27, 0.28))
 hubs = [
-    empty("wheel_" + key, (x, y, 0.326))
-    for key, x, y in [("FR", 0.76, 1.275), ("RR", 0.7625, -1.275), ("RL", -0.7625, -1.275), ("FL", -0.76, 1.275)]
+    empty("wheel_" + key, (x * size["track"] / 2, y * size["wheelbase"] / 2, size["wheelRadius"]))
+    for key, x, y in [("FR", 1, 1), ("RR", 1, -1), ("RL", -1, -1), ("FL", -1, 1)]
 ]
 paint = material("paint", (0.8, 0.8, 0.8), 0.4, 0.21)
 rubber = material("rubber", (0.016,) * 3, 0, 0.83)
@@ -118,6 +119,8 @@ for i, o in enumerate(objects):
         parent = lever
     elif i == 115:
         parent = boot
+    elif idx in (3, 11, 28, 33, 45, 48, 51):
+        parent = interior
     if idx == 12:
         m = paint
     elif idx == 0:
@@ -171,7 +174,7 @@ for kind, x, y, z in [("rpm", 0.379, 0.407, 0.831), ("speed", 0.257, 0.385, 0.81
     tilt = 0.32
     rot = Matrix.Rotation(-tilt, 3, "X")
     circle = [(0.053 * math.cos(i * math.pi / 48), 0, 0.053 * math.sin(i * math.pi / 48)) for i in range(96)]
-    dial = mesh(kind, circle, [tuple(range(96))], material("gauge_" + kind, (0.025,) * 3), body)
+    dial = mesh(kind, circle, [tuple(range(96))], material("gauge_" + kind, (0.025,) * 3), interior)
     dial.location = at
     dial.rotation_euler.x = -tilt
     for loop in dial.data.loops:
@@ -220,16 +223,7 @@ bpy.ops.export_scene.gltf(
     export_apply=True,
     export_yup=True,
     export_animations=False,
-    export_copyright="1997 Toyota Supra RZ - OUTPISTON - CC BY-NC-SA 4.0 - adapted locally for Arraona",
+    export_copyright=f"1997 Toyota Supra RZ by OUTPISTON, adapted for Arraona. {entry['credit']['url']} - {entry['credit']['license']}",
 )
 portrait = runpy.run_path(str(root / "tools/blender/mod-car.py"))["portrait"]
-portrait(str(out / "side.webp"), entry["size"])
-for i, car in enumerate(cars):
-    if car["id"] == entry["id"]:
-        car.update(entry)
-        break
-else:
-    cars.append(entry)
-temp = listing.with_suffix(".json.tmp")
-temp.write_text(json.dumps(cars, ensure_ascii=False, indent=2) + "\n")
-temp.replace(listing)
+portrait(str(out / "side.webp"), size)
