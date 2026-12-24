@@ -7,6 +7,24 @@ import { specOf } from "@arraona/vehicles";
 
 const cars: CarMod[] = await Bun.file("public/race-cars/cars.json").json();
 
+test("full-boost torque curves deliver their advertised metric power", () => {
+  for (const car of cars) {
+    const { engine } = specOf(car.base, car);
+    const boost = engine.turbos.reduce((sum, turbo) => sum + turbo.pressure, 0);
+    const gain = 1 + engine.boostGain * boost;
+    let peakPower = 0;
+    for (let i = 1; i < engine.torque.length; i++) {
+      const [low, start] = engine.torque[i - 1]!;
+      const [high, end] = engine.torque[i]!;
+      for (let rpm = Math.max(low, engine.idle); rpm <= Math.min(high, engine.redline); rpm += 10) {
+        const torque = start + ((end - start) * (rpm - low)) / (high - low);
+        peakPower = Math.max(peakPower, (torque * gain * rpm * (2 * Math.PI)) / (60 * 735.49875));
+      }
+    }
+    expect(Math.abs(peakPower / engine.power - 1), car.id).toBeLessThan(0.03);
+  }
+});
+
 describe("included sports and competition cars", () => {
   test("the selector resolves each model to its own credited asset", () => {
     expect(new Set(cars.map((car) => car.id)).size).toBe(cars.length);

@@ -183,6 +183,7 @@ class Session {
     load: 0,
     throttle: 0,
     boost: 0,
+    compressors: [],
     upshifting: false,
     speed: 0,
     squeal: 0,
@@ -779,6 +780,20 @@ class Session {
     if (name !== streetName) useGame.setState({ streetName: name });
   }
 
+  private engineSound() {
+    const { sound, flight } = this;
+    const { vehicle } = this.simulation;
+    const { drivetrain } = vehicle;
+    sound.voice = useGame.getState().carId;
+    sound.engineOn = drivetrain.running && !flight.on;
+    sound.rpm = drivetrain.rpm;
+    sound.load = drivetrain.load;
+    sound.throttle = drivetrain.plate;
+    sound.boost = drivetrain.boost;
+    sound.compressors = drivetrain.compressorPressures;
+    sound.upshifting = drivetrain.upshifting;
+  }
+
   private mix(dt: number, playing: boolean, volume: number, timeOfDay: number) {
     const { mixer } = this.audio;
     const { flight } = this;
@@ -791,13 +806,7 @@ class Session {
     sound.playing = playing;
     sound.volume = volume;
     sound.driving = runtime.mode === "car";
-    sound.voice = useGame.getState().carId;
-    sound.engineOn = vehicle.drivetrain.running && !flight.on;
-    sound.rpm = vehicle.drivetrain.rpm;
-    sound.load = vehicle.drivetrain.load;
-    sound.throttle = vehicle.throttle;
-    sound.boost = vehicle.drivetrain.boost;
-    sound.upshifting = vehicle.drivetrain.upshifting;
+    this.engineSound();
     sound.speed = vehicle.speed;
     sound.squeal = vehicle.squeal;
     sound.scrabble = vehicle.scrabble;

@@ -1,4 +1,5 @@
 {
+  "engine-audio": ["EngineVoice"],
   "simulation": [
     "Flight",
     "GEARS",

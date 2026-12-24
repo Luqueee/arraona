@@ -59,6 +59,7 @@
       "name": "@arraona/web",
       "dependencies": {
         "@arraona/engine": "workspace:*",
+        "@arraona/engine-audio": "workspace:*",
         "@arraona/navigation": "workspace:*",
         "@arraona/pedestrians": "workspace:*",
         "@arraona/physics": "workspace:*",
@@ -115,6 +116,9 @@
       "devDependencies": {
         "@types/three": "~0.187.0",
       },
+    },
+    "packages/engine-audio": {
+      "name": "@arraona/engine-audio",
     },
     "packages/navigation": {
       "name": "@arraona/navigation",
@@ -204,6 +208,8 @@
     "@arraona/database": ["@arraona/database@workspace:packages/database"],
 
     "@arraona/engine": ["@arraona/engine@workspace:packages/engine"],
+
+    "@arraona/engine-audio": ["@arraona/engine-audio@workspace:packages/engine-audio"],
 
     "@arraona/navigation": ["@arraona/navigation@workspace:packages/navigation"],
 

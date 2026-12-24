@@ -382,7 +382,7 @@ export const CARS: Record<CarId, CarSize> = {
     track: 1.52,
     wheelRadius: 0.315,
     wheelWidth: 0.205,
-    mass: 1180,
+    mass: 940,
   },
   /** Rear-drive grand tourer in the spirit of the nineties: straight six, two turbos. */
   garbi: {
@@ -393,7 +393,7 @@ export const CARS: Record<CarId, CarSize> = {
     track: 1.54,
     wheelRadius: 0.322,
     wheelWidth: 0.245,
-    mass: 1510,
+    mass: 1265,
   },
 };
 

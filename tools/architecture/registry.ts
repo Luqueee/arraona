@@ -9,6 +9,7 @@ export const workspaceDependencies: Record<string, readonly string[]> = {
   ],
   "apps/web": [
     "packages/engine",
+    "packages/engine-audio",
     "packages/navigation",
     "packages/pedestrians",
     "packages/physics",
@@ -27,6 +28,7 @@ export const workspaceDependencies: Record<string, readonly string[]> = {
     "packages/simulation",
     "packages/world",
   ],
+  "packages/engine-audio": [],
   "packages/navigation": ["packages/shared", "packages/world"],
   "packages/pedestrians": ["packages/physics", "packages/shared"],
   "packages/physics": ["packages/shared", "packages/vehicles"],
@@ -54,6 +56,7 @@ export const moduleDependencies: Record<string, readonly string[]> = {
   "packages/engine/src/rendering": [],
   "packages/engine/src/signs": [],
   "packages/engine/src/world": ["packages/engine/src/signs"],
+  "packages/engine-audio/src/playback": [],
   "packages/navigation/src/guidance": ["packages/navigation/src/routing"],
   "packages/navigation/src/routing": [],
   "packages/pedestrians/src/impacts": [],

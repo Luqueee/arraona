@@ -29,8 +29,7 @@ test("automatic holds D during upshifts and kickdown, but reaches for reverse", 
 });
 
 test("a six-speed reverse gate sits beyond first, not on top of it", () => {
-  const six = specOf("garbi", null);
-  const { hand } = new Drivetrain(six.engine, six.gearbox);
+  const { hand } = new Drivetrain(engine, { ...gearbox, gears: [3.166, 2.05, 1.481, 1.166, 0.916, 0.725] });
   hand.place(1);
   const first = hand.shift.across;
   const path = change(hand, -1, 0.12);

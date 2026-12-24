@@ -2,7 +2,7 @@ import { type CarId, useGame } from "@arraona/shared";
 import { live } from "~/shared/navigation";
 import type { HitMaterial } from "@arraona/simulation";
 import { radio } from "~/shared/radio";
-import { setEngineSpeed } from "./engine-speed";
+import { EngineVoice } from "@arraona/engine-audio";
 
 /** What the mixer needs to know each frame. */
 export interface AudioFrame {
@@ -17,6 +17,7 @@ export interface AudioFrame {
   throttle: number;
   /** Gauge pressure of the turbos, bar. */
   boost: number;
+  compressors: readonly number[];
   /** The gearbox is changing up. */
   upshifting: boolean;
   /** m/s */
@@ -35,20 +36,6 @@ export interface AudioFrame {
   /** Local solar hours; birds sing by day. */
   timeOfDay: number;
 }
-
-interface EngineVoice {
-  processor: string;
-  /** Cut-off of the low-pass, Hz: closed throttle at rest, what the load adds, and what each rpm does. */
-  tone: readonly [base: number, load: number, rpm: number];
-  /** Level: always, at idle, with load and with revs. */
-  level: readonly [base: number, idle: number, load: number, revs: number];
-}
-
-const VOICES: Record<CarId, EngineVoice> = {
-  // Idle needs help: most of its energy lies below what small speakers reproduce.
-  vallesa: { processor: "engine", tone: [700, 1500, 0.22], level: [0.24, 0.85, 0.16, 0.08] },
-  garbi: { processor: "straight-six", tone: [650, 1900, 0.55], level: [0.3, 0.5, 0.2, 0.06] },
-};
 
 /** Boost worth hearing when the throttle shuts on it, bar. */
 const BLOW_OFF = 0.25;
@@ -97,8 +84,7 @@ export class Mixer {
   private readonly world: GainNode;
   private readonly white: AudioBuffer;
   private readonly brown: AudioBuffer;
-  private engine: AudioWorkletNode | null = null;
-  private voice: CarId | null = null;
+  private readonly engine: EngineVoice;
   private readonly whistle: OscillatorNode;
   private readonly whistleGain: GainNode;
   private readonly intake: Loop;
@@ -106,7 +92,6 @@ export class Mixer {
   private heldBoost = 0;
   private closed = true;
   private readonly engineGain: GainNode;
-  private readonly engineTone: BiquadFilterNode;
   private readonly squeal: Loop;
   private readonly squealTone: OscillatorNode;
   private readonly wind: Loop;
@@ -125,8 +110,7 @@ export class Mixer {
   /** Where the car radio comes in. */
   readonly radio: GainNode;
 
-  /** `engine.worklet.js` has to be loaded into the context first. */
-  constructor(private readonly context: BaseAudioContext) {
+  private static output(context: BaseAudioContext) {
     const limiter = context.createDynamicsCompressor();
     limiter.threshold.value = -10;
     limiter.ratio.value = 8;
@@ -140,9 +124,17 @@ export class Mixer {
     const headroom = context.createGain();
     headroom.gain.value = 0.75;
     limiter.connect(headroom).connect(ceiling).connect(context.destination);
-    this.master = context.createGain();
-    this.master.gain.value = 0;
-    this.master.connect(limiter);
+    const master = context.createGain();
+    master.gain.value = 0;
+    master.connect(limiter);
+    return master;
+  }
+
+  constructor(
+    private readonly context: BaseAudioContext,
+    createVoice: (gain: GainNode) => EngineVoice,
+  ) {
+    this.master = Mixer.output(context);
     this.world = context.createGain();
     this.world.connect(this.master);
     this.radio = context.createGain();
@@ -151,12 +143,10 @@ export class Mixer {
     this.white = noiseBuffer(context, 2.3, false);
     this.brown = noiseBuffer(context, 5.1, true);
 
-    this.engineTone = context.createBiquadFilter();
-    this.engineTone.type = "lowpass";
-    this.engineTone.frequency.value = 1400;
     this.engineGain = context.createGain();
     this.engineGain.gain.value = 0;
-    this.engineTone.connect(this.engineGain).connect(this.master);
+    this.engineGain.connect(this.master);
+    this.engine = createVoice(this.engineGain);
     this.whistle = context.createOscillator();
     this.whistle.frequency.value = 3000;
     this.whistleGain = context.createGain();
@@ -214,23 +204,13 @@ export class Mixer {
     return { gain, filter };
   }
 
-  /** Puts the engine of another car under the bonnet. */
-  private fit(voice: CarId) {
-    this.voice = voice;
-    this.engine?.disconnect();
-    this.engine = new AudioWorkletNode(this.context, VOICES[voice].processor, {
-      numberOfInputs: 0,
-      outputChannelCount: [1],
-    });
-    this.engine.connect(this.engineTone);
-  }
-
   private turbo(now: number, { boost, throttle, upshifting, engineOn }: AudioFrame) {
     const pressure = engineOn ? boost : 0;
+    const external = this.engine.simulatesTurbos ? 0 : pressure;
     this.whistle.frequency.setTargetAtTime(2500 + 4300 * Math.sqrt(pressure), now, 0.05);
-    this.whistleGain.gain.setTargetAtTime(0.036 * pressure ** 1.5, now, 0.05);
+    this.whistleGain.gain.setTargetAtTime(0.036 * external ** 1.5, now, 0.05);
     this.intake.filter.frequency.setTargetAtTime(2200 + 3000 * pressure, now, 0.05);
-    this.intake.gain.gain.setTargetAtTime(0.11 * pressure, now, 0.05);
+    this.intake.gain.gain.setTargetAtTime(0.11 * external, now, 0.05);
     const closed = throttle < 0.2 || upshifting;
     if (closed && !this.closed && this.heldBoost > BLOW_OFF)
       this.blowOff(this.heldBoost * (upshifting ? SHIFT_PUFF : 1));
@@ -302,9 +282,7 @@ export class Mixer {
   /** One pop of the exhaust, strength 0-1. */
   backfire(strength: number) {
     const now = this.context.currentTime;
-    const pop = this.engine?.parameters.get("pop");
-    pop?.setValueAtTime(strength, now);
-    pop?.setValueAtTime(0, now + 0.01);
+    this.engine.pop(strength, now);
     if (strength < 0.25) return;
     this.burst("bandpass", random(380, 620), 0.7, 2.5 * strength, 0.001, 0.045 + 0.07 * strength);
     this.thump(random(150, 190), 58, 1.3 * strength, 0.07 + 0.06 * strength);
@@ -328,15 +306,7 @@ export class Mixer {
     this.world.gain.setTargetAtTime(speaking ? UNDER_VOICE.world : 1, now, swell);
     this.radio.gain.setTargetAtTime(speaking ? UNDER_VOICE.radio : 1, now, swell);
 
-    if (frame.voice !== this.voice) this.fit(frame.voice);
-    const { tone, level } = VOICES[frame.voice];
-    const { rpm } = frame;
-    const load = frame.upshifting && frame.boost > 0 ? 0 : frame.load;
-    setEngineSpeed(this.engine?.parameters.get("rpm"), rpm, now);
-    this.engine?.parameters.get("load")?.setTargetAtTime(load, now, load < frame.load ? 0.01 : 0.04);
-    this.engineTone.frequency.setTargetAtTime(tone[0] + tone[1] * load + tone[2] * rpm, now, 0.06);
-    const idling = Math.max(0, 1 - rpm / 2000);
-    const loud = level[0] + level[1] * idling + level[2] * load + level[3] * (rpm / 6500);
+    const loud = this.engine.update(frame, now, useGame.getState().modId ?? frame.voice);
     const engine = frame.engineOn ? loud * (speaking ? UNDER_VOICE.engine : 1) : 0;
     this.engineGain.gain.setTargetAtTime(engine, now, frame.engineOn ? 0.05 : 0.18);
     this.turbo(now, frame);
@@ -641,9 +611,9 @@ export class GameAudio {
     if (this.context) return this.follow();
     const context = new AudioContext({ latencyHint: "interactive" });
     this.context = context;
-    await context.audioWorklet.addModule(new URL("./engine.worklet.js", import.meta.url));
+    const createVoice = await EngineVoice.prepare(context);
     if (this.abort.signal.aborted) return;
-    this.mixer = new Mixer(context);
+    this.mixer = new Mixer(context, createVoice);
     radio.attach(context, this.mixer.radio);
     this.follow();
   }

@@ -11,7 +11,7 @@
       "changes": "Carrocería adaptada, materiales y niveles de detalle; ruedas del Mercedes-AMG GT3 Evo CC0 de Seatla Morake (https://www.blendkit.com/asset-gallery-detail/a169eb32-117d-4d53-9215-ff39983d9335/), en lugar de los neumáticos originales de procedencia no especificada; habitáculo y mandos del juego. Dinámica estimada a partir del M4 Competition de calle, no del kit visual."
     },
     "size": {
-      "mass": 1800,
+      "mass": 1725,
       "length": 5.0,
       "width": 2.124,
       "height": 1.47,
@@ -25,7 +25,7 @@
     "dynamics": {
       "engine": {
         "name": "6 en línea biturbo, 3,0 litros",
-        "power": 503,
+        "power": 510,
         "idle": 700,
         "redline": 7200,
         "torque": [
@@ -43,19 +43,23 @@
           ],
           [
             2750,
-            360
+            361
           ],
           [
             5500,
-            360
+            361
           ],
           [
-            6500,
-            330
+            6250,
+            318.4
+          ],
+          [
+            6800,
+            292
           ],
           [
             7200,
-            280
+            270
           ],
           [
             7500,
@@ -209,7 +213,7 @@
       "changes": "Carrocería y ruedas adaptadas a los ejes de Arraona, materiales, niveles de detalle e integración con el habitáculo y los mandos del juego."
     },
     "size": {
-      "mass": 1960,
+      "mass": 1885,
       "length": 4.867,
       "width": 1.907,
       "height": 1.362,
@@ -248,8 +252,8 @@
             446
           ],
           [
-            6500,
-            405
+            6250,
+            419
           ],
           [
             7200,
@@ -421,7 +425,7 @@
     "dynamics": {
       "engine": {
         "name": "V12 atmosférico, 6,0 litros",
-        "power": 740,
+        "power": 750,
         "idle": 900,
         "redline": 9000,
         "torque": [
@@ -443,23 +447,23 @@
           ],
           [
             5500,
-            610
+            660
           ],
           [
             6500,
-            650
+            700
           ],
           [
             7500,
-            640
+            670
           ],
           [
             8500,
-            620
+            610
           ],
           [
             9000,
-            590
+            585
           ],
           [
             9300,
@@ -611,7 +615,7 @@
     "picture": "/race-cars/honda-nsx/side.webp",
     "dynamics": {
       "engine": {
-        "name": "V6 biturbo de competición",
+        "name": "V6 biturbo de competición, 3,5 litros",
         "power": 560,
         "idle": 1000,
         "redline": 8000,
@@ -642,7 +646,7 @@
           ],
           [
             7500,
-            278
+            291
           ],
           [
             8000,
@@ -812,7 +816,7 @@
     "dynamics": {
       "engine": {
         "name": "V10 atmosférico, 5,2 litros",
-        "power": 552,
+        "power": 560,
         "idle": 800,
         "redline": 8000,
         "torque": [
@@ -838,7 +842,7 @@
           ],
           [
             8000,
-            485
+            492
           ],
           [
             8300,
@@ -1013,19 +1017,23 @@
           ],
           [
             6000,
-            490
+            590
+          ],
+          [
+            6500,
+            608
           ],
           [
             7500,
-            550
+            590
           ],
           [
             8500,
-            585
+            570
           ],
           [
             9000,
-            550
+            546
           ],
           [
             9300,
@@ -1199,15 +1207,15 @@
           ],
           [
             5500,
-            610
+            650
           ],
           [
             6500,
-            600
+            590
           ],
           [
             7000,
-            560
+            552
           ],
           [
             7500,
@@ -1394,6 +1402,10 @@
           ],
           [
             7500,
+            290
+          ],
+          [
+            8000,
             278
           ],
           [
@@ -1550,7 +1562,7 @@
       "changes": "Carrocería, materiales y niveles de detalle adaptados; ruedas del Mercedes-AMG GT3 Evo CC0 1.0 de Seatla Morake (https://www.blendkit.com/asset-gallery-detail/a169eb32-117d-4d53-9215-ff39983d9335/), con banda circular nueva; interior y mandos adaptados del habitáculo del juego. Se excluyeron las ruedas del modelo original, de procedencia no especificada."
     },
     "size": {
-      "mass": 1485,
+      "mass": 1560,
       "length": 4.686,
       "width": 2.05,
       "height": 1.14,
@@ -1589,16 +1601,20 @@
             650
           ],
           [
-            7000,
+            7250,
             697
           ],
           [
             8000,
-            690
+            680
           ],
           [
             9000,
-            650
+            645
+          ],
+          [
+            9250,
+            638
           ],
           [
             9500,

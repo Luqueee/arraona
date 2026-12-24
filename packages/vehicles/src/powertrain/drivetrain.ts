@@ -58,14 +58,10 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 
 function torqueAt(table: EngineSpec["torque"], rpm: number): number {
   for (let i = 1; i < table.length; i++) {
-    const point = table[i]!;
-    const r1 = point[0];
-    if (rpm <= r1) {
-      const previous = table[i - 1]!;
-      const r0 = previous[0];
-      const t0 = previous[1];
-      return t0 + ((point[1] - t0) * (rpm - r0)) / (r1 - r0);
-    }
+    const [r1, t1] = table[i]!;
+    if (rpm > r1) continue;
+    const [r0, t0] = table[i - 1]!;
+    return t0 + ((t1 - t0) * (rpm - r0)) / (r1 - r0);
   }
   return 0;
 }
@@ -100,8 +96,8 @@ export class Drivetrain {
   /** Of the clutch, 0-1. */
   private engaged = 0;
   private pulling = true;
-  /** Of the throttle plate, which is not always where the pedal is. */
-  private plate = 0;
+  /** Actual opening after traction control, rev matching and the limiter. */
+  plate = 0;
   /** Torque with the plate wide open and shut, N m. */
   private open = 0;
   private shut = 0;
@@ -134,6 +130,11 @@ export class Drivetrain {
     this.backfire = new Backfire(engine.backfire);
     this.hand = new GearHand(box.gears.length, box.selector === "automatic");
     this.peakTorque = Math.max(...engine.torque.map(([, torque]) => torque)) * (1 + engine.boostGain * engine.maxBoost);
+  }
+
+  /** Pressure available before the throttle, including during lift-off. */
+  get compressorPressures(): readonly number[] {
+    return this.spooled;
   }
 
   /** Gauge pressure in the inlet, bar. */

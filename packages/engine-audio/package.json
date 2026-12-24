@@ -1,0 +1,12 @@
+{
+  "name": "@arraona/engine-audio",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build:wasm": "sh native/build-engine.sh",
+    "typecheck": "bun --bun tsc --noEmit"
+  }
+}

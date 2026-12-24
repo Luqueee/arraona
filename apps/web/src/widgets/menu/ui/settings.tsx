@@ -123,19 +123,41 @@ function QualityLevels({ value }: { value: Quality }) {
   );
 }
 
+function Volume() {
+  const id = useId();
+  const percent = Math.round(useGame((state) => state.volume) * 100);
+  return (
+    <div className="field">
+      <div className="field-head">
+        <label htmlFor={id}>Volumen</label>
+        <output htmlFor={id}>{percent === 0 ? "En silencio" : `${percent} %`}</output>
+      </div>
+      <input
+        id={id}
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={percent}
+        aria-valuetext={`${percent} %`}
+        style={{ "--fill": `${percent}%` } as CSSProperties}
+        onChange={(event) => useGame.setState({ volume: event.currentTarget.valueAsNumber / 100 })}
+      />
+    </div>
+  );
+}
+
 export function Settings() {
   const quality = useGame((state) => state.quality);
   const transmission = useGame((state) => state.transmission);
   const handling = useGame((state) => state.handling);
   const timeOfDay = useGame((state) => state.timeOfDay);
-  const volume = useGame((state) => state.volume);
   const showFps = useGame((state) => state.showFps);
   const vibration = useGame((state) => state.vibration);
   const voice = useNav((state) => state.voice);
   const voiceVolume = Math.round(useNav((state) => state.volume) * 100);
   const id = useId();
   const time = `${formatClock(timeOfDay)}, ${dayPart(timeOfDay)}`;
-  const percent = Math.round(volume * 100);
 
   return (
     <form className="settings" onSubmit={(event) => event.preventDefault()}>
@@ -201,24 +223,7 @@ export function Settings() {
         />
       </div>
 
-      <div className="field">
-        <div className="field-head">
-          <label htmlFor={`${id}volume`}>Volumen</label>
-          <output htmlFor={`${id}volume`}>{percent === 0 ? "En silencio" : `${percent} %`}</output>
-        </div>
-        <input
-          id={`${id}volume`}
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={percent}
-          aria-valuetext={`${percent} %`}
-          style={{ "--fill": `${percent}%` } as CSSProperties}
-          onChange={(event) => useGame.setState({ volume: event.currentTarget.valueAsNumber / 100 })}
-        />
-      </div>
-
+      <Volume />
       <div className="field">
         <label className="switch">
           <span>Voz de la ruta</span>

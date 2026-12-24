@@ -11,7 +11,6 @@
   "apps/server/src/domain/visibility.ts:eslint(max-depth)": [4, 4],
   "apps/server/src/load.ts:eslint(max-lines-per-function)": [87],
   "apps/server/src/play.ts:eslint(complexity)": [15],
-  "apps/web/src/app/engine/audio/engine.worklet.js:eslint(max-lines-per-function)": [59],
   "apps/web/src/app/engine/audio/game-audio.ts:eslint(complexity)": [17, 30],
   "apps/web/src/app/engine/audio/game-audio.ts:eslint(max-lines)": [616],
   "apps/web/src/app/engine/audio/game-audio.ts:eslint(max-lines-per-function)": [51, 54, 67],

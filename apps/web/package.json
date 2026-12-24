@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@arraona/engine": "workspace:*",
+    "@arraona/engine-audio": "workspace:*",
     "@arraona/navigation": "workspace:*",
     "@arraona/pedestrians": "workspace:*",
     "@arraona/physics": "workspace:*",
