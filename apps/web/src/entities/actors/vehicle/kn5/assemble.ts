@@ -17,7 +17,7 @@ type MaterialRule = NonNullable<Settings["materials"]>[string] | undefined;
 
 function surfaceImage(m: Kn5Material, name: string, rule: MaterialRule, source: Kn5File) {
   return !panes.has(name) &&
-    name !== "paint" &&
+    (name !== "paint" || rule?.texture === true) &&
     rule?.texture !== false &&
     m.diffuse !== "null.dds" &&
     source.textures.has(m.diffuse)
