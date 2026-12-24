@@ -55,7 +55,10 @@ function wavesOf(n: number): { cos: Float64Array; sin: Float64Array }[] {
   let list = waves.get(n);
   if (!list) {
     const turn = (period: number, i: number) => (2 * Math.PI * i * STEP) / period;
-    list = PERIODS.map((p) => ({ cos: Float64Array.from({ length: n }, (_, i) => Math.cos(turn(p, i))), sin: Float64Array.from({ length: n }, (_, i) => Math.sin(turn(p, i))) }));
+    list = PERIODS.map((p) => ({
+      cos: Float64Array.from({ length: n }, (_, i) => Math.cos(turn(p, i))),
+      sin: Float64Array.from({ length: n }, (_, i) => Math.sin(turn(p, i))),
+    }));
     waves.set(n, list);
   }
   return list;
@@ -68,7 +71,8 @@ function rhythm(photo: Photo, x: number, z: number, ax: number, az: number, leng
   const row = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     const u = (i - (n - 1) / 2) * STEP;
-    for (let v = -SLICE; v <= SLICE + 0.01; v += SLICE / 2) row[i]! += photo.at(x + ax * u - az * v, z + az * u + ax * v) / 5;
+    for (let v = -SLICE; v <= SLICE + 0.01; v += SLICE / 2)
+      row[i]! += photo.at(x + ax * u - az * v, z + az * u + ax * v) / 5;
   }
   let energy = 0;
   const wave = row.map((_, i) => {
@@ -108,8 +112,9 @@ function barsOf(photo: Photo, c: Crossing, turns: number[], start: number, end: 
     const heading = c.heading + turn;
     const [ax, az] = [-Math.sin(heading), -Math.cos(heading)];
     const rows: { v: number; score: number }[] = [];
-    for (let v = start; v <= end; v += step) rows.push({ v, score: rhythm(photo, c.x - az * v, c.z + ax * v, ax, az, c.length) * step });
-    for (let i = 0; i < rows.length; ) {
+    for (let v = start; v <= end; v += step)
+      rows.push({ v, score: rhythm(photo, c.x - az * v, c.z + ax * v, ax, az, c.length) * step });
+    for (let i = 0; i < rows.length;) {
       if (!rows[i]!.score) {
         i++;
         continue;
@@ -166,7 +171,10 @@ export function distinctZebras(list: { zebra: Crossing; measured: boolean }[]): 
       const [dx, dz] = [c.x - o.x, c.z - o.z];
       const along = Math.abs(dx * ax + dz * az);
       const across = Math.abs(dx * -az + dz * ax);
-      return across < (o.width + c.width) / 2 + (own.measured ? 0 : 7) && along < (o.length + c.length) / 2 - Math.min(o.length, c.length) * 0.5;
+      return (
+        across < (o.width + c.width) / 2 + (own.measured ? 0 : 7) &&
+        along < (o.length + c.length) / 2 - Math.min(o.length, c.length) * 0.5
+      );
     });
     if (!twice) out.push(own);
   }

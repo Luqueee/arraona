@@ -35,7 +35,11 @@ class Decals {
   }
 
   /** shape is convex and counter-clockwise. describe fills uv and data for a point of it. */
-  add(shape: readonly Point[], describe: (x: number, n: number, uv: number[], data: number[]) => void, surface: Surface = "road"): void {
+  add(
+    shape: readonly Point[],
+    describe: (x: number, n: number, uv: number[], data: number[]) => void,
+    surface: Surface = "road",
+  ): void {
     const { mesh, stamps } = this;
     let x0 = Infinity;
     let n0 = Infinity;
@@ -49,7 +53,8 @@ class Decals {
     }
     if (x1 < -HALF || n1 < -HALF || x0 > HALF || n0 > HALF) return;
     this.stamp++;
-    const cell = (v: number) => Math.min(TOPS_PER_SIDE - 1, Math.max(0, Math.floor((v + HALF - 0.006) / (FINE_PER_TOP / 2))));
+    const cell = (v: number) =>
+      Math.min(TOPS_PER_SIDE - 1, Math.max(0, Math.floor((v + HALF - 0.006) / (FINE_PER_TOP / 2))));
     // Grid lines sit a few millimetres off whole metres; the far side needs no such slack.
     const c1 = cell(x1 + 0.012);
     const r1 = cell(n1 + 0.012);
@@ -123,7 +128,8 @@ class Decals {
       }
       if (poly.length < 6) continue;
       let area = 0;
-      for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) area += poly[j]! * poly[i + 1]! - poly[i]! * poly[j + 1]!;
+      for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2)
+        area += poly[j]! * poly[i + 1]! - poly[i]! * poly[j + 1]!;
       if (area < 2e-5) continue;
 
       const ux = x[b]! - x[a]!;
@@ -181,12 +187,26 @@ const COLOURS: Record<PaintColour, number> = { white: 0, yellow: 2, blue: 3, red
  * patches; on symbols it is the position in their sheet. data: half width, then lane coordinate and weight for paint or
  * half length for patches, then the kind.
  */
-export function* buildMarkings(world: Pick<WorldData, "streets">, mesh: GroundMesh, lanes: Lanes): Steps<void, DecalPart | undefined> {
+export function* buildMarkings(
+  world: Pick<WorldData, "streets">,
+  mesh: GroundMesh,
+  lanes: Lanes,
+): Steps<void, DecalPart | undefined> {
   const groups = Array.from({ length: 4 }, () => new Decals(mesh));
   const groupAt = (x: number, n: number) => groups[(n > 0 ? 2 : 0) + (x > 0 ? 1 : 0)]!;
 
   /** Rectangle from the middle of one short side to the middle of the other. */
-  const strip = (ax: number, an: number, bx: number, bn: number, width: number, start: number, kind: number, skewA = 0, skewB = 0) => {
+  const strip = (
+    ax: number,
+    an: number,
+    bx: number,
+    bn: number,
+    width: number,
+    start: number,
+    kind: number,
+    skewA = 0,
+    skewB = 0,
+  ) => {
     const length = Math.hypot(bx - ax, bn - an);
     if (length < 0.02) return;
     const dx = (bx - ax) / length;
@@ -199,7 +219,12 @@ export function* buildMarkings(world: Pick<WorldData, "streets">, mesh: GroundMe
     const middle = kind === PATCH ? length / 2 : -start;
     const random = kind === PATCH ? hash(ax, an, 3) : 0;
     groupAt(ax, an).add(
-      [corner(ax, an, skewA * h, -h), corner(bx, bn, skewB * h, -h), corner(bx, bn, -skewB * h, h), corner(ax, an, -skewA * h, h)],
+      [
+        corner(ax, an, skewA * h, -h),
+        corner(bx, bn, skewB * h, -h),
+        corner(bx, bn, -skewB * h, h),
+        corner(ax, an, -skewA * h, h),
+      ],
       (x, n, uv, data) => {
         uv.push((x - ax) * dx + (n - an) * dn - middle, (n - an) * dx - (x - ax) * dn);
         if (kind === PATCH) data.push(h, length / 2, random, kind);
@@ -215,7 +240,8 @@ export function* buildMarkings(world: Pick<WorldData, "streets">, mesh: GroundMe
   // Trenches of old utility works: long ones along the street, short ones straight across it.
   for (const way of world.streets.ways) {
     yield;
-    if (way.width < 3.5 || !/^(residential|living_street|unclassified|tertiary|secondary|primary)$/.test(way.highway)) continue;
+    if (way.width < 3.5 || !/^(residential|living_street|unclassified|tertiary|secondary|primary)$/.test(way.highway))
+      continue;
     for (let i = 0; i + 3 < way.path.length; i += 2) {
       const ax = way.path[i]!;
       const an = -way.path[i + 1]!;
@@ -233,7 +259,15 @@ export function* buildMarkings(world: Pick<WorldData, "streets">, mesh: GroundMe
           strip(px + dn * reach, pn - dx * reach, px - dn * reach, pn + dx * reach, 0.5 + size * 0.5, 0, PATCH);
         } else {
           const run = Math.min(length - s, 1.2 + size * 11);
-          strip(px - dn * side, pn + dx * side, px - dn * side + dx * run, pn + dx * side + dn * run, 0.6 + hash(px, pn, 6) * 1.1, 0, PATCH);
+          strip(
+            px - dn * side,
+            pn + dx * side,
+            px - dn * side + dx * run,
+            pn + dx * side + dn * run,
+            0.6 + hash(px, pn, 6) * 1.1,
+            0,
+            PATCH,
+          );
         }
       }
     }
@@ -261,11 +295,15 @@ export function* buildMarkings(world: Pick<WorldData, "streets">, mesh: GroundMe
       return [x + dx * along - dn * across, n + dn * along + dx * across];
     };
     const band = (from: number, to: number, h: number, kind: number) => {
-      groupAt(x, n).add([corner(from, -h), corner(to, -h), corner(to, h), corner(from, h)], (px, pn, uv, data) => {
-        const across = (pn - n) * dx - (px - x) * dn;
-        uv.push((px - x) * dx + (pn - n) * dn - kerb - skew * across - from, across);
-        data.push(h, 0, 0, kind);
-      }, "footway");
+      groupAt(x, n).add(
+        [corner(from, -h), corner(to, -h), corner(to, h), corner(from, h)],
+        (px, pn, uv, data) => {
+          const across = (pn - n) * dx - (px - x) * dn;
+          uv.push((px - x) * dx + (pn - n) * dn - kerb - skew * across - from, across);
+          data.push(h, 0, 0, kind);
+        },
+        "footway",
+      );
     };
     band(0.2, 0.8, half, BUTTONS);
     band(0.8, 2.8, Math.min(half, 0.4), RIBS);
@@ -299,7 +337,15 @@ export function* buildMarkings(world: Pick<WorldData, "streets">, mesh: GroundMe
           const from = Math.max(0, d - travelled);
           const to = Math.min(length, d + dash[0] - travelled);
           if (to <= from) continue;
-          strip(xs[i]! + dx * from, ns[i]! + dn * from, xs[i]! + dx * to, ns[i]! + dn * to, m.width, travelled + from, kind);
+          strip(
+            xs[i]! + dx * from,
+            ns[i]! + dn * from,
+            xs[i]! + dx * to,
+            ns[i]! + dn * to,
+            m.width,
+            travelled + from,
+            kind,
+          );
         }
       } else {
         strip(xs[i]!, ns[i]!, xs[i + 1]!, ns[i + 1]!, m.width, travelled, kind, skew(i), -skew(i + 1));
@@ -316,14 +362,20 @@ export function* buildMarkings(world: Pick<WorldData, "streets">, mesh: GroundMe
     const kind = SYMBOL + COLOURS[s.colour ?? "white"];
     // The way of those who read it, and their right.
     const [dx, dn] = [-Math.sin(s.heading), Math.cos(s.heading)];
-    const corner = (right: number, on: number): Point => [s.x + dn * right * width + dx * on * length, -s.z - dx * right * width + dn * on * length];
-    groupAt(s.x, -s.z).add([corner(-0.5, -0.5), corner(0.5, -0.5), corner(0.5, 0.5), corner(-0.5, 0.5)], (x, n, uv, data) => {
-      const right = ((x - s.x) * dn - (n + s.z) * dx) / width + 0.5;
-      const on = ((x - s.x) * dx + (n + s.z) * dn) / length + 0.5;
-      uv.push((cell.x + cell.width * right) / SYMBOL_SHEET, (cell.y + cell.height * (1 - on)) / SYMBOL_SHEET);
-      lanes.locate(x, n);
-      data.push(1, lanes.u, lanes.weight, kind);
-    });
+    const corner = (right: number, on: number): Point => [
+      s.x + dn * right * width + dx * on * length,
+      -s.z - dx * right * width + dn * on * length,
+    ];
+    groupAt(s.x, -s.z).add(
+      [corner(-0.5, -0.5), corner(0.5, -0.5), corner(0.5, 0.5), corner(-0.5, 0.5)],
+      (x, n, uv, data) => {
+        const right = ((x - s.x) * dn - (n + s.z) * dx) / width + 0.5;
+        const on = ((x - s.x) * dx + (n + s.z) * dn) / length + 0.5;
+        uv.push((cell.x + cell.width * right) / SYMBOL_SHEET, (cell.y + cell.height * (1 - on)) / SYMBOL_SHEET);
+        lanes.locate(x, n);
+        data.push(1, lanes.u, lanes.weight, kind);
+      },
+    );
   }
   for (const group of groups) {
     const part = group.finish();
@@ -340,14 +392,30 @@ const DRAIN_SPACING = 24;
 /** Manhole covers where the props say so, and drain grates against the kerbs. uv is the position in the atlas. */
 export function* buildCovers(world: Pick<WorldData, "streets" | "props">, mesh: GroundMesh): Steps<DecalPart> {
   const decals = new Decals(mesh);
-  const place = (x: number, n: number, dx: number, dn: number, along: number, across: number, cell: readonly [number, number, number, number]) => {
+  const place = (
+    x: number,
+    n: number,
+    dx: number,
+    dn: number,
+    along: number,
+    across: number,
+    cell: readonly [number, number, number, number],
+  ) => {
     const corner = (u: number, v: number): Point => [x + dx * u - dn * v, n + dn * u + dx * v];
-    decals.add([corner(-along / 2, -across / 2), corner(along / 2, -across / 2), corner(along / 2, across / 2), corner(-along / 2, across / 2)], (px, pn, uv, data) => {
-      const s = ((px - x) * dx + (pn - n) * dn) / along + 0.5;
-      const t = ((pn - n) * dx - (px - x) * dn) / across + 0.5;
-      uv.push((cell[0] + (cell[2] - cell[0]) * s) / 4, 1 - (cell[3] - (cell[3] - cell[1]) * t) / 4);
-      data.push(0, 0, 0, 0);
-    });
+    decals.add(
+      [
+        corner(-along / 2, -across / 2),
+        corner(along / 2, -across / 2),
+        corner(along / 2, across / 2),
+        corner(-along / 2, across / 2),
+      ],
+      (px, pn, uv, data) => {
+        const s = ((px - x) * dx + (pn - n) * dn) / along + 0.5;
+        const t = ((pn - n) * dx - (px - x) * dn) / across + 0.5;
+        uv.push((cell[0] + (cell[2] - cell[0]) * s) / 4, 1 - (cell[3] - (cell[3] - cell[1]) * t) / 4);
+        data.push(0, 0, 0, 0);
+      },
+    );
   };
   for (const item of world.props.items) {
     if (item.type !== "manhole") continue;

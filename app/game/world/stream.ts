@@ -92,12 +92,19 @@ export function follow(x: number, z: number, vx: number, vz: number): void {
   const horizon = speed === 0 ? 0 : AHEAD;
   const endX = x + vx * horizon;
   const endZ = z + vz * horizon;
-  const minX = Math.min(x, endX), maxX = Math.max(x, endX);
-  const minZ = Math.min(z, endZ), maxZ = Math.max(z, endZ);
+  const minX = Math.min(x, endX),
+    maxX = Math.max(x, endX);
+  const minZ = Math.min(z, endZ),
+    maxZ = Math.max(z, endZ);
   for (const centre of centres) {
     // Reject cells outside the entire swept rectangle before sampling the trajectory.
-    if (centre.x - maxX > HALF + NEAR || minX - centre.x > HALF + NEAR ||
-        centre.z - maxZ > HALF + NEAR || minZ - centre.z > HALF + NEAR) continue;
+    if (
+      centre.x - maxX > HALF + NEAR ||
+      minX - centre.x > HALF + NEAR ||
+      centre.z - maxZ > HALF + NEAR ||
+      minZ - centre.z > HALF + NEAR
+    )
+      continue;
     for (let t = 0; t <= horizon; t += 1.5) {
       const distance = Math.hypot(
         Math.max(0, Math.abs(x + vx * t - centre.x) - HALF),
@@ -128,7 +135,12 @@ export function follow(x: number, z: number, vx: number, vz: number): void {
     send(thread, { type: "cancel", id });
   }
   for (const id of wanted) {
-    if (cells.loaded.has(id) || threads.some((t) => t.building === id) || (failedUntil.get(id) ?? 0) > performance.now()) continue;
+    if (
+      cells.loaded.has(id) ||
+      threads.some((t) => t.building === id) ||
+      (failedUntil.get(id) ?? 0) > performance.now()
+    )
+      continue;
     const thread = threads.find((t) => !t.building) ?? (threads.length < THREADS ? spawn() : undefined);
     if (!thread) break;
     thread.building = id;

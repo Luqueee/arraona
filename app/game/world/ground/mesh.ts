@@ -71,8 +71,12 @@ const COURT_SLACK = 3;
 const EDGE = HALF * 100 + 0.5;
 /** Makes every coordinate positive, for sorting by it. */
 const SHIFT = HALF * 100 + 10000;
-const lineX = Float64Array.from({ length: FINE + 1 }, (_, i) => (i === 0 ? -EDGE : i === FINE ? EDGE : -HALF * 100 + i * 50 + 0.5));
-const lineN = Float64Array.from({ length: FINE + 1 }, (_, i) => (i === 0 ? -EDGE : i === FINE ? EDGE : -HALF * 100 + i * 50 + 0.37));
+const lineX = Float64Array.from({ length: FINE + 1 }, (_, i) =>
+  i === 0 ? -EDGE : i === FINE ? EDGE : -HALF * 100 + i * 50 + 0.5,
+);
+const lineN = Float64Array.from({ length: FINE + 1 }, (_, i) =>
+  i === 0 ? -EDGE : i === FINE ? EDGE : -HALF * 100 + i * 50 + 0.37,
+);
 const fineX = (x: number) => Math.min(FINE - 1, Math.max(0, Math.floor((x + HALF * 100 - 0.5) / 50)));
 const fineN = (n: number) => Math.min(FINE - 1, Math.max(0, Math.floor((n + HALF * 100 - 0.37) / 50)));
 
@@ -322,7 +326,13 @@ export function* buildMesh(terrain: Terrain, streets: StreetsFile, joined = ALON
     const x0 = i / 2 - HALF;
     const n0 = j / 2 - HALF;
     const step = s / 4;
-    if (!ramps.near(x0, n0) && !ramps.near(x0 + s / 2, n0) && !ramps.near(x0, n0 + s / 2) && !ramps.near(x0 + s / 2, n0 + s / 2)) return false;
+    if (
+      !ramps.near(x0, n0) &&
+      !ramps.near(x0 + s / 2, n0) &&
+      !ramps.near(x0, n0 + s / 2) &&
+      !ramps.near(x0 + s / 2, n0 + s / 2)
+    )
+      return false;
     // Only raised ground has ramps; the carriageway next to them stays coarse.
     let raised = false;
     for (let v = 0; v <= 2 && !raised; v++) {
@@ -383,8 +393,7 @@ export function* buildMesh(terrain: Terrain, streets: StreetsFile, joined = ALON
         const bound = classes[cls]!.court ? MAX_DEVIATION * COURT_SLACK : MAX_DEVIATION;
         split =
           onEdge(i, j, TOP) ||
-          (cls !== 0 &&
-          (quadDeviation(terrain, WEST + i / 2, SOUTH - j / 2, TOP / 2) > bound || rampBends(i, j, TOP)));
+          (cls !== 0 && (quadDeviation(terrain, WEST + i / 2, SOUTH - j / 2, TOP / 2) > bound || rampBends(i, j, TOP)));
       }
       if (!split) {
         top[r * TOPS + c] = addLeaf(i, j, TOP);
@@ -554,7 +563,8 @@ export function* buildMesh(terrain: Terrain, streets: StreetsFile, joined = ALON
       }
     }
     if (!onBorder) return;
-    if ((x[u] === x[v] && Math.abs(x[u]!) === EDGE) || (n[u] === n[v] && Math.abs(n[u]!) === EDGE)) borderPieces.push(u, v, face);
+    if ((x[u] === x[v] && Math.abs(x[u]!) === EDGE) || (n[u] === n[v] && Math.abs(n[u]!) === EDGE))
+      borderPieces.push(u, v, face);
   };
   const outline: number[] = [];
   /** Position along the side of each outline vertex, for sorting. */
@@ -647,7 +657,8 @@ export function* buildMesh(terrain: Terrain, streets: StreetsFile, joined = ALON
           emit(se, ne, nw, face);
         }
       } else fill(outline, face);
-      for (let k = 0; k < outline.length; k++) crossLine(outline[k]!, outline[(k + 1) % outline.length]!, face, onBorder, -1);
+      for (let k = 0; k < outline.length; k++)
+        crossLine(outline[k]!, outline[(k + 1) % outline.length]!, face, onBorder, -1);
       continue;
     }
 
@@ -688,7 +699,7 @@ export function* buildMesh(terrain: Terrain, streets: StreetsFile, joined = ALON
       if (halfFace[h0]! >= 0) continue;
       const loop: number[] = [];
       let area = 0;
-      for (let h = h0; halfFace[h]! < 0; ) {
+      for (let h = h0; halfFace[h]! < 0;) {
         halfFace[h] = loops.length;
         const u = halfFrom[h]!;
         const v = halfTo[h]!;
@@ -741,7 +752,15 @@ export function* buildMesh(terrain: Terrain, streets: StreetsFile, joined = ALON
       const from = halfFrom[h]!;
       const to = halfTo[h]!;
       const length = Math.hypot(x[to]! - x[from]!, n[to]! - n[from]!);
-      regions.addBorder(from, to, loopFace[halfFace[h]!]!, loopFace[halfFace[h + 1]!]!, halfClass[h]!, halfClass[h + 1]!, length);
+      regions.addBorder(
+        from,
+        to,
+        loopFace[halfFace[h]!]!,
+        loopFace[halfFace[h + 1]!]!,
+        halfClass[h]!,
+        halfClass[h + 1]!,
+        length,
+      );
     }
     for (let h = 0; h < rim; h++) crossLine(halfFrom[h]!, halfTo[h]!, loopFace[halfFace[h]!]!, onBorder, halfClass[h]!);
     for (const v of vertices) local[v] = -1;
@@ -824,8 +843,10 @@ function contains(loop: readonly number[], px: number, pn: number, x: Float64Arr
 }
 
 /** What `meshHeight` needs of a mesh. */
-export interface HeightMesh
-  extends Pick<GroundMesh, "triangles" | "triangleClass" | "raised" | "leafStart" | "top" | "blocks" | "low" | "high"> {
+export interface HeightMesh extends Pick<
+  GroundMesh,
+  "triangles" | "triangleClass" | "raised" | "leafStart" | "top" | "blocks" | "low" | "high"
+> {
   x: Float64Array | Float32Array;
   n: Float64Array | Float32Array;
 }

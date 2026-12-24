@@ -4,7 +4,15 @@
 // exits with 1 when an opening is larger than a slit. With `--mend` it first closes those beside a neighbour that
 // stands a few centimetres off, and has to run again without it: that is the check.
 import { existsSync } from "node:fs";
-import { type BuildingPart, type BuildingsFile, HALF, readTerrain, type Ring, sampleTerrain, type StreetsFile } from "../app/game/contracts";
+import {
+  type BuildingPart,
+  type BuildingsFile,
+  HALF,
+  readTerrain,
+  type Ring,
+  sampleTerrain,
+  type StreetsFile,
+} from "../app/game/contracts";
 import { addPart, describeBuildings, emptySink } from "../app/game/world/buildings/build";
 import { passagePlan } from "../app/game/world/buildings/passages";
 import type { Chunked } from "../app/game/world/chunked";
@@ -36,7 +44,18 @@ for (const id of NEIGHBOURS) {
     const ring = move(p.ring);
     const b = bounds(ring);
     if (b.x0 < outer && b.x1 > -outer && b.z0 < outer && b.z1 > -outer)
-      parts.push({ ...p, ring, holes: p.holes.map(move), ...(p.passages && { passages: p.passages.map((opening) => ({ ...opening, ring: move(opening.ring), holes: opening.holes.map(move) })) }) });
+      parts.push({
+        ...p,
+        ring,
+        holes: p.holes.map(move),
+        ...(p.passages && {
+          passages: p.passages.map((opening) => ({
+            ...opening,
+            ring: move(opening.ring),
+            holes: opening.holes.map(move),
+          })),
+        }),
+      });
   }
 }
 const terrain = readTerrain(await Bun.file(`${WORLD}/terrain.bin`).arrayBuffer());
@@ -86,7 +105,8 @@ function readSolid(facade: Chunked | null, solid: Chunked | null): Solid {
         continue;
       }
       const list = ny > 0 ? out.up : out.down;
-      for (let k = 0; k < 3; k++) list.push(p[index[i + k]! * 3]!, p[index[i + k]! * 3 + 1]!, p[index[i + k]! * 3 + 2]!);
+      for (let k = 0; k < 3; k++)
+        list.push(p[index[i + k]! * 3]!, p[index[i + k]! * 3 + 1]!, p[index[i + k]! * 3 + 2]!);
     }
   }
   return out;
@@ -94,7 +114,12 @@ function readSolid(facade: Chunked | null, solid: Chunked | null): Solid {
 
 function columnHits(list: number[], x: number, z: number, sign: number, hits: { y: number; sign: number }[]) {
   for (let i = 0; i < list.length; i += 9) {
-    const ax = list[i]!, az = list[i + 2]!, bx = list[i + 3]!, bz = list[i + 5]!, cx = list[i + 6]!, cz = list[i + 8]!;
+    const ax = list[i]!,
+      az = list[i + 2]!,
+      bx = list[i + 3]!,
+      bz = list[i + 5]!,
+      cx = list[i + 6]!,
+      cz = list[i + 8]!;
     const d = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
     if (Math.abs(d) < 1e-9) continue;
     const u = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / d;
@@ -130,7 +155,8 @@ const buildings = step.value;
 parts.forEach((part, i) => {
   const sink = emptySink();
   addPart(sink, part, buildings.get(part.ref)!, drawn, i);
-  if (i < own.length) triangles += sink.facade.triangles + sink.solid.triangles + sink.rail.triangles + sink.detail.triangles;
+  if (i < own.length)
+    triangles += sink.facade.triangles + sink.solid.triangles + sink.rail.triangles + sink.detail.triangles;
   solids.push(readSolid(sink.facade.build(), sink.solid.build()));
 });
 
@@ -166,17 +192,25 @@ function checkEdge(i: number, ax: number, az: number, bx: number, bz: number, op
   const uz = (bz - az) / length;
   const nx = -uz;
   const nz = ux;
-  const near = [...grid.query({ x0: Math.min(ax, bx) - 0.5, x1: Math.max(ax, bx) + 0.5, z0: Math.min(az, bz) - 0.5, z1: Math.max(az, bz) + 0.5 })]
-    .filter((k) => k !== i);
+  const near = [
+    ...grid.query({
+      x0: Math.min(ax, bx) - 0.5,
+      x1: Math.max(ax, bx) + 0.5,
+      z0: Math.min(az, bz) - 0.5,
+      z1: Math.max(az, bz) + 0.5,
+    }),
+  ].filter((k) => k !== i);
   // A wall of the neighbour closes this one too where a wedge between them tapers off.
-  const own = [i, ...near].flatMap((k) => solids[k]!.quads).filter((q) => {
-    const l = Math.hypot(q[2] - q[0], q[3] - q[1]);
-    if (((q[2] - q[0]) * ux + (q[3] - q[1]) * uz) / l < 0.95) return false;
-    const t0 = (q[0] - ax) * ux + (q[1] - az) * uz;
-    const t1 = (q[2] - ax) * ux + (q[3] - az) * uz;
-    const off = (q[0] - ax) * nx + (q[1] - az) * nz;
-    return t0 < length && t1 > 0 && Math.abs(off) < 3;
-  });
+  const own = [i, ...near]
+    .flatMap((k) => solids[k]!.quads)
+    .filter((q) => {
+      const l = Math.hypot(q[2] - q[0], q[3] - q[1]);
+      if (((q[2] - q[0]) * ux + (q[3] - q[1]) * uz) / l < 0.95) return false;
+      const t0 = (q[0] - ax) * ux + (q[1] - az) * uz;
+      const t1 = (q[2] - ax) * ux + (q[3] - az) * uz;
+      const off = (q[0] - ax) * nx + (q[1] - az) * nz;
+      return t0 < length && t1 > 0 && Math.abs(off) < 3;
+    });
   const cuts = [0, length];
   const cut = (x: number, z: number, reach: number) => {
     if (Math.abs((x - ax) * nx + (z - az) * nz) > reach) return;
@@ -217,11 +251,21 @@ function checkEdge(i: number, ax: number, az: number, bx: number, bz: number, op
       if (!inPolygon(parts[i]!, x - nx * CRACK, z - nz * CRACK)) continue;
       const measured = columnOf(i, x, z, -nx, -nz);
       const top = measured > -Infinity ? measured : parts[i]!.y1;
-      let free: [number, number][] = [[Math.max(groundAt(x + nx * 0.05, z + nz * 0.05) - 0.02, opening ?? -Infinity), top]];
+      let free: [number, number][] = [
+        [Math.max(groundAt(x + nx * 0.05, z + nz * 0.05) - 0.02, opening ?? -Infinity), top],
+      ];
       if (free[0]![1] - free[0]![0] <= LOW) continue;
       const cover = (from: number, to: number) => {
-        free = free.flatMap(([a, b]): [number, number][] =>
-          to <= a || from >= b ? [[a, b]] : [[a, Math.min(b, from)], [Math.max(a, to), b]]).filter(([a, b]) => b - a > LOW);
+        free = free
+          .flatMap(([a, b]): [number, number][] =>
+            to <= a || from >= b
+              ? [[a, b]]
+              : [
+                  [a, Math.min(b, from)],
+                  [Math.max(a, to), b],
+                ],
+          )
+          .filter(([a, b]) => b - a > LOW);
       };
       let displaced = false;
       for (const q of own) {
@@ -233,7 +277,10 @@ function checkEdge(i: number, ax: number, az: number, bx: number, bz: number, op
         else if (off < 0.05) displaced = true;
       }
       for (const k of near)
-        if (free.length && (inPolygon(parts[k]!, x + nx * CRACK, z + nz * CRACK) || wallDistance(parts[k]!, x, z) <= CRACK)) {
+        if (
+          free.length &&
+          (inPolygon(parts[k]!, x + nx * CRACK, z + nz * CRACK) || wallDistance(parts[k]!, x, z) <= CRACK)
+        ) {
           const y = columnOf(k, x, z, nx, nz);
           cover(-Infinity, (y > -Infinity ? y : parts[k]!.y1) + 0.001);
         }
@@ -256,14 +303,26 @@ function checkEdge(i: number, ax: number, az: number, bx: number, bz: number, op
       const height = free.reduce((h, [a, b]) => h + b - a, 0);
       let cause: Opening["cause"] = displaced ? "wall off its line" : "no wall";
       if (!displaced)
-        for (const k of near) for (let d = 0.02; d < NEAR; d += 0.03) if (inPolygon(parts[k]!, x + nx * d, z + nz * d)) cause = "neighbour stands off";
+        for (const k of near)
+          for (let d = 0.02; d < NEAR; d += 0.03)
+            if (inPolygon(parts[k]!, x + nx * d, z + nz * d)) cause = "neighbour stands off";
       if (last && last.cause === cause && cuts[c]! + width * s - last.end < 1e-6) {
         last.width += width;
         last.height = Math.max(last.height, height);
         last.area += width * height;
         last.end += width;
       } else {
-        last = { part: parts[i]!, cause, width, height, area: width * height, x, y: free[0]![0], z, end: cuts[c]! + width * (s + 1) };
+        last = {
+          part: parts[i]!,
+          cause,
+          width,
+          height,
+          area: width * height,
+          x,
+          y: free[0]![0],
+          z,
+          end: cuts[c]! + width * (s + 1),
+        };
         openings.push(last);
       }
     }
@@ -283,21 +342,29 @@ own.forEach((p, i) => {
   }
 });
 
-console.log(`${own.length} parts, ${(boundary / 1000).toFixed(1)} km of walls, ${points} points, ${triangles} triangles`);
+console.log(
+  `${own.length} parts, ${(boundary / 1000).toFixed(1)} km of walls, ${points} points, ${triangles} triangles`,
+);
 for (const cause of ["no wall", "neighbour stands off", "wall off its line"] as const) {
   const list = openings.filter((o) => o.cause === cause);
   const area = list.reduce((a, o) => a + o.area, 0);
   const tall = list.filter((o) => o.height > 0.5).length;
-  console.log(`${cause.padEnd(21)} ${String(list.length).padStart(6)} openings, ${tall} over 0.5 m tall, ${new Set(list.map((o) => o.part.id)).size} parts, ${area.toFixed(1)} m2`);
+  console.log(
+    `${cause.padEnd(21)} ${String(list.length).padStart(6)} openings, ${tall} over 0.5 m tall, ${new Set(list.map((o) => o.part.id)).size} parts, ${area.toFixed(1)} m2`,
+  );
 }
 if (process.argv.includes("--list")) {
   openings.sort((a, b) => b.area - a.area);
   for (const o of openings.slice(0, 60))
-    console.log(`${o.part.id} ${o.part.landmark ?? ""} | ${o.cause} | ${o.width.toFixed(3)} x ${o.height.toFixed(2)} m at ${o.x.toFixed(2)}, ${o.y.toFixed(2)}, ${o.z.toFixed(2)}`);
+    console.log(
+      `${o.part.id} ${o.part.landmark ?? ""} | ${o.cause} | ${o.width.toFixed(3)} x ${o.height.toFixed(2)} m at ${o.x.toFixed(2)}, ${o.y.toFixed(2)}, ${o.z.toFixed(2)}`,
+    );
 }
 if (process.argv.includes("--mend")) {
   // The edge says that the neighbour hides this wall. It goes down to where the opening begins instead.
-  const gaps = openings.filter((o) => o.area > SLIT / 2 && Math.min(o.width, o.height) < NEAR && o.cause !== "wall off its line");
+  const gaps = openings.filter(
+    (o) => o.area > SLIT / 2 && Math.min(o.width, o.height) < NEAR && o.cause !== "wall off its line",
+  );
   for (const { part, x, y, z, width, height } of gaps) {
     let best = { distance: Infinity, edge: part.edges[0]! };
     let index = 0;
@@ -315,12 +382,22 @@ if (process.argv.includes("--mend")) {
       // The wall is there, but its parapet ends short of a corner that the map has twice, centimetres apart.
       const { ring } = part;
       const twice = part.edges.slice(0, ring.length / 2).findIndex((_, k) => {
-        const [ax, az, bx, bz] = [ring[2 * k]!, ring[2 * k + 1]!, ring[(2 * k + 2) % ring.length]!, ring[(2 * k + 3) % ring.length]!];
+        const [ax, az, bx, bz] = [
+          ring[2 * k]!,
+          ring[2 * k + 1]!,
+          ring[(2 * k + 2) % ring.length]!,
+          ring[(2 * k + 3) % ring.length]!,
+        ];
         return Math.hypot(bx - ax, bz - az) < 0.05 && Math.hypot(ax - x, az - z) < 0.3;
       });
       if (twice < 0 || ring.length <= 6) {
         // The game ends the wall at the terrain, and the ground drawn beside it lies lower: the low roof in between goes up to it.
-        const roof = height < NEAR && own.find((p) => p !== part && p.roof.kind === "flat" && p.y1 < y + height && p.y1 > y - 1 && wallDistance(p, x, z) < 0.05);
+        const roof =
+          height < NEAR &&
+          own.find(
+            (p) =>
+              p !== part && p.roof.kind === "flat" && p.y1 < y + height && p.y1 > y - 1 && wallDistance(p, x, z) < 0.05,
+          );
         if (roof) {
           roof.y1 = roof.roof.ridgeY = Math.ceil((y + height) * 100) / 100;
           console.log(`${where}: the roof of ${roof.id} goes up to ${roof.y1}`);

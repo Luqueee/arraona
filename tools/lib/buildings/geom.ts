@@ -93,7 +93,7 @@ const COLLINEAR = 0.025;
 /** Removes repeated, collinear and spike vertices; null when nothing with an area is left. */
 export function cleanRing(raw: Ring, counterClockwise: boolean): Ring | null {
   let r = raw.slice();
-  for (let changed = true; changed; ) {
+  for (let changed = true; changed;) {
     changed = false;
     const out: Ring = [];
     const n = r.length / 2;
@@ -125,8 +125,14 @@ export function cleanRing(raw: Ring, counterClockwise: boolean): Ring | null {
 }
 
 function properCross(
-  ax: number, az: number, bx: number, bz: number,
-  cx: number, cz: number, dx: number, dz: number,
+  ax: number,
+  az: number,
+  bx: number,
+  bz: number,
+  cx: number,
+  cz: number,
+  dx: number,
+  dz: number,
 ): boolean {
   const o = (px: number, pz: number, qx: number, qz: number, rx: number, rz: number) =>
     Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px));
@@ -145,8 +151,14 @@ export function selfIntersects(r: Ring): boolean {
       if (j2 === i) continue;
       if (
         properCross(
-          r[2 * i]!, r[2 * i + 1]!, r[2 * i2]!, r[2 * i2 + 1]!,
-          r[2 * j]!, r[2 * j + 1]!, r[2 * j2]!, r[2 * j2 + 1]!,
+          r[2 * i]!,
+          r[2 * i + 1]!,
+          r[2 * i2]!,
+          r[2 * i2 + 1]!,
+          r[2 * j]!,
+          r[2 * j + 1]!,
+          r[2 * j2]!,
+          r[2 * j2 + 1]!,
         )
       )
         return true;
@@ -187,7 +199,7 @@ export function percentile(sorted: ArrayLike<number>, p: number): number {
   const f = (sorted.length - 1) * p;
   const i = Math.floor(f);
   const a = sorted[i]!;
-  return a + ((sorted[Math.min(sorted.length - 1, i + 1)]! - a) * (f - i));
+  return a + (sorted[Math.min(sorted.length - 1, i + 1)]! - a) * (f - i);
 }
 
 /** Unit vector to three.js rotation.y whose forward (-Z) points along it. */

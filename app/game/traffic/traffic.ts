@@ -103,8 +103,20 @@ const RING_OUT = 2.4;
 const RING_LAST = 4.2;
 
 const PAINTS = [
-  "#e9eae8", "#e9eae8", "#dfe0de", "#8b9094", "#a9adb0", "#5d6266", "#17191b", "#24272a", "#1f3a5f", "#2c4f7c",
-  "#7a1c1a", "#a3211c", "#5c6b55", "#b9a98a",
+  "#e9eae8",
+  "#e9eae8",
+  "#dfe0de",
+  "#8b9094",
+  "#a9adb0",
+  "#5d6266",
+  "#17191b",
+  "#24272a",
+  "#1f3a5f",
+  "#2c4f7c",
+  "#7a1c1a",
+  "#a3211c",
+  "#5c6b55",
+  "#b9a98a",
 ];
 
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
@@ -213,8 +225,21 @@ export class Simulation {
     runtime.traffic.length = 0;
     for (let i = 0; i < POOL; i++) {
       const car: TrafficCar = {
-        active: false, x: 0, y: 0, z: 0, heading: 0, pitch: 0, speed: 0, spin: 0, steer: 0,
-        braking: false, indicator: 0, hazards: false, broken: false, serial: 0, paint: PAINTS[0]!,
+        active: false,
+        x: 0,
+        y: 0,
+        z: 0,
+        heading: 0,
+        pitch: 0,
+        speed: 0,
+        spin: 0,
+        steer: 0,
+        braking: false,
+        indicator: 0,
+        hazards: false,
+        broken: false,
+        serial: 0,
+        paint: PAINTS[0]!,
       };
       this.cars.push(car);
       runtime.traffic.push(car);
@@ -358,7 +383,8 @@ export class Simulation {
           this.chooseLane(net, i);
           this.goRound(net, i);
         }
-      } else if (this.state[i] === Loose && !this.cars[i]!.broken && this.clock >= this.resumes[i]!) this.rejoin(net, i);
+      } else if (this.state[i] === Loose && !this.cars[i]!.broken && this.clock >= this.resumes[i]!)
+        this.rejoin(net, i);
     }
     // In this order a slot rests for a step between two cars, so nobody mistakes the change for a jump.
     this.spawn(net, this.deserted ? 3000 : 6, this.deserted);
@@ -450,7 +476,14 @@ export class Simulation {
     if (mode === "foot" || (mode === "fly" && person.visible)) {
       const x = person.position[0];
       const z = person.position[2];
-      this.addObstacle(x, person.position[1], z, -Math.sin(person.heading) * person.speed, -Math.cos(person.heading) * person.speed, 0.45);
+      this.addObstacle(
+        x,
+        person.position[1],
+        z,
+        -Math.sin(person.heading) * person.speed,
+        -Math.cos(person.heading) * person.speed,
+        0.45,
+      );
       for (let i = 0; i < zebras.length; i++) {
         const c = zebras[i]!;
         const sin = Math.sin(c.heading);
@@ -602,7 +635,7 @@ export class Simulation {
     if (ring[to]! < 0) return circled > RING_LAST ? 1e6 : weight[n]!;
     if (lanes[lane] === 0) return 1;
     const outwards = lanes[to]! < lanes[lane]!;
-    return outwards === (circled > RING_OUT) ? 1 : 1e-6;
+    return outwards === circled > RING_OUT ? 1 : 1e-6;
   }
 
   private detour(net: Network, i: number) {
@@ -735,7 +768,8 @@ export class Simulation {
               if (v < 0.5 && gap < 4) this.waiting[i]! += h;
               // No gap in the outer lane of the roundabout: once more round.
               const { ring } = net;
-              if (k === 0 && gap < 5 && ring[id]! >= 0 && ring[next]! >= 0 && ring[next] !== ring[id]) this.detour(net, i);
+              if (k === 0 && gap < 5 && ring[id]! >= 0 && ring[next]! >= 0 && ring[next] !== ring[id])
+                this.detour(net, i);
               break;
             }
           } else break;
@@ -1114,7 +1148,11 @@ export class Simulation {
         continue;
       }
       const gap = Math.abs(there - at) - CAR.length;
-      if (there >= at ? gap < Math.max(vj < v + 1 ? clear : 6, 2 + (v - vj) * 3) : gap < 3 + vj * 0.6 + Math.max(0, vj - v) * 3)
+      if (
+        there >= at
+          ? gap < Math.max(vj < v + 1 ? clear : 6, 2 + (v - vj) * 3)
+          : gap < 3 + vj * 0.6 + Math.max(0, vj - v) * 3
+      )
         return false;
     }
     for (let o = 0; o < this.obstacles; o++) {
@@ -1262,7 +1300,8 @@ export class Simulation {
       this.swung[i]! += driven;
       if (this.swung[i]! > this.swingOver[i]! * 2 + this.swingHold[i]! + CAR.wheelbase) this.swing[i] = 0;
     }
-    if (this.twist[i] !== 0) this.twist[i] = Math.abs(this.twist[i]!) < 1e-3 ? 0 : this.twist[i]! * Math.exp(-driven / 3);
+    if (this.twist[i] !== 0)
+      this.twist[i] = Math.abs(this.twist[i]!) < 1e-3 ? 0 : this.twist[i]! * Math.exp(-driven / 3);
     // The way ahead stays full or blocked: try the next way out every few seconds, keeping the turn in the queue.
     if (this.noRoom[i] && this.waiting[i]! > 2 && this.waiting[i]! % 3 < h && this.granted[i]! < 0) this.detour(net, i);
     while (this.s[i]! > length[this.edge[i]!]!) {

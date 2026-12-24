@@ -69,7 +69,10 @@ test("whoever drives against a one-way street is taken on to its end, and whoeve
 
 test("turns are told with their side and street, a bend without side streets is not", () => {
   const steps = plan(townOf(block()), [-40, 0], [0, 90])!.steps;
-  expect(steps.map(({ kind, street: name }) => [kind, name])).toEqual([["turn", "Oest"], ["arrive", ""]]);
+  expect(steps.map(({ kind, street: name }) => [kind, name])).toEqual([
+    ["turn", "Oest"],
+    ["arrive", ""],
+  ]);
   // East and then south: to the right.
   expect(steps[0]!.angle).toBeLessThan(-1.4);
   const bend = plan(townOf([street(1, "Colze", [0, 0, 100, 0, 100, 100])]), [10, 0], [100, 90])!;
@@ -95,10 +98,7 @@ test("exits of a roundabout are counted from the entry, and the ones that only l
 });
 
 test("every turn is announced in time from walking pace to 150 km/h", () => {
-  const long = [
-    street(1, "Llarga", [-450, 0, 100, 0, 200, 0]),
-    street(2, "Creuada", [100, -300, 100, 0, 100, 300]),
-  ];
+  const long = [street(1, "Llarga", [-450, 0, 100, 0, 200, 0]), street(2, "Creuada", [100, -300, 100, 0, 100, 300])];
   const route = plan(townOf(long), [-440, 0], [100, 250])!;
   for (const kmh of [20, 50, 90, 150]) {
     const announcer = new Announcer();

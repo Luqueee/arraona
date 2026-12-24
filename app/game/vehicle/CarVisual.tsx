@@ -41,6 +41,8 @@ import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { create } from "zustand";
 import { CAR, type CarId, type CarMod, CARS, type CarSize, type CarState, type TrafficCar } from "../contracts";
 import { useRace } from "../multiplayer/client";
+import { animateWalkers, useWalk } from "../multiplayer/walk";
+import { CharacterVisual, Driver } from "../character/CharacterVisual";
 import { onRestoreStreet } from "../destruction/restore";
 import { drawRadioScreen, onRadioScreen } from "../radio/screen";
 import { useGame } from "../state";
@@ -165,7 +167,9 @@ export const CAR_FITTINGS: Record<CarId, CarFittings> = {
 };
 
 /** Fittings of the car on screen; a new object whenever another model takes its place. */
-export const usePlayerFittings = create<{ fittings: CarFittings }>()(() => ({ fittings: CAR_FITTINGS[useGame.getState().carId] }));
+export const usePlayerFittings = create<{ fittings: CarFittings }>()(() => ({
+  fittings: CAR_FITTINGS[useGame.getState().carId],
+}));
 
 const AXIS_X = new Vector3(1, 0, 0);
 const AXIS_Z = new Vector3(0, 0, 1);
@@ -394,7 +398,10 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.125, 0.12 ), bare );`,
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix( roughness, 0.55, bare );")
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = creased( normal );")
       .replace("#include <clearcoat_normal_fragment_begin>", "vec3 clearcoatNormal = creased( nonPerturbedNormal );")
-      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.clearcoat *= 1.0 - bare;")
+      .replace(
+        "#include <lights_physical_fragment>",
+        "#include <lights_physical_fragment>\nmaterial.clearcoat *= 1.0 - bare;",
+      )
       .replace("#include <aomap_fragment>", `${shelter(OUTSIDE)}\n${STREET}`);
   };
   paint.customProgramCacheKey = () => "car-paint";
@@ -423,7 +430,11 @@ class Palette {
     if (name in GLOW) this.lamps.set(name, { color: new Color(lamp), shown });
     const pane = PANES[name];
     this.tint.value.push(new Vector4(color.r, color.g, color.b, roughness));
-    this.finish.value.push(pane ? new Vector3(...pane, 0) : new Vector3(metalness, name in PAGE ? -1 : (GRAIN[name] ?? 0), CABIN.includes(name) ? CABIN_LIGHT : 0));
+    this.finish.value.push(
+      pane
+        ? new Vector3(...pane, 0)
+        : new Vector3(metalness, name in PAGE ? -1 : (GRAIN[name] ?? 0), CABIN.includes(name) ? CABIN_LIGHT : 0),
+    );
     this.glow.value.push(shown);
     return this.names.push(name) - 1;
   }
@@ -502,10 +513,13 @@ ${HURT_FRAGMENT}`,
       this.bind(shader);
       shader.uniforms.uPage = { value: page };
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <color_fragment>", `vec3 page = texture2D( uPage, vPartUv ).rgb;
+        .replace(
+          "#include <color_fragment>",
+          `vec3 page = texture2D( uPage, vPartUv ).rgb;
 // Broken lamps are black holes; what is scraped outside the cabin turns grey.
 diffuseColor.rgb = ( vFinish.y < 0.0 ? page * 0.8 : vTint.rgb ) * ( 1.0 - 0.8 * vHurt.z );
-if ( vFinish.z == 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.16 ), 0.8 * bareMetal() );`)
+if ( vFinish.z == 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.16 ), 0.8 * bareMetal() );`,
+        )
         .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vFinish.x;")
         .replace(
           "#include <normal_fragment_maps>",
@@ -519,20 +533,31 @@ if ( graininess > 0.0 ) normal = normalize( normal + graininess * grainAt( cell 
           "#include <emissivemap_fragment>",
           "totalEmissiveRadiance = vGlow * ( vFinish.y < 0.0 ? page : vec3( 1.0 ) ) * ( 1.0 - vHurt.z );",
         )
-        .replace("#include <aomap_fragment>", `${shelter(`max( vFinish.z, 1.0 ) * ${OUTSIDE}`)}
-if ( vFinish.z > 0.0 ) reflectedLight.indirectDiffuse += uBacklight * diffuseColor.rgb;`);
+        .replace(
+          "#include <aomap_fragment>",
+          `${shelter(`max( vFinish.z, 1.0 ) * ${OUTSIDE}`)}
+if ( vFinish.z > 0.0 ) reflectedLight.indirectDiffuse += uBacklight * diffuseColor.rgb;`,
+        );
     };
     material.customProgramCacheKey = () => `car-solid-${this.names.length}`;
     return material;
   }
 
   panes() {
-    const material = new MeshStandardMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, metalness: 0 });
+    const material = new MeshStandardMaterial({
+      transparent: true,
+      depthWrite: false,
+      premultipliedAlpha: true,
+      metalness: 0,
+    });
     material.onBeforeCompile = (shader: Shader) => {
       this.bind(shader);
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <color_fragment>", `diffuseColor = vec4( vTint.rgb, vFinish.x );
-if ( vHurt.z > 0.01 ) diffuseColor = mix( diffuseColor, vec4( 0.7, 0.76, 0.76, 0.85 ), cracked( vHurt.z ).x * smoothstep( 0.05, 0.4, vHurt.z ) );`)
+        .replace(
+          "#include <color_fragment>",
+          `diffuseColor = vec4( vTint.rgb, vFinish.x );
+if ( vHurt.z > 0.01 ) diffuseColor = mix( diffuseColor, vec4( 0.7, 0.76, 0.76, 0.85 ), cracked( vHurt.z ).x * smoothstep( 0.05, 0.4, vHurt.z ) );`,
+        )
         .replace(
           "#include <opaque_fragment>",
           `totalSpecular *= vFinish.y;
@@ -560,7 +585,8 @@ function pieces(nodes: Object3D[], frame?: Object3D) {
   const inverse = frame ? frame.matrixWorld.clone().invert() : new Matrix4();
   for (const root of nodes)
     root.traverse((node) => {
-      if (node instanceof Mesh) list.push({ mesh: node as Piece["mesh"], matrix: inverse.clone().multiply(node.matrixWorld) });
+      if (node instanceof Mesh)
+        list.push({ mesh: node as Piece["mesh"], matrix: inverse.clone().multiply(node.matrixWorld) });
     });
   return list;
 }
@@ -598,8 +624,12 @@ function merge(list: Piece[], palette: Palette | null) {
     const neck = mesh.geometry.boundingBox?.max.y ?? 1;
     for (let i = 0; i < source!.count; i++) index[c++] = v + source!.getX(i);
     for (let i = 0; i < from!.count; i++, v++) {
-      p.fromBufferAttribute(from!, i).applyMatrix4(matrix).toArray(position, v * 3);
-      p.fromBufferAttribute(facing!, i).applyNormalMatrix(turn).toArray(normal, v * 3);
+      p.fromBufferAttribute(from!, i)
+        .applyMatrix4(matrix)
+        .toArray(position, v * 3);
+      p.fromBufferAttribute(facing!, i)
+        .applyNormalMatrix(turn)
+        .toArray(normal, v * 3);
       uvs[v * 2] = (left + uv!.getX(i) * wide) / PAGE_WIDTH;
       uvs[v * 2 + 1] = (top + uv!.getY(i) * high) / PAGE_HEIGHT;
       sky[v] = open || !color ? 255 : Math.round(color.getX(i) * 255);
@@ -658,7 +688,15 @@ const PAGE: Record<string, readonly [x: number, y: number, width: number, height
 };
 
 /** A dial over the sweep of its needle, `minor` marks to each figure; those from `red` on are in red. */
-function drawDial(g: CanvasRenderingContext2D, kind: string, figures: string[], minor: number, size: number, unit: string, red: number) {
+function drawDial(
+  g: CanvasRenderingContext2D,
+  kind: string,
+  figures: string[],
+  minor: number,
+  size: number,
+  unit: string,
+  red: number,
+) {
   const [x, y, width] = PAGE[kind]!;
   const half = width / 2;
   // The model's face reaches two hundredths past the scale.
@@ -730,10 +768,27 @@ function dashboardPage({ maxKmh, maxRpm, gears }: CarFittings) {
   g.fillStyle = "#0a0b0c";
   g.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
   const step = maxKmh > 220 ? 40 : 20;
-  const scale = (count: number, figure: (i: number) => string) => Array.from({ length: count + 1 }, (_, i) => figure(i));
-  drawDial(g, "gauge_speed", scale(maxKmh / step, (i) => `${i * step}`), step / 10, step > 20 ? 0.185 : 0.155, "km/h", Infinity);
+  const scale = (count: number, figure: (i: number) => string) =>
+    Array.from({ length: count + 1 }, (_, i) => figure(i));
+  drawDial(
+    g,
+    "gauge_speed",
+    scale(maxKmh / step, (i) => `${i * step}`),
+    step / 10,
+    step > 20 ? 0.185 : 0.155,
+    "km/h",
+    Infinity,
+  );
   drawDial(g, "gauge_rpm", scale(maxRpm / 1000, String), 2, 0.27, "x1000", maxRpm / 500 - 2);
-  drawDial(g, "gauge_boost", scale(3, (i) => (i ? ((i * MAX_BOOST) / 3).toFixed(1) : "0")), 2, 0.21, "bar", 6);
+  drawDial(
+    g,
+    "gauge_boost",
+    scale(3, (i) => (i ? ((i * MAX_BOOST) / 3).toFixed(1) : "0")),
+    2,
+    0.21,
+    "bar",
+    6,
+  );
   drawGate(g, gears);
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
@@ -801,7 +856,8 @@ class CarRig {
     };
     const { palette, paneTable } = this;
     // Mods may come without some parts, or with several in one node.
-    const present = (names: string[]) => names.map((name) => source.getObjectByName(name)).filter((node) => node !== undefined);
+    const present = (names: string[]) =>
+      names.map((name) => source.getObjectByName(name)).filter((node) => node !== undefined);
     const fixed = pieces(present(["body", "interior", "light_head", "light_tail", "light_brake", "light_reverse"]));
     CONTROLS.forEach((name, control) => {
       for (const piece of pieces(present([name]))) fixed.push({ ...piece, control });
@@ -812,7 +868,10 @@ class CarRig {
     glass.sort((a, b) => rank(a) - rank(b));
 
     const body = merge(fixed.filter(isPaint), null);
-    const rest = merge(fixed.filter((piece) => !isPaint(piece)), palette);
+    const rest = merge(
+      fixed.filter((piece) => !isPaint(piece)),
+      palette,
+    );
     const panes = merge(glass, paneTable);
     const moving = (node: Object3D) => ({ node, geometry: merge(pieces([node], node), palette) });
     const steering = present(["steering_wheel"]).map(moving);
@@ -836,11 +895,17 @@ class CarRig {
     const caster = merge(pieces([find("shadow")]), null);
     const distantBody = pieces(present(["distant"]));
     const distantWheel = source.getObjectByName("distant_wheel");
-    const lod = distantBody.length && distantWheel ? {
-      paint: merge(distantBody.filter(isPaint), null),
-      trim: merge(distantBody.filter((piece) => !isPaint(piece)), palette),
-      wheel: rollingGeometry(distantWheel),
-    } : null;
+    const lod =
+      distantBody.length && distantWheel
+        ? {
+            paint: merge(distantBody.filter(isPaint), null),
+            trim: merge(
+              distantBody.filter((piece) => !isPaint(piece)),
+              palette,
+            ),
+            wheel: rollingGeometry(distantWheel),
+          }
+        : null;
 
     // The tables are complete, so the shaders can be sized to them.
     let tread: Texture | null = null;
@@ -917,13 +982,17 @@ class CarRig {
       halfWheel: size.wheelWidth / 2,
       cabin: { min: [-half, 0.2, eyeZ - 1.04], max: [half, eyeY + 0.12, eyeZ + 0.95] },
     } as const;
-    this.bodywork = new Bodywork(layers.map(({ geometry }) => geometry), drawBlueprint(layers, keep, size.width, size.length), (geometry, layer) => {
-      const mesh = new Mesh(geometry, layers[layer]!.material);
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      this.geometries.push(geometry);
-      return mesh;
-    });
+    this.bodywork = new Bodywork(
+      layers.map(({ geometry }) => geometry),
+      drawBlueprint(layers, keep, size.width, size.length),
+      (geometry, layer) => {
+        const mesh = new Mesh(geometry, layers[layer]!.material);
+        mesh.castShadow = mesh.receiveShadow = true;
+        mesh.frustumCulled = false;
+        this.geometries.push(geometry);
+        return mesh;
+      },
+    );
     this.scene.add(this.bodywork.fallen);
 
     const [x, y, z] = fittings.lamp;
@@ -981,7 +1050,8 @@ class CarRig {
     // Keep deformed panels even at distance. Hysteresis prevents flicker as the camera moves.
     const lod = this.distant;
     if (lod) {
-      const far = !bodywork.damaged && camera.position.distanceToSquared(before) > (lod.body.visible ? 32 * 32 : 40 * 40);
+      const far =
+        !bodywork.damaged && camera.position.distanceToSquared(before) > (lod.body.visible ? 32 * 32 : 40 * 40);
       if (far !== lod.body.visible) {
         this.detail.visible = !far;
         lod.body.visible = far;
@@ -999,7 +1069,14 @@ class CarRig {
       if (i > 1) stretch.x = fittings.rearTyre;
       // The model faces -z, so rolling forward turns about -x. A left wheel is a right one turned half way round.
       const roll = spin % (Math.PI * 2);
-      this.wheels.setMatrixAt(i, matrix.compose(at, turn.setFromEuler(euler.set(left ? roll : -roll, left ? steer + Math.PI : steer, 0)), stretch));
+      this.wheels.setMatrixAt(
+        i,
+        matrix.compose(
+          at,
+          turn.setFromEuler(euler.set(left ? roll : -roll, left ? steer + Math.PI : steer, 0)),
+          stretch,
+        ),
+      );
     }
     this.wheels.instanceMatrix.needsUpdate = true;
     for (const side of this.calipers) for (const mesh of side) mesh.instanceMatrix.needsUpdate = true;
@@ -1062,14 +1139,29 @@ interface Pivot {
   rest: Quaternion;
 }
 
-function DrivenCar({ state, carId, mod, remote = false }: { state: CarState; carId: CarId; mod: CarMod | null; remote?: boolean }) {
+function DrivenCar({
+  state,
+  carId,
+  mod,
+  remote = false,
+  driver,
+}: {
+  state: CarState;
+  carId: CarId;
+  mod: CarMod | null;
+  remote?: boolean;
+  driver?: string;
+}) {
   const model = mod?.model ?? MODELS[carId];
   const { scene } = useLoader(GLTFLoader, model);
-  const fittings = useMemo(() => (mod ? readFittings(scene, CAR_FITTINGS[carId], mod) : { ...CAR_FITTINGS[carId], ...readControls(scene) }), [scene, carId, mod]);
+  const fittings = useMemo(
+    () => (mod ? readFittings(scene, CAR_FITTINGS[carId], mod) : { ...CAR_FITTINGS[carId], ...readControls(scene) }),
+    [scene, carId, mod],
+  );
   const size = mod?.size ?? CARS[carId];
   const rig = useMemo(() => new CarRig(scene, fittings, model, size), [scene, fittings, model, size]);
   const hits = useMemo(() => new HitLog("player", size.mass), [size]);
-  useEffect(() => remote ? undefined : hits.listen(), [hits, remote]);
+  useEffect(() => (remote ? undefined : hits.listen()), [hits, remote]);
   useEffect(() => {
     if (remote) return;
     const repair = () => rig.bodywork.repair();
@@ -1089,7 +1181,16 @@ function DrivenCar({ state, carId, mod, remote = false }: { state: CarState; car
     };
   }, [rig, remote]);
   useFrame(({ camera }, dt) => rig.update(state, hits, dt, camera));
-  return <primitive object={rig.scene} />;
+  return (
+    <>
+      <primitive object={rig.scene} />
+      {driver && (
+        <Suspense fallback={null}>
+          <Driver car={state} person={driver} fittings={fittings} />
+        </Suspense>
+      )}
+    </>
+  );
 }
 
 /** Shows another car when a mod's model is missing or cannot be used. */
@@ -1105,13 +1206,23 @@ class ModBoundary extends Component<{ fallback: ReactNode; children: ReactNode }
   }
 }
 
-function RemoteCar({ state, carId, modId }: { state: CarState; carId: CarId; modId: string | null }) {
+function RemoteCar({
+  state,
+  carId,
+  modId,
+  driver,
+}: {
+  state: CarState;
+  carId: CarId;
+  modId: string | null;
+  driver?: string;
+}) {
   const mod = useMods(({ mods }) => mods.find(({ id }) => id === modId) ?? null);
-  const fallback = <DrivenCar remote state={state} carId={carId} mod={null} />;
+  const fallback = <DrivenCar remote state={state} carId={carId} mod={null} driver={driver} />;
   return (
     <Suspense fallback={fallback}>
       <ModBoundary key={`${carId}:${modId}`} fallback={fallback}>
-        <DrivenCar remote state={state} carId={carId} mod={mod} />
+        <DrivenCar remote state={state} carId={carId} mod={mod} driver={driver} />
       </ModBoundary>
     </Suspense>
   );
@@ -1125,7 +1236,31 @@ export function RivalCar({ state }: { state: CarState }) {
 /** All city players, each following the interpolated state held by the multiplayer client. */
 export function PeerCars() {
   const peers = useRace((race) => race.peers);
-  return <>{peers.map((peer) => <RemoteCar key={peer.id} state={peer.car} carId={peer.carId} modId={peer.modId} />)}</>;
+  const walkers = useWalk((walk) => walk.walkers);
+  useFrame(() => animateWalkers());
+  return (
+    <>
+      {peers.map((peer) => {
+        const walker = walkers.find((candidate) => candidate.id === peer.id);
+        return (
+          <RemoteCar
+            key={peer.id}
+            state={peer.car}
+            carId={peer.carId}
+            modId={peer.modId}
+            driver={walker?.mode === "car" ? walker.person : undefined}
+          />
+        );
+      })}
+      {walkers
+        .filter((walker) => walker.mode === "foot")
+        .map((walker) => (
+          <Suspense key={walker.id} fallback={null}>
+            <CharacterVisual state={walker.state} person={walker.person} />
+          </Suspense>
+        ))}
+    </>
+  );
 }
 
 /** The player's car, whichever they chose. The previous one stays until the new model has loaded. */
@@ -1184,23 +1319,34 @@ function dressPaletteBody(source: MeshStandardMaterial, uniforms: FleetUniforms)
   material.onBeforeCompile = (shader: Shader) => {
     shader.uniforms.uNight = uniforms.uNight;
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", `#include <common>
+      .replace(
+        "#include <common>",
+        `#include <common>
 attribute vec4 aSignal;
 varying vec3 vSignal;
 varying vec3 vSpot;
-${HURT_VERTEX.common}`)
-      .replace("#include <uv_vertex>", `#include <uv_vertex>
+${HURT_VERTEX.common}`,
+      )
+      .replace(
+        "#include <uv_vertex>",
+        `#include <uv_vertex>
 vSignal = vec3( aSignal.x, position.x < 0.0 ? aSignal.y : aSignal.z, position.z );
 vSpot = position;
-${HURT_VERTEX.begin}`);
+${HURT_VERTEX.begin}`,
+      );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>
+      .replace(
+        "#include <common>",
+        `#include <common>
 uniform float uNight;
 varying vec3 vSignal;
 varying vec3 vSpot;
 ${NOISE}
-${HURT_FRAGMENT}`)
-      .replace("#include <color_fragment>", `// Every face samples one of the eight swatches baked by traffic_real.py.
+${HURT_FRAGMENT}`,
+      )
+      .replace(
+        "#include <color_fragment>",
+        `// Every face samples one of the eight swatches baked by traffic_real.py.
 float swatch = floor( vMapUv.x * 8.0 );
 float paint = float( swatch == 1.0 );
 diffuseColor.rgb *= mix( vec3( 1.0 ), vColor.rgb, paint );
@@ -1210,13 +1356,17 @@ if ( vHurt.z > 0.01 ) {
   float hole = glass * step( 0.99, vHurt.z ) * step( 0.07, crack.y );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.22, 0.22 ), glass * crack.x * smoothstep( 0.05, 0.4, vHurt.z ) * ( 1.0 - hole ) );
 }
-diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.125, 0.12 ), bareMetal() * paint );`)
+diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.125, 0.12 ), bareMetal() * paint );`,
+      )
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = creased( normal );")
-      .replace("#include <emissivemap_fragment>", `
+      .replace(
+        "#include <emissivemap_fragment>",
+        `
 totalEmissiveRadiance = vec3( 1.0, 0.9, 0.76 ) * float( swatch == 5.0 ) * uNight * 4.5
   + vec3( 1.0, 0.03, 0.01 ) * float( swatch == 3.0 ) * ( uNight * 0.7 + vSignal.x * 2.4 )
   + vec3( 1.0, 0.34, 0.02 ) * float( swatch == 4.0 ) * vSignal.y * 3.0;
-totalEmissiveRadiance *= 1.0 - vHurt.z;`);
+totalEmissiveRadiance *= 1.0 - vHurt.z;`,
+      );
   };
   material.customProgramCacheKey = () => "car-fleet-palette";
   return material;
@@ -1228,7 +1378,8 @@ function dressBody(source: MeshStandardMaterial, plate: number[] | undefined, un
   const material = source.clone();
   // Lamp masks are data; the loader marks every emissive map as colour.
   if (material.emissiveMap) material.emissiveMap.colorSpace = NoColorSpace;
-  for (const map of [material.map, material.normalMap, material.roughnessMap, material.emissiveMap]) if (map) map.anisotropy = 8;
+  for (const map of [material.map, material.normalMap, material.roughnessMap, material.emissiveMap])
+    if (map) map.anisotropy = 8;
   material.emissive.setRGB(1, 1, 1);
   const uPlate = { value: plate };
   material.onBeforeCompile = (shader: Shader) => {
@@ -1257,12 +1408,15 @@ vSpot = position;
 ${HURT_VERTEX.begin}`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", `#include <common>
+      .replace(
+        "#include <common>",
+        `#include <common>
 uniform float uNight;
 varying vec3 vSignal;
 varying vec3 vSpot;
 ${NOISE}
-${HURT_FRAGMENT}`)
+${HURT_FRAGMENT}`,
+      )
       .replace(
         "#include <color_fragment>",
         `vec4 kind = texture2D( roughnessMap, vRoughnessMapUv );
@@ -1281,7 +1435,10 @@ if ( vHurt.z > 0.01 ) {
 }
 diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.125, 0.12 ), bare * ( 1.0 - hole ) );`,
       )
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix( mix( kind.g, 0.55, bare ), 1.0, hole );")
+      .replace(
+        "#include <roughnessmap_fragment>",
+        "float roughnessFactor = mix( mix( kind.g, 0.55, bare ), 1.0, hole );",
+      )
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = creased( normal );")
       .replace(
         "#include <emissivemap_fragment>",
@@ -1433,7 +1590,17 @@ class Fleet {
   }
 
   /** Poses the body; wheels are only needed when the car is drawn nearby. */
-  place(entry: Entry, x: number, y: number, z: number, heading: number, pitch: number, roll: number, spin: number, steer: number) {
+  place(
+    entry: Entry,
+    x: number,
+    y: number,
+    z: number,
+    heading: number,
+    pitch: number,
+    roll: number,
+    spin: number,
+    steer: number,
+  ) {
     const { euler, quaternion, offset, one } = this;
     entry.matrix.compose(offset.set(x, y, z), quaternion.setFromEuler(euler.set(pitch, heading, roll)), one);
     entry.spin = spin;
@@ -1458,7 +1625,9 @@ class Fleet {
   begin(camera: Camera, night: number) {
     camera.updateMatrixWorld();
     this.eye.setFromMatrixPosition(camera.matrixWorld);
-    this.frustum.setFromProjectionMatrix(this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.frustum.setFromProjectionMatrix(
+      this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
     this.uniforms.uNight.value = night;
     for (const mesh of this.bodies) mesh.count = 0;
     this.wheel.count = 0;
@@ -1561,7 +1730,12 @@ const PARKED_ROOM = [128, 512] as const;
 export function ParkedCars({ cars }: { cars: ParkedCar[] }) {
   const gltf = useLoader(GLTFLoader, LIGHT_URL);
   const [fleet, known, hits] = useMemo(
-    () => [new Fleet(gltf, PARKED_ROOM, "parked"), new WeakMap<ParkedCar, Entry>(), new HitLog("parked", CAR.mass)] as const,
+    () =>
+      [
+        new Fleet(gltf, PARKED_ROOM, "parked"),
+        new WeakMap<ParkedCar, Entry>(),
+        new HitLog("parked", CAR.mass),
+      ] as const,
     [gltf],
   );
   const wreckage = useWreckage(gltf, fleet);

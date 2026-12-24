@@ -1,4 +1,11 @@
-import { AddEquation, CustomBlending, type IUniform, MeshStandardMaterial, OneFactor, OneMinusSrcAlphaFactor } from "three";
+import {
+  AddEquation,
+  CustomBlending,
+  type IUniform,
+  MeshStandardMaterial,
+  OneFactor,
+  OneMinusSrcAlphaFactor,
+} from "three";
 import { unmoved } from "../chunkMesh";
 
 const PARS = /* glsl */ `#include <common>
@@ -64,7 +71,10 @@ export function createWaterMaterial(time: IUniform<number>): MeshStandardMateria
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = time;
     shader.vertexShader = unmoved(shader.vertexShader)
-      .replace("#include <common>", "#include <common>\nattribute vec2 data;\nvarying vec2 vPlace;\nvarying vec2 vWater;")
+      .replace(
+        "#include <common>",
+        "#include <common>\nattribute vec2 data;\nvarying vec2 vPlace;\nvarying vec2 vWater;",
+      )
       .replace("#include <beginnormal_vertex>", "vec3 objectNormal = vec3( 0.0, 1.0, 0.0 );")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvPlace = uv;\nvWater = data;");
     shader.fragmentShader = shader.fragmentShader

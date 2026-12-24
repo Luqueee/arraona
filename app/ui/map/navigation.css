@@ -1,0 +1,113 @@
+/* The next turn: always the same blue, by day and by night, like the line on the maps. */
+
+@reference "tailwindcss";
+
+.guide {
+  --guide: #12408f;
+  @apply [inset:1.5rem_auto_auto_50%];
+  @apply grid justify-items-center w-max;
+  @apply [max-width:calc(100vw_-_3rem)];
+  @apply [transform:translateX(-50%)];
+}
+.guide-panel {
+  @apply z-[1] min-w-[21rem] max-w-[30rem] rounded-2xl;
+  @apply [background:var(--guide)];
+  @apply [box-shadow:var(--card-shadow)];
+  @apply text-[#fff];
+}
+.guide-order {
+  @apply flex items-center gap-[0.9rem] pt-[0.55rem] pr-[1.3rem] pb-[0.6rem] pl-[0.8rem];
+}
+.step-arrow {
+  @apply flex-none size-[4.5rem];
+}
+.step-way,
+.step-other {
+  @apply fill-none;
+  @apply [stroke:currentColor];
+  @apply [stroke-width:6];
+  @apply [stroke-linejoin:round];
+}
+.step-other {
+  @apply [opacity:0.38];
+  @apply [stroke-width:4.5];
+}
+.step-head {
+  @apply [fill:currentColor];
+}
+.step-arrow text {
+  @apply [fill:currentColor];
+  @apply [font:700_13px_var(--text)];
+  @apply [text-anchor:middle];
+}
+.guide-order span {
+  @apply block;
+}
+.guide-pause {
+  @apply [padding:0.9rem_1.3rem]!;
+  @apply [font-weight:700];
+  @apply text-[1.25rem];
+  @apply text-center;
+}
+.guide-soon {
+  @apply flex;
+  @apply items-center;
+  @apply gap-[0.35rem];
+  @apply [padding:0.15rem_1.3rem_0.25rem]!;
+  @apply [border-top:1px_solid_rgb(255_255_255_/_0.25)];
+  @apply text-[1.0625rem];
+}
+.guide-soon .step-arrow {
+  @apply w-[1.9rem];
+  @apply h-[1.9rem];
+}
+.ui.hud .guide-foot {
+  @apply flex;
+  @apply items-baseline;
+  @apply gap-[1.1rem];
+  @apply mt-[0.4rem];
+  @apply [padding:0.25rem_1.1rem_0.3rem];
+  @apply [font-variant-numeric:tabular-nums];
+}
+.guide-foot b {
+  @apply text-[1.125rem];
+}
+.guide-foot span {
+  @apply text-[var(--chalk-soft)];
+}
+.ui :is(.search-go, .map-pick) .button-main {
+  @apply [padding:0.45rem_0.85rem];
+  @apply text-[1rem];
+}
+.ui :is(.search-go, .map-pick) .button-main:hover {
+  @apply [background:color-mix(in_srgb,_var(--weld)_86%,_var(--chalk))];
+}
+.search-go {
+  @apply flex flex-none gap-[0.4rem];
+}
+.search-places {
+  @apply flex;
+  @apply flex-wrap;
+  @apply gap-[0.35rem];
+  @apply [margin-top:0.35rem]!;
+}
+.search-places .button {
+  @apply [padding:0.2rem_0.6rem];
+  @apply text-[0.9375rem];
+}
+.map-pick p {
+  @apply min-w-[10rem];
+}
+.map-pick {
+  @apply w-max max-w-[44rem];
+}
+:root[data-device="pad"] .guide-stop {
+  @apply hidden;
+}
+
+/* Beside the panel there is no room for the name of the street, which the panel says anyway. */
+@media (max-width: 1240px) {
+  :root:has(.guide) .ui.hud .street {
+    @apply top-[13rem];
+  }
+}

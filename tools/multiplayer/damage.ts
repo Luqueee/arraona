@@ -7,7 +7,6 @@ import type { Send, WorldHub } from "./hub";
 const FILE = resolve("data/multiplayer/street-damage.jsonl");
 const BATCH = 256;
 
-
 export function registerDamage(hub: WorldHub): void {
   const damage = new Map<string, StreetDamage>();
   const key = (item: StreetDamage) => `${item.cell}:${item.prop}`;
@@ -21,7 +20,11 @@ export function registerDamage(hub: WorldHub): void {
   for (const line of saved.split("\n")) {
     if (!line) continue;
     let raw: unknown;
-    try { raw = JSON.parse(line); } catch { continue; }
+    try {
+      raw = JSON.parse(line);
+    } catch {
+      continue;
+    }
     const result = damageSchema.safeParse(raw);
     if (!result.success) continue;
     const item = result.data;

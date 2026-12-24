@@ -203,7 +203,9 @@ class RadioPlayer {
     set({
       status: "failed",
       title: "",
-      notice: offline ? { title: "Sin conexión a internet", detail: "La radio volverá cuando vuelva la red." } : { title, detail },
+      notice: offline
+        ? { title: "Sin conexión a internet", detail: "La radio volverá cuando vuelva la red." }
+        : { title, detail },
     });
   }
 
@@ -280,7 +282,10 @@ class RadioPlayer {
       this.announce(station);
     } else if (outcome === "blocked") {
       this.speakers?.stopStatic();
-      set({ status: "blocked", notice: { title: station.name, detail: "Haz clic o pulsa una tecla para oír la radio." } });
+      set({
+        status: "blocked",
+        notice: { title: station.name, detail: "Haz clic o pulsa una tecla para oír la radio." },
+      });
     } else this.skip(station);
   }
 

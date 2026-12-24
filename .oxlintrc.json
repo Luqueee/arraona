@@ -1,0 +1,31 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "unicorn", "oxc", "import"],
+  "categories": { "correctness": "warn" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "no-debugger": "error",
+    "complexity": ["warn", 15],
+    "max-depth": ["warn", 4],
+    "max-params": ["warn", 6],
+    "oxc/no-accumulating-spread": "error",
+    "import/no-cycle": "warn",
+    "import/no-self-import": "error",
+    "no-extend-native": "error"
+  },
+  "overrides": [
+    {
+      "files": ["app/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": ["bun:sqlite", "@colyseus/core", "drizzle-orm/bun-sqlite"],
+            "patterns": ["**/tools/multiplayer/**", "@tools/multiplayer/**"]
+          }
+        ]
+      }
+    }
+  ],
+  "ignorePatterns": ["public/**", "data/**", "build/**", ".react-router/**"]
+}

@@ -79,7 +79,10 @@ const enter = ({ pts, length }: Edge): Heading => {
     const span = Math.hypot(pts[i]! - pts[i - 2]!, pts[i + 1]! - pts[i - 1]!);
     if (left <= span || i === pts.length - 2) {
       const f = Math.min(1, left / span);
-      return [pts[i - 2]! + (pts[i]! - pts[i - 2]!) * f - pts[0]!, pts[i - 1]! + (pts[i + 1]! - pts[i - 1]!) * f - pts[1]!];
+      return [
+        pts[i - 2]! + (pts[i]! - pts[i - 2]!) * f - pts[0]!,
+        pts[i - 1]! + (pts[i + 1]! - pts[i - 1]!) * f - pts[1]!,
+      ];
     }
     left -= span;
   }
@@ -112,7 +115,7 @@ export function stepsOf(graph: Graph, legs: Leg[], pts: readonly number[], origi
       add({ kind: "uturn", angle: Math.PI, at: 0, street: streetFrom(0) });
   }
 
-  for (let i = 1; i < legs.length; ) {
+  for (let i = 1; i < legs.length;) {
     const last = legs[i - 1]!;
     const next = legs[i]!;
 
@@ -237,7 +240,15 @@ export function stepsOf(graph: Graph, legs: Leg[], pts: readonly number[], origi
     const leaving = legs[j]!;
     const angle = between(before, line.heading(leaving.from, Math.min(total, leaving.from + LOOK)));
     exits.push(angle);
-    add({ kind: "roundabout", angle, at: entry.from, end: leaving.from, street: streetFrom(j), exit: exits.length, exits });
+    add({
+      kind: "roundabout",
+      angle,
+      at: entry.from,
+      end: leaving.from,
+      street: streetFrom(j),
+      exit: exits.length,
+      exits,
+    });
     return j + 1;
   }
 }

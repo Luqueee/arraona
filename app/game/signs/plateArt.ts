@@ -1,6 +1,23 @@
 import { CanvasTexture, SRGBColorSpace, Vector4 } from "three";
 import { BOARD, type Board, type BoardKind, PANELS, type PanelArrow } from "./panels";
-import { area, arrow, bend, bicycle, bus, car, children, dot, house, lettering, line, loadLettering, motorbike, truck, walker, wheelchair } from "./pictograms";
+import {
+  area,
+  arrow,
+  bend,
+  bicycle,
+  bus,
+  car,
+  children,
+  dot,
+  house,
+  lettering,
+  line,
+  loadLettering,
+  motorbike,
+  truck,
+  walker,
+  wheelchair,
+} from "./pictograms";
 import { PLATE_CODES, PLATES } from "./plates";
 import { layOut } from "./sheet";
 
@@ -34,7 +51,15 @@ function inside(c: Context, x: number, y: number, size: number, draw: (c: Contex
 }
 
 /** Text in the middle of (x, y), `size` high, narrower when it would be wider than `most`. */
-function text(c: Context, value: string, x: number, y: number, size: number, most = Infinity, align: CanvasTextAlign = "center"): void {
+function text(
+  c: Context,
+  value: string,
+  x: number,
+  y: number,
+  size: number,
+  most = Infinity,
+  align: CanvasTextAlign = "center",
+): void {
   c.save();
   c.font = lettering(100);
   c.textAlign = align;
@@ -120,7 +145,10 @@ function parking(c: Context, below?: (c: Context) => void): void {
 }
 
 /** Two lines of text, in the units of `inside`. */
-const words = (...lines: string[]) => (c: Context) => lines.forEach((l, i) => text(c, l, 0, (i - (lines.length - 1) / 2) * 0.42, 0.44, 1.7));
+const words =
+  (...lines: string[]) =>
+  (c: Context) =>
+    lines.forEach((l, i) => text(c, l, 0, (i - (lines.length - 1) / 2) * 0.42, 0.44, 1.7));
 
 function note(c: Context, code: string, ...lines: string[]): void {
   const { width, height } = PLATES[code]!;
@@ -184,11 +212,13 @@ const mirrored = (draw: (c: Context) => void) => (c: Context) => {
   draw(c);
   c.restore();
 };
-const way = (...points: number[]) => (c: Context) => {
-  mandatory(c);
-  c.strokeStyle = WHITE;
-  arrow(c, 0.075, 0.17, ...points);
-};
+const way =
+  (...points: number[]) =>
+  (c: Context) => {
+    mandatory(c);
+    c.strokeStyle = WHITE;
+    arrow(c, 0.075, 0.17, ...points);
+  };
 
 const ART: Record<string, (c: Context) => void> = {
   "R-1": (c) => {
@@ -374,7 +404,8 @@ const ART: Record<string, (c: Context) => void> = {
   chevron: (c) => {
     flood(c, BLUE);
     c.fillStyle = WHITE;
-    for (const x of [-0.6, -0.2, 0.2, 0.6]) area(c, x - 0.13, 0, x + 0.03, -0.2, x + 0.15, -0.2, x - 0.01, 0, x + 0.15, 0.2, x + 0.03, 0.2);
+    for (const x of [-0.6, -0.2, 0.2, 0.6])
+      area(c, x - 0.13, 0, x + 0.03, -0.2, x + 0.15, -0.2, x - 0.01, 0, x + 0.15, 0.2, x + 0.03, 0.2);
   },
   gual: driveway,
   "+bus": (c) => note(c, "+bus", "EXCEPTE BUS"),

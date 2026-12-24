@@ -55,7 +55,9 @@ function blurred(src: Float32Array, size: number, radius: number): Float32Array 
       for (let k = -radius; k <= radius; k++) sum += from[a * across + ((k + size) % size) * stride]!;
       for (let b = 0; b < size; b++) {
         to[a * across + b * stride] = sum / (2 * radius + 1);
-        sum += from[a * across + ((b + radius + 1) % size) * stride]! - from[a * across + ((b - radius + size) % size) * stride]!;
+        sum +=
+          from[a * across + ((b + radius + 1) % size) * stride]! -
+          from[a * across + ((b - radius + size) % size) * stride]!;
       }
     }
     from = to;
@@ -68,7 +70,8 @@ function blurred(src: Float32Array, size: number, radius: number): Float32Array 
  * areas wider than a tenth of the picture are evened out: seen from above they are what gives the repetition away.
  */
 async function photo(name: string, id: string, size: number, mean: [number, number, number], keep = 1, even = 0.85) {
-  const raw = (path: string) => sharp(path).resize(size, size, { kernel: "lanczos3" }).removeAlpha().toColourspace("srgb").raw().toBuffer();
+  const raw = (path: string) =>
+    sharp(path).resize(size, size, { kernel: "lanczos3" }).removeAlpha().toColourspace("srgb").raw().toBuffer();
   const [color, normal, arm] = await Promise.all([
     raw(await source(id, "Diffuse")),
     raw(await source(id, "nor_gl")),
@@ -209,13 +212,24 @@ async function panot() {
         (tilt[id * 3]! * (u - TILE / 2) + tilt[id * 3 + 1]! * (v - TILE / 2)) * 0.012;
       const dirt = (1 - raised) * 0.3 + (1 - open) * 0.5;
       groove[i] = dirt;
-      const base = 0.3 * (0.96 + 0.08 * tone[id]!) * (0.86 + 0.28 * blotch[i]!) * (0.86 + 0.28 * grain[i]!) * (1 - dirt) * (1 - chip * 500);
+      const base =
+        0.3 *
+        (0.96 + 0.08 * tone[id]!) *
+        (0.86 + 0.28 * blotch[i]!) *
+        (0.86 + 0.28 * grain[i]!) *
+        (1 - dirt) *
+        (1 - chip * 500);
       const warm = 1 + 0.05 * tilt[id * 3 + 2]!;
-      paint(color, i * 3, base * 1.02 * warm, base * 0.985, base * 0.92 / warm);
+      paint(color, i * 3, base * 1.02 * warm, base * 0.985, (base * 0.92) / warm);
     }
   }
   await saveColor("panot", size, color, 80);
-  await saveNormal("panot", size, normals(height, size, pixel, (i) => 0.82 + groove[i]! * 0.25 - (blotch[i]! - 0.5) * 0.2), 86);
+  await saveNormal(
+    "panot",
+    size,
+    normals(height, size, pixel, (i) => 0.82 + groove[i]! * 0.25 - (blotch[i]! - 0.5) * 0.2),
+    86,
+  );
 }
 
 /** Speckled grey granite: feldspar, quartz and mica grains. Returns linear colour multipliers around 1. */
@@ -241,7 +255,12 @@ async function granite() {
   const color = new Uint8Array(size * size * 3);
   for (let i = 0; i < grain.length; i++) paint(color, i * 3, 0.345 * grain[i]!, 0.335 * grain[i]!, 0.32 * grain[i]!);
   await saveColor("kerb", size, color, 82);
-  await saveNormal("kerb", size, normals(height, size, metres / size, (i) => 0.78 + (rough[i]! - 0.5) * 0.3), 86);
+  await saveNormal(
+    "kerb",
+    size,
+    normals(height, size, metres / size, (i) => 0.78 + (rough[i]! - 0.5) * 0.3),
+    86,
+  );
 }
 
 /** Flamed granite slabs, 60 x 40 cm in a running bond. The texture spans 2.4 m. */
@@ -269,14 +288,27 @@ async function slabs() {
       const open = step(0.002, 0.0045, joint);
       const arris = step(0.002, 0.01, joint);
       height[i] =
-        arris * 0.0035 + rough[i]! * 0.0011 + ((tone[slab + 1]! - 0.5) * (u - 0.3) + (tone[slab + 2]! - 0.5) * (v - 0.2)) * 0.008;
-      const base = 0.33 * (0.95 + 0.1 * tone[slab]!) * grain[i]! * (0.86 + 0.28 * stain[i]!) * (0.4 + 0.6 * open) * (0.9 + 0.1 * arris);
+        arris * 0.0035 +
+        rough[i]! * 0.0011 +
+        ((tone[slab + 1]! - 0.5) * (u - 0.3) + (tone[slab + 2]! - 0.5) * (v - 0.2)) * 0.008;
+      const base =
+        0.33 *
+        (0.95 + 0.1 * tone[slab]!) *
+        grain[i]! *
+        (0.86 + 0.28 * stain[i]!) *
+        (0.4 + 0.6 * open) *
+        (0.9 + 0.1 * arris);
       const warm = 0.98 + 0.06 * tone[slab + 3]!;
       paint(color, i * 3, base * 1.02 * warm, base * 0.98, (base * 0.93) / warm);
     }
   }
   await saveColor("stone", size, color, 80);
-  await saveNormal("stone", size, normals(height, size, pixel, (i) => 0.74 + (stain[i]! - 0.5) * 0.25), 86);
+  await saveNormal(
+    "stone",
+    size,
+    normals(height, size, pixel, (i) => 0.74 + (stain[i]! - 0.5) * 0.25),
+    86,
+  );
 }
 
 async function noise() {
@@ -294,7 +326,9 @@ async function noise() {
       out[i * 3 + k] = Math.round(((v - lo) / (hi - lo)) * 255);
     });
   });
-  await sharp(out, { raw: { width: size, height: size, channels: 3 } }).webp({ lossless: true }).toFile(`${OUT}/noise.webp`);
+  await sharp(out, { raw: { width: size, height: size, channels: 3 } })
+    .webp({ lossless: true })
+    .toFile(`${OUT}/noise.webp`);
 }
 
 /** Cast iron: a round manhole cover, a gutter grate and a small utility lid. Cells match decals.ts. */
@@ -330,7 +364,8 @@ async function covers() {
         const ring = step(0.225, 0.229, r) * (1 - step(0.243, 0.247, r));
         // Outside the ring: radial ribs. Inside: a lattice of small lozenges around a plain boss.
         const sector = ((Math.atan2(py, px) / (2 * Math.PI) + 1) * 28) % 1;
-        const rib = step(0.24, 0.3, sector) * (1 - step(0.7, 0.76, sector)) * step(0.249, 0.252, r) * (1 - step(0.275, 0.278, r));
+        const rib =
+          step(0.24, 0.3, sector) * (1 - step(0.7, 0.76, sector)) * step(0.249, 0.252, r) * (1 - step(0.275, 0.278, r));
         const a = Math.abs((((px + py) / 0.034 + 100) % 1) - 0.5);
         const b = Math.abs((((px - py) / 0.034 + 100) % 1) - 0.5);
         const lozenge = (1 - step(0.27, 0.33, Math.max(a, b))) * (1 - step(0.212, 0.216, r)) * step(0.052, 0.055, r);
@@ -368,7 +403,12 @@ async function covers() {
     }
   }
   await saveColor("covers", size, color, 88, 4);
-  await saveNormal("covers", size, normals(height, size, 0.66 / 512, (i) => roughness[i]!), 90);
+  await saveNormal(
+    "covers",
+    size,
+    normals(height, size, 0.66 / 512, (i) => roughness[i]!),
+    90,
+  );
 }
 
 await mkdir(OUT, { recursive: true });

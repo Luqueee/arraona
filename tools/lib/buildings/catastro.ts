@@ -153,7 +153,9 @@ export async function loadParts(): Promise<RawPart[]> {
   }
   const near = parts.filter((p) => {
     const b = bounds(p.ring);
-    return p.inside || (b.x1 >= -HALF - AROUND && b.x0 <= HALF + AROUND && b.z1 >= -HALF - AROUND && b.z0 <= HALF + AROUND);
+    return (
+      p.inside || (b.x1 >= -HALF - AROUND && b.x0 <= HALF + AROUND && b.z1 >= -HALF - AROUND && b.z0 <= HALF + AROUND)
+    );
   });
   if (broken) console.warn(`${broken} self-intersecting footprints dropped`);
 

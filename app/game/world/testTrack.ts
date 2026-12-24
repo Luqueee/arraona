@@ -1,5 +1,5 @@
 import { CELL, HALF, TREE_SPECIES, type PropsFile, type StreetsFile } from "../contracts";
-import { prepareCellPhysics, TILE } from "../player/cellPhysics";
+import { prepareCellPhysics, TILE } from "../player/physics/cellPhysics";
 import { LANES, launch, START_Z } from "../mode";
 import { nextTask, runSliced } from "./ground/slices";
 
@@ -27,23 +27,52 @@ export async function makeTestTrack(signal: AbortSignal) {
   const props: PropsFile = { trees: [], items: [] };
   const streets: StreetsFile = {
     ways: LANES.map(({ x, name }, id) => ({
-      id: id + 1, name, highway: "unclassified", oneway: true, lanes: 1, width: 7, maxspeed: 0,
+      id: id + 1,
+      name,
+      highway: "unclassified",
+      oneway: true,
+      lanes: 1,
+      width: 7,
+      maxspeed: 0,
       path: [x, START_Z + 15, x, x === 0 ? -440 : 90],
     })),
-    parking: [launch(0)], markings: [], crossings: [], signals: [], surfaces: [],
+    parking: [launch(0)],
+    markings: [],
+    crossings: [],
+    signals: [],
+    surfaces: [],
   };
   // Only the start bay is parallel to a street. The impact targets stand crosswise to the lane.
   for (let i = 0; i < 10; i++) {
     streets.parking.push({ x: 48, z: 350 - 12 * i, heading: Math.PI / 2 });
     props.items.push({ type: "bollard", x: -24 + (i % 2 ? 1.65 : -1.65), z: 360 - i * 18, heading: 0, variant: 0 });
   }
-  const targets = ["container", "bench", "bin", "hydrant", "sign", "lamp_post", "planter", "bus_pole", "bus_shelter", "terrace_set", "fountain", "signal"] as const;
+  const targets = [
+    "container",
+    "bench",
+    "bin",
+    "hydrant",
+    "sign",
+    "lamp_post",
+    "planter",
+    "bus_pole",
+    "bus_shelter",
+    "terrace_set",
+    "fountain",
+    "signal",
+  ] as const;
   targets.forEach((type, i) => props.items.push({ type, x: 24, z: 355 - i * 18, heading: Math.PI, variant: 0 }));
-  for (let i = 0; i < 4; i++) props.items.push({ type: "container", x: 14 + i * 2.6, z: 372, heading: Math.PI, variant: i });
-  for (const x of [-36, 60]) TREE_SPECIES.forEach((species, i) => {
-    props.trees.push({ x, z: 385 - i * 22, height: 7 + i % 3, crown: 2.7, species });
-  });
+  for (let i = 0; i < 4; i++)
+    props.items.push({ type: "container", x: 14 + i * 2.6, z: 372, heading: Math.PI, variant: i });
+  for (const x of [-36, 60])
+    TREE_SPECIES.forEach((species, i) => {
+      props.trees.push({ x, z: 385 - i * 22, height: 7 + (i % 3), crown: 2.7, species });
+    });
   const world = { props, streets, buildings: { parts: [] } };
-  const physics = await runSliced(prepareCellPhysics("0_0", world, circuitFloor(), () => 0), nextTask, signal);
+  const physics = await runSliced(
+    prepareCellPhysics("0_0", world, circuitFloor(), () => 0),
+    nextTask,
+    signal,
+  );
   return { physics, world };
 }

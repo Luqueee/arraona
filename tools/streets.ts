@@ -15,7 +15,15 @@ import { polygonsOf } from "./lib/streets/region";
 import { fitTo, index, measureWays, traceRoads } from "./lib/streets/roads";
 import type { Drawing } from "./lib/streets/seams";
 import { buildSurfaces } from "./lib/streets/surfaces";
-import { buildCrossings, buildLaneLines, buildParking, buildSignals, buildWays, clearOfLanes, fitWidths } from "./lib/streets/traffic";
+import {
+  buildCrossings,
+  buildLaneLines,
+  buildParking,
+  buildSignals,
+  buildWays,
+  clearOfLanes,
+  fitWidths,
+} from "./lib/streets/traffic";
 import { CELL_CACHE } from "./lib/cell";
 import { eachWall } from "./lib/ground";
 
@@ -30,7 +38,9 @@ for (const way of osm.highways)
 const aisleWays = osm.highways.filter((w) => w.tags.service === "parking_aisle");
 const drivable = osm.highways.filter((w) => network.streets.has(w.id));
 const walkways = osm.highways.filter((w) => w.tags.highway === "pedestrian");
-const squares = osm.areas.filter((a) => a.tags.highway === "pedestrian" || a.tags.leisure === "park" || a.tags.place === "square");
+const squares = osm.areas.filter(
+  (a) => a.tags.highway === "pedestrian" || a.tags.leisure === "park" || a.tags.place === "square",
+);
 
 const [ink, parts, parcels] = await Promise.all([loadInk(CELL_CACHE), loadParts(), loadParcels()]);
 // A covered road is open at ground level even when the map draws the building above it.
@@ -48,7 +58,15 @@ await eachWall((x, z) => {
 const roads = traceRoads(bounded, drivable, squares);
 const pedestrian = measureWays(walkways, ink);
 const aisles = measureWays(aisleWays, ink);
-const { surfaces, buildings } = await buildSurfaces({ ink, roads, pedestrian, areas: osm.areas, buildings: parts, parcels, passages });
+const { surfaces, buildings } = await buildSurfaces({
+  ink,
+  roads,
+  pedestrian,
+  areas: osm.areas,
+  buildings: parts,
+  parcels,
+  passages,
+});
 const maskOf = (kind: Surface["kind"]): Mask => {
   const mask = new Uint8Array(GRID * GRID);
   for (const s of surfaces) if (s.kind === kind) fillRings([s.ring, ...s.holes], (i) => (mask[i] = 1));
@@ -57,14 +75,11 @@ const maskOf = (kind: Surface["kind"]): Mask => {
 const road = maskOf("road");
 fitTo(road, roads.samples);
 const crossings = buildCrossings(osm, roads.samples, await loadLuminance());
-const { parking: cars, bays, corridors } = buildParking(
-  osm,
-  roads.samples,
-  aisles,
-  ink,
-  { road, lot: maskOf("parking") },
-  crossings,
-);
+const {
+  parking: cars,
+  bays,
+  corridors,
+} = buildParking(osm, roads.samples, aisles, ink, { road, lot: maskOf("parking") }, crossings);
 const { signals, stops } = buildSignals(osm, roads.samples, corridors, crossings);
 const markings: Marking[] = [...buildLaneLines(roads.samples, corridors, crossings), ...stops, ...bays];
 const ways = buildWays(new Map([...roads.samples, ...pedestrian]), corridors).filter((w) => !network.ramps.has(w.id));
@@ -81,7 +96,9 @@ const drawing: Drawing = {
   buildings: polygonsOf(buildings).map((p) => [p.ring, ...p.holes]),
 };
 const buildOuts = buildOutsOf(roads.samples);
-console.log(`${buildOuts.length} build-outs: ${buildOuts.map((b) => `${b.street} (${b.x}, ${b.z}) ${b.length} x ${b.depth} m`).join("; ")}`);
+console.log(
+  `${buildOuts.length} build-outs: ${buildOuts.map((b) => `${b.street} (${b.x}, ${b.z}) ${b.length} x ${b.depth} m`).join("; ")}`,
+);
 
 await mkdir(CELL_CACHE, { recursive: true });
 await Bun.write(`${CELL_CACHE}/passages.json`, JSON.stringify(polygonsOf(passages)));

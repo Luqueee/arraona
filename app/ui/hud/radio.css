@@ -1,0 +1,221 @@
+/* The car radio: its panel over the running game, and the notice in the HUD. Shares the pieces of ui.css. */
+
+@reference "tailwindcss";
+
+.radio-notice p {
+  @apply grid pt-[0.3rem] px-[0.9rem] pb-[0.4rem] leading-[1.25];
+  @apply [animation:appear_160ms_ease-out];
+}
+.radio-notice b {
+  @apply overflow-hidden;
+  @apply [font:700_1.375rem_/_1.25_var(--display)];
+  @apply text-ellipsis;
+  @apply whitespace-nowrap;
+}
+.radio-notice span {
+  @apply text-[var(--chalk-soft)];
+}
+
+.radio {
+  @apply fixed;
+  @apply [inset:1.5rem_auto_1.5rem_1.5rem];
+  @apply flex-col;
+  @apply gap-[0.75rem];
+  @apply w-[27rem];
+  @apply [max-width:calc(100vw_-_3rem)];
+  @apply h-auto;
+  @apply max-h-none;
+  @apply m-0;
+  @apply [padding:0.75rem_0];
+  @apply overflow-hidden;
+}
+.radio[open] {
+  @apply flex;
+}
+.radio::backdrop {
+  @apply [background:none];
+}
+.radio > :not(.sheet-head, .radio-body) {
+  @apply flex-none;
+  @apply [margin-inline:1.25rem];
+}
+.radio .sheet-head {
+  @apply flex-none;
+  @apply [padding:0_1.25rem_0.6rem];
+}
+.radio a {
+  @apply text-[var(--chalk)];
+  @apply [font-weight:700];
+  @apply [text-underline-offset:0.2em];
+}
+.radio a:hover {
+  @apply text-[var(--weld)];
+}
+
+.radio-now {
+  @apply grid grid-cols-[1fr_auto] gap-3 items-start;
+}
+.radio-now > div {
+  @apply min-w-0;
+}
+.radio-now h3 {
+  @apply [display:-webkit-box];
+  @apply overflow-hidden;
+  @apply [font:700_1.625rem_/_1.15_var(--display)];
+  @apply wrap-anywhere;
+  @apply [-webkit-box-orient:vertical];
+  @apply [-webkit-line-clamp:2];
+}
+.radio-title {
+  @apply overflow-hidden;
+  @apply text-[var(--weld)];
+  @apply [font-weight:700];
+  @apply text-ellipsis;
+  @apply whitespace-nowrap;
+}
+.radio-about {
+  @apply text-[var(--chalk-soft)];
+}
+.radio-controls {
+  @apply flex gap-2 items-center mt-3;
+}
+.radio-controls .switch {
+  @apply gap-[0.6rem];
+  @apply mr-auto;
+  @apply text-[1.1875rem];
+  @apply [font-weight:700];
+}
+.radio-volume {
+  @apply grid;
+  @apply [grid-template-columns:auto_1fr];
+  @apply gap-[0.9rem];
+  @apply items-center;
+  @apply mt-[0.6rem];
+  @apply [font-weight:700];
+}
+.radio-volume input {
+  @apply w-full;
+  @apply h-[1.75rem];
+  @apply m-0;
+  @apply appearance-none;
+  @apply [background:linear-gradient(90deg,_var(--weld)_var(--fill),_var(--ink-line)_var(--fill))_center_/_100%_0.4rem_no-repeat];
+  @apply cursor-pointer;
+}
+.radio-volume input::-webkit-slider-thumb {
+  @apply w-[0.75rem];
+  @apply h-[1.75rem];
+  @apply appearance-none;
+  @apply [border:2px_solid_var(--ink)];
+  @apply rounded-[3px];
+  @apply [background:var(--chalk)];
+}
+.radio-volume input::-moz-range-thumb {
+  @apply w-[0.5rem];
+  @apply h-[1.5rem];
+  @apply [border:2px_solid_var(--ink)];
+  @apply rounded-[3px];
+  @apply [background:var(--chalk)];
+}
+
+.radio-search input {
+  @apply w-full;
+  @apply [padding:0.4rem_2.75rem_0.4rem_0.7rem];
+  @apply [border:1px_solid_var(--ink-line)];
+  @apply rounded-[3px];
+  @apply [background:var(--chalk)];
+  @apply text-[var(--ink)];
+  @apply [font:700_1.1875rem_/_1.4_var(--text)];
+}
+.radio-search input::placeholder {
+  @apply text-[#4c616d];
+  @apply [font-weight:500];
+  @apply [opacity:1];
+}
+.radio-search input:focus-visible {
+  @apply [outline-offset:0];
+}
+.radio-search kbd {
+  @apply absolute;
+  @apply top-[50%];
+  @apply right-[0.55rem];
+  @apply [translate:0_-50%];
+  @apply pointer-events-none;
+}
+.radio-search input:focus + kbd {
+  @apply invisible;
+}
+.radio .segments {
+  @apply mt-0;
+}
+
+.radio-body {
+  @apply flex-1;
+  @apply min-h-[6rem];
+  @apply [padding:0_1.25rem];
+  @apply overflow-y-auto;
+  @apply overscroll-contain;
+  @apply [scrollbar-color:var(--ink-line)_transparent];
+}
+.radio-body .button {
+  @apply mt-[0.5rem];
+}
+.radio-list li {
+  @apply grid grid-cols-[minmax(0,1fr)_auto] items-center;
+}
+.radio-station {
+  @apply grid;
+  @apply [padding:0.32rem_0.7rem];
+  @apply [border:0];
+  @apply [border-left:4px_solid_transparent];
+  @apply [background:none];
+  @apply text-[var(--chalk)];
+  @apply [font:500_1rem_/_1.3_var(--text)];
+  @apply text-left;
+  @apply cursor-pointer;
+}
+.radio-station > * {
+  @apply overflow-hidden text-ellipsis whitespace-nowrap;
+}
+.radio-station b {
+  @apply text-[1.0625rem];
+}
+.radio-station span {
+  @apply text-[var(--chalk-soft)];
+}
+.radio-station:hover {
+  @apply [background:var(--ink-raised)];
+}
+.radio-station[aria-current] {
+  @apply [border-color:var(--weld)];
+  @apply [background:var(--ink-hover)];
+}
+.radio-station[aria-current] span {
+  @apply text-[var(--chalk)];
+}
+/* The list clips anything drawn outside it. */
+.radio-list :focus-visible {
+  @apply [outline-offset:-3px];
+}
+.radio-star {
+  @apply w-[2.5rem];
+  @apply h-[2.5rem];
+  @apply p-0;
+  @apply [border:0];
+  @apply rounded-[3px];
+  @apply [background:none];
+  @apply text-[var(--chalk-soft)];
+  @apply text-[1.5rem];
+  @apply leading-[1];
+  @apply cursor-pointer;
+}
+.radio-star:hover {
+  @apply [background:var(--ink-raised)];
+}
+.radio-star[aria-pressed="true"] {
+  @apply text-[var(--weld)];
+}
+@media (prefers-reduced-motion: reduce) {
+  .radio-notice p {
+    @apply animate-none;
+  }
+}

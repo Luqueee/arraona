@@ -29,8 +29,7 @@ export function millenium(sink: Sink, wall: Wall, top: number) {
   if (front) {
     // Two recessed-looking service bands interrupt the lower curtain wall.
     for (const y of [27.5, 29.5]) {
-      if (y >= lo && y + 0.2 <= top)
-        solid.box(frame, 0, w, y, y + 0.2, 0, 0.025, mullion, FACE.front);
+      if (y >= lo && y + 0.2 <= top) solid.box(frame, 0, w, y, y + 0.2, 0, 0.025, mullion, FACE.front);
     }
   }
   if (front && lo <= ground && top > ground + 4) {
@@ -108,8 +107,7 @@ export function lakeResidence(sink: Sink, wall: Wall, top: number, residence: bo
         const y = base + (j * (top - 0.8 - base)) / rows + 0.76;
         if (y < start || y + 1.72 > top - 0.8) continue;
         // Dark infill panels and occasional coloured reveals break up the white grid.
-        if ((i * 3 + j) % 7 === 0)
-          solid.box(frame, x, x + 0.24, y, y + 1.72, 0, 0.04, mullion, FACE.front);
+        if ((i * 3 + j) % 7 === 0) solid.box(frame, x, x + 0.24, y, y + 1.72, 0, 0.04, mullion, FACE.front);
         else if ((i + 2 * j) % 4 === 0)
           solid.box(frame, x, x + 0.09, y, y + 1.72, 0, 0.065, pack(colors[(i + j) % 3]!, LAYER.iron));
       }

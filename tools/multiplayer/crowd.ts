@@ -4,7 +4,8 @@ import type { Output } from "../../app/game/multiplayer/cityProtocol";
 type CrowdState = Output["crowd:state"];
 
 const LEASE = 1500;
-const distance = (a: CrowdState, b: CrowdState) => (a.position[0] - b.position[0]) ** 2 + (a.position[2] - b.position[2]) ** 2;
+const distance = (a: CrowdState, b: CrowdState) =>
+  (a.position[0] - b.position[0]) ** 2 + (a.position[2] - b.position[2]) ** 2;
 
 /** Nearby clients share the first live simulation of each resident. Distant crowds remain independent. */
 export function registerCrowd(hub: WorldHub) {
@@ -19,7 +20,8 @@ export function registerCrowd(hub: WorldHub) {
       if (!hub.near(sender, state.position[0], state.position[2], 100)) continue;
       const key = `${sender}:${state.id}`;
       for (const entry of states.values()) {
-        if (entry.sender !== sender && entry.state.id === state.id && distance(entry.state, state) < 120 ** 2) continue residents;
+        if (entry.sender !== sender && entry.state.id === state.id && distance(entry.state, state) < 120 ** 2)
+          continue residents;
       }
       states.set(key, { sender, state, at: now });
       hub.nearby("crowd:state", state, state.position[0], state.position[2]);

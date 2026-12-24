@@ -1,6 +1,6 @@
 import { CAR, HALF } from "../contracts";
 import type { Placed, Ring, WorldData } from "../contracts";
-import type { GroundHeight } from "./colliders";
+import type { GroundHeight } from "./physics/colliders";
 import { StreetIndex } from "./streetIndex";
 
 export interface ParkedCar {
@@ -30,10 +30,24 @@ const PARALLEL = Math.cos(0.45);
 
 /** What people around here actually drive, repeated by how common it is. */
 const PAINTS = [
-  "#e9eae8", "#e9eae8", "#e9eae8", "#dfe0de",
-  "#8b9094", "#8b9094", "#a9adb0", "#5d6266", "#5d6266",
-  "#17191b", "#17191b", "#24272a",
-  "#1f3a5f", "#2c4f7c", "#7a1c1a", "#a3211c", "#5c6b55", "#b9a98a",
+  "#e9eae8",
+  "#e9eae8",
+  "#e9eae8",
+  "#dfe0de",
+  "#8b9094",
+  "#8b9094",
+  "#a9adb0",
+  "#5d6266",
+  "#5d6266",
+  "#17191b",
+  "#17191b",
+  "#24272a",
+  "#1f3a5f",
+  "#2c4f7c",
+  "#7a1c1a",
+  "#a3211c",
+  "#5c6b55",
+  "#b9a98a",
 ];
 
 function insideRing(ring: Ring, x: number, z: number): boolean {

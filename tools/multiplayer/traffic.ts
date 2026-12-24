@@ -1,6 +1,5 @@
 import type { WorldHub } from "./hub";
 
-
 /** Traffic is simulated by a nearby client; relay bounded snapshots and collision results. */
 export function registerTraffic(hub: WorldHub) {
   const identities = new Map<string, { sender: string; received: number }>();

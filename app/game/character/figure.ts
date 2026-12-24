@@ -27,7 +27,11 @@ export interface Build {
 }
 
 /** The protagonist's, whose model does not carry them. */
-const NURIA: Build = { sole: { x: 0.176, heel: { y: 0.0173, z: 0 }, ball: { y: 0, z: -0.14 } }, walkSpeed: 1.5, runSpeed: 5.2 };
+const NURIA: Build = {
+  sole: { x: 0.176, heel: { y: 0.0173, z: 0 }, ball: { y: 0, z: -0.14 } },
+  walkSpeed: 1.5,
+  runSpeed: 5.2,
+};
 
 function buildOf(scene: Object3D): Build {
   let build = NURIA;
@@ -107,7 +111,9 @@ export class Figure {
 
   /** Rotation of a bone against its parent in the rest pose. */
   restRotation(bone: Bone): Quaternion {
-    const local = this.restPose(bone.parent as Bone).invert().multiply(this.restPose(bone));
+    const local = this.restPose(bone.parent as Bone)
+      .invert()
+      .multiply(this.restPose(bone));
     return new Quaternion().setFromRotationMatrix(local);
   }
 

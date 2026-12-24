@@ -225,7 +225,10 @@ function parapet(grid: RoofGrid, p: RawPart, parts: Grid<RawPart>, deck: number)
     }
   }
   if (ys.length < 3) return deck;
-  const top = percentile(ys.sort((a, b) => a - b), 0.6);
+  const top = percentile(
+    ys.sort((a, b) => a - b),
+    0.6,
+  );
   return top > deck + 0.25 ? top : deck;
 }
 

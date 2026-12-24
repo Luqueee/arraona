@@ -14,11 +14,14 @@ describe("building passages", () => {
   });
 
   test("does not turn ordinary roads or tunnels into building passages", () => {
-    const area = passageRoads([
-      road({ highway: "residential" }),
-      road({ highway: "tertiary", layer: "-1", tunnel: "yes" }),
-      road({ highway: "residential", layer: "0" }),
-    ], [building]);
+    const area = passageRoads(
+      [
+        road({ highway: "residential" }),
+        road({ highway: "tertiary", layer: "-1", tunnel: "yes" }),
+        road({ highway: "residential", layer: "0" }),
+      ],
+      [building],
+    );
     expect(area).toHaveLength(0);
   });
 });

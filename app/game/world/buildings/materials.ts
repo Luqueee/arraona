@@ -284,7 +284,10 @@ normal = normalize( ( viewMatrix * vec4( facadeT * fNormal.x + vec3( 0.0, fNorma
       )
       .replace(
         "#include <lights_physical_fragment>",
-        after("lights_physical_fragment", "material.specularColorBlended = mix( material.specularColorBlended, vec3( 0.085 ), fGlass );"),
+        after(
+          "lights_physical_fragment",
+          "material.specularColorBlended = mix( material.specularColorBlended, vec3( 0.085 ), fGlass );",
+        ),
       )
       .replace("#include <lights_fragment_begin>", SUN_LIGHTS)
       .replace("#include <lights_fragment_maps>", after("lights_fragment_maps", FACADE_REFLECTION));
@@ -295,7 +298,10 @@ normal = normalize( ( viewMatrix * vec4( facadeT * fNormal.x + vec3( 0.0, fNorma
     shader.vertexShader = unmoved(shader.vertexShader)
       .replace(
         "#include <common>",
-        after("common", "attribute vec4 aColor;\nflat varying vec4 vSolidColor;\nvarying vec2 vSolidUv;\nvarying vec3 vSolidPosition;"),
+        after(
+          "common",
+          "attribute vec4 aColor;\nflat varying vec4 vSolidColor;\nvarying vec2 vSolidUv;\nvarying vec3 vSolidPosition;",
+        ),
       )
       .replace(
         "#include <project_vertex>",

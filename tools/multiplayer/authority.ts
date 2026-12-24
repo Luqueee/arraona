@@ -32,17 +32,26 @@ export class Authority {
     this.drivers.delete(id);
   }
 
-  dispose() { this.world.free(); }
+  dispose() {
+    this.world.free();
+  }
 
   submit(id: string, proposal: Motion, now: number) {
     const v = proposal[3];
     const driver = this.drivers.get(id);
     if (!driver) {
       const size = CARS[proposal[0]];
-      const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
-        .setTranslation(v[0], v[1], v[2]).lockRotations().setCcdEnabled(true));
-      this.world.createCollider(RAPIER.ColliderDesc.roundCuboid(size.width / 2 - 0.1, size.height / 2 - 0.1, size.length / 2 - 0.1, 0.08)
-        .setTranslation(0, size.height / 2, 0).setMass(size.mass).setFriction(0.1).setRestitution(0.12), body);
+      const body = this.world.createRigidBody(
+        RAPIER.RigidBodyDesc.dynamic().setTranslation(v[0], v[1], v[2]).lockRotations().setCcdEnabled(true),
+      );
+      this.world.createCollider(
+        RAPIER.ColliderDesc.roundCuboid(size.width / 2 - 0.1, size.height / 2 - 0.1, size.length / 2 - 0.1, 0.08)
+          .setTranslation(0, size.height / 2, 0)
+          .setMass(size.mass)
+          .setFriction(0.1)
+          .setRestitution(0.12),
+        body,
+      );
       this.drivers.set(id, { body, motion: proposal, last: now, budget: 1, speed: 10, rejected: false });
       return;
     }
@@ -67,9 +76,14 @@ export class Authority {
       const { body, pending } = driver;
       const v = (pending ?? driver.motion)[3];
       body.setRotation({ x: v[3], y: v[4], z: v[5], w: v[6] }, true);
-      if (!pending) { body.setLinvel(ZERO, true); continue; }
+      if (!pending) {
+        body.setLinvel(ZERO, true);
+        continue;
+      }
       const p = body.translation();
-      const x = v[0] - p.x, y = v[1] - p.y, z = v[2] - p.z;
+      const x = v[0] - p.x,
+        y = v[1] - p.y,
+        z = v[2] - p.z;
       driver.budget = Math.max(0, driver.budget - Math.hypot(x, y, z));
       body.setLinvel({ x: x / STEP, y: y / STEP, z: z / STEP }, true);
       driver.motion = pending;
@@ -80,7 +94,9 @@ export class Authority {
       const p = driver.body.translation();
       const v = driver.motion[3];
       const error = Math.hypot(p.x - v[0], p.y - v[1], p.z - v[2]);
-      v[0] = p.x; v[1] = p.y; v[2] = p.z;
+      v[0] = p.x;
+      v[1] = p.y;
+      v[2] = p.z;
       let correction: Correction | undefined;
       if (driver.rejected || error > 0.035) {
         const velocity = driver.body.linvel();

@@ -17,7 +17,10 @@ function pick(voices: readonly SpeechSynthesisVoice[], language: string, region:
     (lang.replace("_", "-").toLowerCase() === region ? 2 : 0) +
     // The better recordings of a system say so in their name.
     (/enhanced|premium|mejorada|millorada/i.test(name) ? 1 : 0);
-  return speaks.reduce<SpeechSynthesisVoice | null>((best, voice) => (best && merit(best) >= merit(voice) ? best : voice), null);
+  return speaks.reduce<SpeechSynthesisVoice | null>(
+    (best, voice) => (best && merit(best) >= merit(voice) ? best : voice),
+    null,
+  );
 }
 
 /** Says one thing at a time. */
@@ -55,7 +58,11 @@ class Voice {
     // Names have accents and sounds that a Spanish voice gets wrong. In one piece it at least does not stop for them.
     const parts: [string, SpeechSynthesisVoice][] =
       street && this.catalan
-        ? [[text, this.spanish], [street, this.catalan], [tail, this.spanish]]
+        ? [
+            [text, this.spanish],
+            [street, this.catalan],
+            [tail, this.spanish],
+          ]
         : [[[text, street, tail].filter(Boolean).join(" "), this.spanish]];
     live.speaking = true;
     this.saying = parts

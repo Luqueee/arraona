@@ -232,7 +232,8 @@ export class Mixer {
     this.intake.filter.frequency.setTargetAtTime(2200 + 3000 * pressure, now, 0.05);
     this.intake.gain.gain.setTargetAtTime(0.11 * pressure, now, 0.05);
     const closed = throttle < 0.2 || upshifting;
-    if (closed && !this.closed && this.heldBoost > BLOW_OFF) this.blowOff(this.heldBoost * (upshifting ? SHIFT_PUFF : 1));
+    if (closed && !this.closed && this.heldBoost > BLOW_OFF)
+      this.blowOff(this.heldBoost * (upshifting ? SHIFT_PUFF : 1));
     this.closed = closed;
     this.heldBoost = Math.max(pressure, this.heldBoost * 0.97);
   }
@@ -475,7 +476,15 @@ export class Mixer {
       case "wood":
       case "tree":
         for (let k = 0; k < 7; k++) {
-          this.burst("bandpass", random(650, 2400), 2.5, random(0.25, 0.6) * level, 0.001, random(0.03, 0.09), k === 0 ? 0 : random(0.01, 0.32));
+          this.burst(
+            "bandpass",
+            random(650, 2400),
+            2.5,
+            random(0.25, 0.6) * level,
+            0.001,
+            random(0.03, 0.09),
+            k === 0 ? 0 : random(0.01, 0.32),
+          );
         }
         this.thump(material === "tree" ? 85 : 140, 45, 0.5 * level, 0.22);
         if (material === "tree") this.burst("highpass", 3800, 0.5, 0.2 * level, 0.18, 1.1, 0.15);
@@ -485,7 +494,8 @@ export class Mixer {
       case "soil":
         this.thump(80, 32, 0.8 * level, 0.3);
         this.burst("lowpass", 700, 0.7, 0.8 * level, 0.002, 0.3);
-        for (let k = 0; k < 6; k++) this.burst("bandpass", random(500, 1300), 1.6, random(0.1, 0.3) * level, 0.002, 0.07, random(0.08, 0.6));
+        for (let k = 0; k < 6; k++)
+          this.burst("bandpass", random(500, 1300), 1.6, random(0.1, 0.3) * level, 0.002, 0.07, random(0.08, 0.6));
         break;
       case "plastic":
         this.thump(105, 60, 0.85 * level, 0.28);
@@ -494,7 +504,8 @@ export class Mixer {
         break;
       case "glass":
         this.burst("highpass", 4200, 0.6, 0.6, 0.001, 0.4);
-        for (let k = 0; k < 14; k++) this.ring(random(2400, 6800), GLASS, random(0.015, 0.05), random(0.06, 0.2), random(0.01, 0.75));
+        for (let k = 0; k < 14; k++)
+          this.ring(random(2400, 6800), GLASS, random(0.015, 0.05), random(0.06, 0.2), random(0.01, 0.75));
         break;
       case "car":
         break;

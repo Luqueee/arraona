@@ -3,10 +3,10 @@ import { CubicBezierCurve3, Euler, MathUtils, Quaternion, Vector3 } from "three"
 import type { PerspectiveCamera } from "three";
 import { create } from "zustand";
 import type { DroneState, Placed } from "../contracts";
-import { GROUPS } from "./colliders";
-import type { GroundHeight, Rapier } from "./colliders";
-import { LEAD } from "./staticWorld";
-import type { StaticWorld } from "./staticWorld";
+import { GROUPS } from "./physics/colliders";
+import type { GroundHeight, Rapier } from "./physics/colliders";
+import { LEAD } from "./physics/staticWorld";
+import type { StaticWorld } from "./physics/staticWorld";
 
 /** Where the car would be set down, and the name of the street. */
 export interface LandingSpot extends Placed {
@@ -233,7 +233,10 @@ export class Flight {
       this.lift -= dt;
       change.y = Math.max(change.y, LIFT_SPEED);
     }
-    change.sub(velocity).multiplyScalar(ease(RESPONSE, dt)).clampLength(0, THRUST * dt);
+    change
+      .sub(velocity)
+      .multiplyScalar(ease(RESPONSE, dt))
+      .clampLength(0, THRUST * dt);
     velocity.add(change);
 
     change.divideScalar(Math.max(dt, 1e-3));

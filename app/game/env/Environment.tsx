@@ -186,7 +186,7 @@ export function Environment() {
     rig.sun.color.multiplyScalar(1 / totalPower);
     rig.sun.intensity = totalPower;
     // Longer shadows under low sun have softer edges. Keep the same PCF sample budget.
-    rig.sun.shadow.radius = 1.45 + .85 * (1 - MathUtils.smoothstep(rig.sun.position.y, .08, .65));
+    rig.sun.shadow.radius = 1.45 + 0.85 * (1 - MathUtils.smoothstep(rig.sun.position.y, 0.08, 0.65));
 
     const lamps = LAMP_IRRADIANCE.clone().multiplyScalar(night);
     // Street light scattered back by the summer haze: the sky over a city is never black.
@@ -205,7 +205,10 @@ export function Environment() {
     // Roughly half of every street lies in shadow and sees half the sky.
     const ground = rig.bounce.material.color.copy(sky).multiplyScalar(0.5);
     addScaled(ground, direct, 0.45 * Math.max(0, rig.sun.position.y));
-    ground.add(lamps).multiply(GROUND_ALBEDO).multiplyScalar(1 / Math.PI);
+    ground
+      .add(lamps)
+      .multiply(GROUND_ALBEDO)
+      .multiplyScalar(1 / Math.PI);
 
     const position = rig.skyline.geometry.getAttribute("position");
     const colors = rig.skyline.geometry.getAttribute("color");
@@ -215,7 +218,10 @@ export function Environment() {
       wall.copy(sky).multiplyScalar(0.45);
       addScaled(wall, direct, 0.55 * Math.max(0, facing));
       addScaled(wall, ground, 0.5 * Math.PI);
-      wall.add(lamps).multiply(WALL_ALBEDO).multiplyScalar(1 / Math.PI);
+      wall
+        .add(lamps)
+        .multiply(WALL_ALBEDO)
+        .multiplyScalar(1 / Math.PI);
       colors.setXYZ(i, wall.r, wall.g, wall.b);
     }
     colors.needsUpdate = true;
@@ -226,7 +232,8 @@ export function Environment() {
     scene.environment = target.texture;
 
     // Eye adaptation: exposure follows available light, but not all the way, so dusk still reads as dusk.
-    const light = 0.7152 * (sky.g + 0.6 * direct.g) + 0.2126 * (sky.r + 0.6 * direct.r) + 0.0722 * (sky.b + 0.6 * direct.b);
+    const light =
+      0.7152 * (sky.g + 0.6 * direct.g) + 0.2126 * (sky.r + 0.6 * direct.r) + 0.0722 * (sky.b + 0.6 * direct.b);
     gl.toneMappingExposure = Math.min(6, 2.7 / light ** 0.7);
     return () => {
       scene.environment = null;
@@ -243,7 +250,11 @@ export function Environment() {
     rig.ahead.addScaledVector(rig.top.setFromMatrixColumn(camera.matrixWorld, 1), -rig.ahead.y);
     rig.updateHaze();
     const { x, y, z } = camera.position;
-    rig.fog.density = MathUtils.lerp(HAZE.street, HAZE.above, MathUtils.smoothstep(y - groundHeight(x, z), ...HAZE_HEIGHTS));
+    rig.fog.density = MathUtils.lerp(
+      HAZE.street,
+      HAZE.above,
+      MathUtils.smoothstep(y - groundHeight(x, z), ...HAZE_HEIGHTS),
+    );
     (rig.sky.material as ShaderMaterial).uniforms.time!.value = clock.elapsedTime;
     // After everything that moves the camera.
   }, 0.95);

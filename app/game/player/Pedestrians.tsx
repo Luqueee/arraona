@@ -6,12 +6,12 @@ import { SunLight } from "three/addons/lights/SunLight.js";
 import { CharacterVisual } from "../character/CharacterVisual";
 import { PEOPLE } from "../character/people";
 import type { TrafficCar } from "../contracts";
-import { pickResident } from "./casting";
-import { type Bystander, Fall } from "./pedestrianImpact";
+import { pickResident } from "./physics/casting";
+import { type Bystander, Fall } from "./physics/pedestrianImpact";
 import type { Vehicle } from "./vehicle";
 import { type Quality, runtime, useGame, whereabouts } from "../state";
 import { groundHeight } from "../world/cells";
-import { GROUPS } from "./colliders";
+import { GROUPS } from "./physics/colliders";
 import type { Simulation } from "./simulation";
 import { listen, sendEvent, worldClock, worldConnected } from "../multiplayer/world";
 import type { Output } from "../multiplayer/cityProtocol";
@@ -38,25 +38,35 @@ type CrowdState = Output["crowd:state"];
 /** A short look ahead on the actual pavement. Static and moving obstacles come from the same world as the player. */
 export class Crowd {
   readonly people = PEOPLE.map(({ id }): Passer => ({
-    id, culled: false, returning: false, homeX: 0, homeZ: 0,
-    position: [0, 0, 0], visible: false, heading: 0, speed: 0, gait: "idle", think: 0, pace: 1.05 + Math.random() * 0.55,
+    id,
+    culled: false,
+    returning: false,
+    homeX: 0,
+    homeZ: 0,
+    position: [0, 0, 0],
+    visible: false,
+    heading: 0,
+    speed: 0,
+    gait: "idle",
+    think: 0,
+    pace: 1.05 + Math.random() * 0.55,
   }));
   private readonly body = new RAPIER.Capsule(0.5, 0.31);
   private readonly centre = { x: 0, y: 0, z: 0 };
   private nextSpawn = 0;
-  private readonly falls = this.people.map(p => new Fall(p));
+  private readonly falls = this.people.map((p) => new Fall(p));
   private readonly source = crypto.randomUUID();
   private readonly remote = new Map<string, { state: CrowdState; at: number }>();
   private readonly impacts: { id: string; vehicle: number[] }[] = [];
   private nextPublish = 0;
   private readonly unlisten = [
     listen("crowd:state", (state: CrowdState) => {
-      if (state.source === this.source || !this.people.some(p => p.id === state.id)) return;
+      if (state.source === this.source || !this.people.some((p) => p.id === state.id)) return;
       const [x, , z] = whereabouts();
       if (square(state.position[0] - x) + square(state.position[2] - z) > 80 ** 2) return;
       this.remote.set(state.id, { state, at: worldClock() });
     }),
-    listen("crowd:impact", impact => {
+    listen("crowd:impact", (impact) => {
       if (impact.source === this.source) this.impacts.push(impact);
     }),
   ];
@@ -72,10 +82,34 @@ export class Crowd {
       const p = this.people[i]!;
       if (!p.visible || p.tumble) continue;
       const fall = this.falls[i]!;
-      if (vehicle.present) fall.check(world, position.x, position.y, position.z, vehicle.heading, size.width, size.length, velocity.x, velocity.z);
+      if (vehicle.present)
+        fall.check(
+          world,
+          position.x,
+          position.y,
+          position.z,
+          vehicle.heading,
+          size.width,
+          size.length,
+          velocity.x,
+          velocity.z,
+        );
       const remote = worldConnected() && this.remote.get(p.id);
       if (fall.active && remote) {
-        sendEvent("crowd:impact", { source: remote.state.source, id: p.id, vehicle: [position.x, position.y, position.z, vehicle.heading, size.width, size.length, velocity.x, velocity.z] });
+        sendEvent("crowd:impact", {
+          source: remote.state.source,
+          id: p.id,
+          vehicle: [
+            position.x,
+            position.y,
+            position.z,
+            vehicle.heading,
+            size.width,
+            size.length,
+            velocity.x,
+            velocity.z,
+          ],
+        });
       }
       if (!fall.active && !remote) fall.traffic(world, cars);
       if (fall.active && !p.returning) {
@@ -96,12 +130,12 @@ export class Crowd {
     if (!connected) this.nextPublish = 0;
     for (const [id, entry] of this.remote) {
       if (connected && now - entry.at <= 1500) continue;
-      const index = this.people.findIndex(p => p.id === id);
+      const index = this.people.findIndex((p) => p.id === id);
       if (index >= 0) this.falls[index]!.clear(sim.physics);
       this.remote.delete(id);
     }
     for (const impact of this.impacts.splice(0)) {
-      const index = this.people.findIndex(p => p.id === impact.id);
+      const index = this.people.findIndex((p) => p.id === impact.id);
       if (index < 0 || this.remote.has(impact.id)) continue;
       const [vx, vy, vz, heading, width, length, dx, dz] = impact.vehicle;
       const p = this.people[index]!;
@@ -147,14 +181,16 @@ export class Crowd {
         continue;
       }
       if (p.returning) {
-        const dx = p.homeX - pos[0], dz = p.homeZ - pos[2];
+        const dx = p.homeX - pos[0],
+          dz = p.homeZ - pos[2];
         const distance = Math.hypot(dx, dz);
         if (sim.surfaces.walkable(pos[0], pos[2]) || distance < 0.1) {
           p.returning = false;
           p.think = 0;
         } else {
           const step = Math.min(distance, dt * p.pace);
-          const px = pos[0] + dx * step / distance, pz = pos[2] + dz * step / distance;
+          const px = pos[0] + (dx * step) / distance,
+            pz = pos[2] + (dz * step) / distance;
           const y = groundHeight(px, pz, pos[1]);
           p.heading = Math.atan2(-dx, -dz);
           if (Math.abs(y - pos[1]) < 0.35 && this.clear(p, sim, px, y, pz, 0.65)) {
@@ -200,7 +236,15 @@ export class Crowd {
       const states: CrowdState[] = [];
       for (const p of this.people) {
         if (!p.visible || this.remote.has(p.id)) continue;
-        states.push({ source: this.source, id: p.id, position: [...p.position], heading: p.heading, speed: p.speed, gait: p.gait, tumble: p.tumble });
+        states.push({
+          source: this.source,
+          id: p.id,
+          position: [...p.position],
+          heading: p.heading,
+          speed: p.speed,
+          gait: p.gait,
+          tumble: p.tumble,
+        });
       }
       if (states.length) sendEvent("crowd:state", states);
     }
@@ -282,7 +326,8 @@ const slopes = new Float64Array(view.planes.length);
 function inView(p: Passer) {
   centre.fromArray(p.position);
   centre.y += 0.8;
-  let enter = 0, exit = Infinity;
+  let enter = 0,
+    exit = Infinity;
   for (let i = 0; i < view.planes.length; i++) {
     const d = view.planes[i]!.distanceToPoint(centre) + (p.tumble ? 3 : 1.8);
     const slope = slopes[i]!;
@@ -297,7 +342,7 @@ function inView(p: Passer) {
 export function Pedestrians({ crowd }: { crowd: Crowd }) {
   const chosen = useGame((game) => game.personId);
   useFrame(({ camera, scene }) => {
-    const sun = scene.children.find(o => o instanceof SunLight && o.castShadow);
+    const sun = scene.children.find((o) => o instanceof SunLight && o.castShadow);
     if (sun) {
       projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       view.setFromProjectionMatrix(projection, camera.coordinateSystem, camera.reversedDepth);
@@ -305,9 +350,11 @@ export function Pedestrians({ crowd }: { crowd: Crowd }) {
     }
     for (const p of crowd.people) p.culled = p.visible && !!sun && !inView(p);
   }, 0.96);
-  return crowd.people.filter(p => p.id !== chosen).map(p => (
-    <Suspense key={p.id} fallback={null}>
-      <CharacterVisual state={p} person={p.id} pedestrian />
-    </Suspense>
-  ));
+  return crowd.people
+    .filter((p) => p.id !== chosen)
+    .map((p) => (
+      <Suspense key={p.id} fallback={null}>
+        <CharacterVisual state={p} person={p.id} pedestrian />
+      </Suspense>
+    ));
 }

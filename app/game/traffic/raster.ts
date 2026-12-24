@@ -81,18 +81,17 @@ export function paintRoad(streets: WorldData["streets"]): Uint8Array<ArrayBuffer
   const crossings: number[][] = [];
   const paint = (start: number, end: number) => {
     // All roads precede parking, so complete bytes can only contain free road or empty space.
-    while (start < end && (start & 3)) {
+    while (start < end && start & 3) {
       cells[start >> 2]! |= Road.Free << ((start & 3) * 2);
       start++;
     }
-    while (start < end && (end & 3)) {
+    while (start < end && end & 3) {
       end--;
       cells[end >> 2]! |= Road.Free << ((end & 3) * 2);
     }
     if (start < end) cells.fill(0x55, start >> 2, end >> 2);
   };
-  for (const s of streets.surfaces)
-    if (s.kind === "road") fill(crossings, [s.ring, ...s.holes], ROAD_RES, paint);
+  for (const s of streets.surfaces) if (s.kind === "road") fill(crossings, [s.ring, ...s.holes], ROAD_RES, paint);
   // A bridge carries its road over whatever lies below.
   for (const { path, width } of streets.decks ?? [])
     for (let i = 3; i < path.length; i += 3) {
@@ -101,7 +100,16 @@ export function paintRoad(streets: WorldData["streets"]): Uint8Array<ArrayBuffer
       const [ux, uz] = [((bx - ax) / l) * (width / 2), ((bz - az) / l) * (width / 2)];
       // Half a metre longer at both ends, which closes the outside of a bend.
       const [ex, ez] = [ux / width, uz / width];
-      const quad = [ax - uz - ex, az + ux - ez, bx - uz + ex, bz + ux + ez, bx + uz + ex, bz - ux + ez, ax + uz - ex, az - ux - ez];
+      const quad = [
+        ax - uz - ex,
+        az + ux - ez,
+        bx - uz + ex,
+        bz + ux + ez,
+        bx + uz + ex,
+        bz - ux + ez,
+        ax + uz - ex,
+        az - ux - ez,
+      ];
       fill(crossings, [quad], ROAD_RES, paint);
     }
   const l = CAR.length / 2 + 0.2;

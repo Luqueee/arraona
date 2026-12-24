@@ -60,8 +60,11 @@ async function together(ids: CellId[]): Promise<{ streets: StreetsFile; building
     const b: BuildingsFile = await file("buildings.json").json();
     const p: PropsFile = await file("props.json").json();
     terrains.set(id, readTerrain(await file("terrain.bin").arrayBuffer()));
-    for (const { kind, material, ring, holes } of s.surfaces) if (kind === "road") streets.surfaces.push({ kind, material, ring: move(ring), holes: holes.map(move) });
-    for (const deck of s.decks ?? []) if (!deck.foot) streets.surfaces.push({ kind: "road", material: "asphalt", ring: move(carriagewayOf(deck)), holes: [] });
+    for (const { kind, material, ring, holes } of s.surfaces)
+      if (kind === "road") streets.surfaces.push({ kind, material, ring: move(ring), holes: holes.map(move) });
+    for (const deck of s.decks ?? [])
+      if (!deck.foot)
+        streets.surfaces.push({ kind: "road", material: "asphalt", ring: move(carriagewayOf(deck)), holes: [] });
     streets.ways.push(...s.ways.map((w) => ({ ...w, path: move(w.path) })));
     streets.parking.push(...s.parking.map(place));
     buildings.parts.push(...b.parts.map((part) => ({ ...part, ring: move(part.ring), holes: part.holes.map(move) })));
@@ -71,10 +74,16 @@ async function together(ids: CellId[]): Promise<{ streets: StreetsFile; building
   return { streets, buildings, props };
 }
 
-const asked = process.argv.find((a) => a.startsWith("--only="))?.slice("--only=".length).split(",") ?? [];
+const asked =
+  process.argv
+    .find((a) => a.startsWith("--only="))
+    ?.slice("--only=".length)
+    .split(",") ?? [];
 const unknown = asked.filter((id) => !SPECS.some((s) => s.id === id));
 if (unknown.length) throw new Error(`No such events: ${unknown.join(", ")}`);
-const kept: DrivingEvent[] = asked.length ? ((await Bun.file("public/world/events.json").json()) as EventsFile).events.filter((e) => !asked.includes(e.id)) : [];
+const kept: DrivingEvent[] = asked.length
+  ? ((await Bun.file("public/world/events.json").json()) as EventsFile).events.filter((e) => !asked.includes(e.id))
+  : [];
 
 if (process.argv.includes("--clear")) {
   await clearGates();
@@ -82,7 +91,9 @@ if (process.argv.includes("--clear")) {
 }
 const given = process.argv.includes("--check") ? ((await Bun.file(OUT).json()) as EventsFile).events : null;
 
-const errors: string[] = (given ?? []).filter((e) => !SPECS.some((s) => s.id === e.id)).map((e) => `${e.id}: nobody knows where it runs`);
+const errors: string[] = (given ?? [])
+  .filter((e) => !SPECS.some((s) => s.id === e.id))
+  .map((e) => `${e.id}: nobody knows where it runs`);
 const events: DrivingEvent[] = [];
 const routes: Edge[][] = [];
 let ready: { key: string; around: Surroundings } | undefined;
@@ -99,13 +110,21 @@ for (const spec of SPECS) {
   const { streets, fields } = surroundings;
   const closed = spec.kind === "circuit";
   if (event) {
-    errors.push(...checkEvent(event, lineOf(event.path, closed), streets, surroundings, spec.spread ?? MAX_GAP).map((e) => `${spec.id}: ${e}`));
+    errors.push(
+      ...checkEvent(event, lineOf(event.path, closed), streets, surroundings, spec.spread ?? MAX_GAP).map(
+        (e) => `${spec.id}: ${e}`,
+      ),
+    );
     continue;
   }
   const legs = spec.via.map((a, i) => [a, spec.via[i + 1] ?? (closed ? spec.via[0]! : a)] as const);
   const near = (w: StreetsFile["ways"][number]) =>
-    w.path.some((x, i) => i % 2 === 0 && legs.some(([a, b]) => segmentDistance(x, w.path[i + 1]!, a[0], a[1], b[0], b[1]) < CORRIDOR));
-  const loaded = (x: number, z: number) => [-3, 3].every((d) => cells.includes(cellAt(x + d, z)) && cells.includes(cellAt(x, z + d)));
+    w.path.some(
+      (x, i) =>
+        i % 2 === 0 && legs.some(([a, b]) => segmentDistance(x, w.path[i + 1]!, a[0], a[1], b[0], b[1]) < CORRIDOR),
+    );
+  const loaded = (x: number, z: number) =>
+    [-3, 3].every((d) => cells.includes(cellAt(x + d, z)) && cells.includes(cellAt(x, z + d)));
   const graph = buildGraph(streets.ways.filter(near), fields, loaded);
   const edges = follow(graph, spec.via, closed);
   const line = drivingLine(edges, closed, fields);
@@ -155,7 +174,9 @@ console.log(`${OUT}: ${(Bun.file(OUT).size / 1024).toFixed(0)} KB`);
 
 /** Signs and furniture are placed anew in every build and know nothing of the gates, which stay where they are. */
 async function clearGates(): Promise<void> {
-  const gates = ((await Bun.file(OUT).json()) as EventsFile).events.flatMap((e) => e.checkpoints.map((c, k) => ({ ...c, name: `${e.id}, gate ${k}` })));
+  const gates = ((await Bun.file(OUT).json()) as EventsFile).events.flatMap((e) =>
+    e.checkpoints.map((c, k) => ({ ...c, name: `${e.id}, gate ${k}` })),
+  );
   for (const id of new Set(gates.map((g) => cellAt(g.x, g.z)))) {
     const c = cellCentre(id);
     const file = `${MAP}/cells/${id}/props.json`;
@@ -164,11 +185,18 @@ async function clearGates(): Promise<void> {
       gates.find((g) => {
         const half = g.width / 2 + 0.2;
         const [rx, rz] = [Math.cos(g.heading) * half, -Math.sin(g.heading) * half];
-        return item.type !== "bus_shelter" && !HARMLESS[item.type] && segmentDistance(item.x + c.x, item.z + c.z, g.x + rx, g.z + rz, g.x - rx, g.z - rz) < REACH;
+        return (
+          item.type !== "bus_shelter" &&
+          !HARMLESS[item.type] &&
+          segmentDistance(item.x + c.x, item.z + c.z, g.x + rx, g.z + rz, g.x - rx, g.z - rz) < REACH
+        );
       });
     const items = props.items.filter((item) => {
       const gate = blocked(item);
-      if (gate) console.log(`${item.type} at ${(item.x + c.x).toFixed(1)}, ${(item.z + c.z).toFixed(1)} taken out of ${gate.name}`);
+      if (gate)
+        console.log(
+          `${item.type} at ${(item.x + c.x).toFixed(1)}, ${(item.z + c.z).toFixed(1)} taken out of ${gate.name}`,
+        );
       return !gate;
     });
     if (items.length < props.items.length) await Bun.write(file, JSON.stringify({ ...props, items }));
@@ -194,7 +222,8 @@ function lineOf(path: Ring, closed: boolean): Line {
 function lengthOf(line: Line): number {
   let total = 0;
   const n = line.x.length;
-  for (let i = 1; i < (line.closed ? n + 1 : n); i++) total += Math.hypot(line.x[i % n]! - line.x[i - 1]!, line.z[i % n]! - line.z[i - 1]!);
+  for (let i = 1; i < (line.closed ? n + 1 : n); i++)
+    total += Math.hypot(line.x[i % n]! - line.x[i - 1]!, line.z[i % n]! - line.z[i - 1]!);
   return total;
 }
 

@@ -53,7 +53,9 @@ for (const id of NEIGHBOURS) {
   if (CELLS.indexOf(id) > CELLS.indexOf(CELL_ID) || !existsSync(`${folder}/props.json`)) continue;
   const props = (await Bun.file(`${folder}/props.json`).json()) as PropsFile;
   const near = <T extends { x: number; z: number }>(list: T[]): T[] =>
-    list.map((p) => ({ ...p, x: p.x + x, z: p.z + z })).filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) < HALF + 150);
+    list
+      .map((p) => ({ ...p, x: p.x + x, z: p.z + z }))
+      .filter((p) => Math.max(Math.abs(p.x), Math.abs(p.z)) < HALF + 150);
   placedBefore.trees.push(...near(props.trees));
   placedBefore.items.push(...near(props.items));
 }
@@ -173,7 +175,15 @@ const random = (x: number, z: number, salt: number): number => {
 
 /** Zebra bands and the pavement people step off and onto. */
 const reserved = new Uint8Array(N * N);
-function stampBox(mask: Uint8Array, x: number, z: number, heading: number, hx: number, hz: number, value: number): void {
+function stampBox(
+  mask: Uint8Array,
+  x: number,
+  z: number,
+  heading: number,
+  hx: number,
+  hz: number,
+  value: number,
+): void {
   const c = Math.cos(heading);
   const s = Math.sin(heading);
   const r = Math.hypot(hx, hz);
@@ -192,7 +202,15 @@ for (const p of streets.parking) stampBox(reserved, p.x, p.z, p.heading, 1.0, 2.
 for (const { path, width, walks } of streets.decks ?? []) {
   const [ax, az, bx, bz] = [path[0]!, path[2]!, path.at(-3)!, path.at(-1)!];
   const reach = width / 2 + Math.max(...walks) + 0.5;
-  stampBox(reserved, (ax + bx) / 2, (az + bz) / 2, headingOf(bx - ax, bz - az), reach, Math.hypot(bx - ax, bz - az) / 2, 1);
+  stampBox(
+    reserved,
+    (ax + bx) / 2,
+    (az + bz) / 2,
+    headingOf(bx - ax, bz - az),
+    reach,
+    Math.hypot(bx - ax, bz - az) / 2,
+    1,
+  );
 }
 
 /** Half extents on the ground, metres: x across, z along the model's facing. */
@@ -386,7 +404,8 @@ const SPECIES: [RegExp, Tree["species"]][] = [
   [/^(phoenix|washingtonia|trachycarpus|chamaerops|syagrus|brahea)/, "palm"],
   [/^(cupressus|cupressocyparis|thuja|calocedrus|juniperus)/, "cypress"],
 ];
-const speciesOf = (name: string): Tree["species"] => SPECIES.find(([re]) => re.test(name.toLowerCase()))?.[1] ?? "generic";
+const speciesOf = (name: string): Tree["species"] =>
+  SPECIES.find(([re]) => re.test(name.toLowerCase()))?.[1] ?? "generic";
 
 async function inventory(): Promise<Inventoried[]> {
   if (!existsSync(INVENTORY)) {
@@ -452,29 +471,40 @@ const standKey = (x: number, z: number) => Math.floor(x / standSize) * 128 + Mat
 function streetSpecies(x: number, z: number): Tree["species"] {
   const centre = standKey(x, z);
   let nearest: Inventoried | undefined, second: Inventoried | undefined;
-  let d1 = standSize ** 2, d2 = d1;
-  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-    const stand = stands.get(centre + i * 128 + j);
-    if (!stand) continue;
-    for (const tree of stand) {
-      const d = (tree.x - x) ** 2 + (tree.z - z) ** 2;
-      if (d >= d2) continue;
-      if (d < d1) {
-        second = nearest;
-        d2 = d1;
-        nearest = tree;
-        d1 = d;
-      } else {
-        second = tree;
-        d2 = d;
+  let d1 = standSize ** 2,
+    d2 = d1;
+  for (let i = -1; i <= 1; i++)
+    for (let j = -1; j <= 1; j++) {
+      const stand = stands.get(centre + i * 128 + j);
+      if (!stand) continue;
+      for (const tree of stand) {
+        const d = (tree.x - x) ** 2 + (tree.z - z) ** 2;
+        if (d >= d2) continue;
+        if (d < d1) {
+          second = nearest;
+          d2 = d1;
+          nearest = tree;
+          d1 = d;
+        } else {
+          second = tree;
+          d2 = d;
+        }
       }
     }
-  }
   return nearest && nearest.species === second?.species ? nearest.species : "generic";
 }
 
 const trees: Tree[] = [];
-const treeLog = { matched: 0, inventoryOnly: 0, lidarOnly: 0, osmOnly: 0, small: 0, duplicate: 0, blocked: 0, moved: 0 };
+const treeLog = {
+  matched: 0,
+  inventoryOnly: 0,
+  lidarOnly: 0,
+  osmOnly: 0,
+  small: 0,
+  duplicate: 0,
+  blocked: 0,
+  moved: 0,
+};
 
 /** Free distance from a tree to the bridges that it is tall enough to reach into. */
 function clearOfDecks(x: number, z: number, height: number): number {
@@ -482,7 +512,10 @@ function clearOfDecks(x: number, z: number, height: number): number {
   for (const { path, width, walks, thickness } of streets.decks ?? [])
     for (let i = 0; i + 5 < path.length; i += 3) {
       if (sampleTerrain(terrain, x, z) + height < path[i + 1]! - thickness) continue;
-      free = Math.min(free, segmentDistance(x, z, path[i]!, path[i + 2]!, path[i + 3]!, path[i + 5]!) - width / 2 - Math.max(...walks));
+      free = Math.min(
+        free,
+        segmentDistance(x, z, path[i]!, path[i + 2]!, path[i + 3]!, path[i + 5]!) - width / 2 - Math.max(...walks),
+      );
     }
   return free;
 }
@@ -510,7 +543,13 @@ function plant(x: number, z: number, height: number, crown: number, species: Tre
     return false;
   }
   const limit = Math.min(beside, Math.max(1.2, fieldAt(wallField, spot[0], spot[1]) + 0.7));
-  trees.push({ x: round(spot[0]), z: round(spot[1]), height: round(height), crown: round(Math.min(crown, limit)), species });
+  trees.push({
+    x: round(spot[0]),
+    z: round(spot[1]),
+    height: round(height),
+    crown: round(Math.min(crown, limit)),
+    species,
+  });
   stampBox(obstacles, spot[0], spot[1], 0, 0.3, 0.3, 1);
   return true;
 }
@@ -536,7 +575,8 @@ for (const { i, j } of pairs) {
 known.forEach((t, i) => {
   const seen = matchOf.get(i);
   const height = seen?.height ?? TYPICAL_HEIGHT[t.size] ?? 7;
-  if (plant(t.x, t.z, height, seen?.crown ?? Math.max(1.2, t.crown), t.species, 2)) treeLog[seen ? "matched" : "inventoryOnly"]++;
+  if (plant(t.x, t.z, height, seen?.crown ?? Math.max(1.2, t.crown), t.species, 2))
+    treeLog[seen ? "matched" : "inventoryOnly"]++;
 });
 const inventoried = trees.length;
 for (const node of osm.nodes.values()) {
@@ -545,7 +585,8 @@ for (const node of osm.nodes.values()) {
   if (seen >= 0) used.add(seen);
   const tag = node.tags.species ?? node.tags.genus;
   const species = tag ? speciesOf(tag) : streetSpecies(node.x, node.z);
-  if (plant(node.x, node.z, detections[seen]?.height ?? 7, detections[seen]?.crown ?? 2.5, species, 1)) treeLog.osmOnly++;
+  if (plant(node.x, node.z, detections[seen]?.height ?? 7, detections[seen]?.crown ?? 2.5, species, 1))
+    treeLog.osmOnly++;
 }
 detections.forEach((d, j) => {
   if (used.has(j)) return;
@@ -580,12 +621,14 @@ const pathLength = (p: Ring): number => {
 };
 /** Ways that continue each other under one name, so spacing does not restart at every junction. */
 function joined(): Street[] {
-  const left = streets.ways.filter((w) => w.highway !== "footway" && w.highway !== "steps").map((way) => ({ way, path: way.path.slice() }));
+  const left = streets.ways
+    .filter((w) => w.highway !== "footway" && w.highway !== "steps")
+    .map((way) => ({ way, path: way.path.slice() }));
   const same = (a: Ring, ai: number, b: Ring, bi: number) => Math.hypot(a[ai]! - b[bi]!, a[ai + 1]! - b[bi + 1]!) < 0.6;
   const out: Street[] = [];
   while (left.length > 0) {
     const street = left.pop()!;
-    for (let grown = true; grown; ) {
+    for (let grown = true; grown;) {
       grown = false;
       for (let k = 0; k < left.length; k++) {
         const { way, path } = left[k]!;
@@ -622,7 +665,8 @@ function stationAt(path: Ring, s: number): Station | null {
     const dz = path[i + 3]! - path[i + 1]!;
     const l = Math.hypot(dx, dz);
     // The slack absorbs rounding when s is the full length of the path.
-    if (s <= l + 1e-6 && l > 0) return { x: path[i]! + (dx * s) / l, z: path[i + 1]! + (dz * s) / l, dx: dx / l, dz: dz / l };
+    if (s <= l + 1e-6 && l > 0)
+      return { x: path[i]! + (dx * s) / l, z: path[i + 1]! + (dz * s) / l, dx: dx / l, dz: dz / l };
     s -= l;
   }
   return null;
@@ -655,7 +699,8 @@ interface Facade {
 }
 const facades = new Map<number, Facade[]>();
 const FACADE_CELL = 10;
-const facadeKey = (x: number, z: number) => Math.floor((x + HALF) / FACADE_CELL) * 1000 + Math.floor((z + HALF) / FACADE_CELL);
+const facadeKey = (x: number, z: number) =>
+  Math.floor((x + HALF) / FACADE_CELL) * 1000 + Math.floor((z + HALF) / FACADE_CELL);
 function* facadesAround(x: number, z: number): Generator<Facade> {
   for (let ox = -1; ox <= 1; ox++) {
     for (let oz = -1; oz <= 1; oz++) yield* facades.get(facadeKey(x + ox * FACADE_CELL, z + oz * FACADE_CELL)) ?? [];
@@ -718,7 +763,14 @@ function facadeBeside(s: Station, side: 1 | -1, limit: number): { x: number; z: 
 for (const t of trees) stampBox(reserved, t.x, t.z, 0, 0.65, 0.65, 1);
 
 /** Tries spots along the kerb around (x, z), nearest first, `inset` metres in from the carriageway. */
-function kerbSpot(x: number, z: number, inset: number, reach: number, accept: (x: number, z: number, heading: number) => boolean, on: readonly number[] = PAVED): boolean {
+function kerbSpot(
+  x: number,
+  z: number,
+  inset: number,
+  reach: number,
+  accept: (x: number, z: number, heading: number) => boolean,
+  on: readonly number[] = PAVED,
+): boolean {
   const tried: { x: number; z: number; d: number }[] = [];
   for (let dz = -reach; dz <= reach; dz += 0.5) {
     for (let dx = -reach; dx <= reach; dx += 0.5) {
@@ -745,10 +797,13 @@ function kerbSpot(x: number, z: number, inset: number, reach: number, accept: (x
 streets.signals.forEach((s, index) => {
   if (place("signal", s.x, s.z, s.heading, index, { strip: false })) return;
   const clear = (x: number, z: number) => nearest("signal", x, z) > 1.5;
-  if (kerbSpot(s.x, s.z, 0.45, 3, (x, z) => clear(x, z) && place("signal", x, z, s.heading, index, { strip: false }))) return;
+  if (kerbSpot(s.x, s.z, 0.45, 3, (x, z) => clear(x, z) && place("signal", x, z, s.heading, index, { strip: false })))
+    return;
   // Cars stop at every signal, so on a tight corner it may stand closer to the kerb or the wall, and further off.
   const tight: Options = { strip: false, kerb: 0.04, wall: 0.04, waiting: true, on: OPEN_GROUND };
-  if (!kerbSpot(s.x, s.z, 0.3, 15, (x, z) => clear(x, z) && place("signal", x, z, s.heading, index, tight), OPEN_GROUND)) {
+  if (
+    !kerbSpot(s.x, s.z, 0.3, 15, (x, z) => clear(x, z) && place("signal", x, z, s.heading, index, tight), OPEN_GROUND)
+  ) {
     console.warn(`signal ${index} at ${s.x},${s.z} has no pavement within 15 m`);
   }
 });
@@ -761,11 +816,26 @@ const nodes = [...osm.nodes.values()].filter((n) => Math.abs(n.x) < HALF && Math
 for (const n of nodes) {
   if (n.tags.highway !== "bus_stop") continue;
   const slot = stopSlots.get(n.tags.ref ?? "") ?? 0;
-  if (n.tags.shelter === "yes" &&
-      kerbSpot(n.x, n.z, 1.15, 12, (x, z, h) => nearest("bus_shelter", x, z) > 6 &&
-        place("bus_shelter", x, z, h, slot, { kerb: 0.25, wall: 0.3 }))) continue;
-  if (slot) kerbSpot(n.x, n.z, 0.55, 6, (x, z, h) => nearest("bus_pole", x, z) > 2 &&
-    nearest("bus_shelter", x, z) > 3 && place("bus_pole", x, z, h, slot));
+  if (
+    n.tags.shelter === "yes" &&
+    kerbSpot(
+      n.x,
+      n.z,
+      1.15,
+      12,
+      (x, z, h) => nearest("bus_shelter", x, z) > 6 && place("bus_shelter", x, z, h, slot, { kerb: 0.25, wall: 0.3 }),
+    )
+  )
+    continue;
+  if (slot)
+    kerbSpot(
+      n.x,
+      n.z,
+      0.55,
+      6,
+      (x, z, h) =>
+        nearest("bus_pole", x, z) > 2 && nearest("bus_shelter", x, z) > 3 && place("bus_pole", x, z, h, slot),
+    );
 }
 
 // Signs: tools/signs.ts says which plates stand where; here they find a place on the pavement, or hang from the facade
@@ -784,7 +854,12 @@ function bracket(p: Planned): boolean {
     const [facing, out] = p.wall ? [headingOf(hit.f.nx, hit.f.nz), 0.02] : [headingOf(-p.dx, -p.dz), 0.42];
     const [x, z] = [round(hit.x + hit.f.nx * out), round(hit.z + hit.f.nz * out)];
     if (!holds(x, z) || nearest("sign_wall", x, z) < 0.9) continue;
-    if (!p.wall && [Kind.road, Kind.parking].some((k) => k === kindAt(hit.x + hit.f.nx * 0.9, hit.z + hit.f.nz * 0.9)) && fieldAt(roadField, hit.x + hit.f.nx * 0.3, hit.z + hit.f.nz * 0.3) < 0.1) continue;
+    if (
+      !p.wall &&
+      [Kind.road, Kind.parking].some((k) => k === kindAt(hit.x + hit.f.nx * 0.9, hit.z + hit.f.nz * 0.9)) &&
+      fieldAt(roadField, hit.x + hit.f.nx * 0.3, hit.z + hit.f.nz * 0.3) < 0.1
+    )
+      continue;
     items.push({ type: "sign_wall", variant: SIGN_VARIANT + posts.length, x, z, heading: round(facing, 1000) });
     return true;
   }
@@ -797,7 +872,11 @@ function pole(p: Planned): boolean {
     if (d === null) continue;
     const x = at.x - at.dz * p.side * (d + 0.55);
     const z = at.z + at.dx * p.side * (d + 0.55);
-    if (nearest("sign", x, z) > 1.2 && place("sign", x, z, headingOf(-p.dx, -p.dz), SIGN_VARIANT + posts.length, { kerb: 0.2, on: OPEN_GROUND })) return true;
+    if (
+      nearest("sign", x, z) > 1.2 &&
+      place("sign", x, z, headingOf(-p.dx, -p.dz), SIGN_VARIANT + posts.length, { kerb: 0.2, on: OPEN_GROUND })
+    )
+      return true;
   }
   return false;
 }
@@ -812,7 +891,9 @@ const plaques: NonNullable<PropsFile["plaques"]> = [];
 const named = streets.ways.filter((w) => w.name);
 const meeting = new Map<string, Set<string>>();
 const vertex = (path: Ring, i: number) => `${path[i]!.toFixed(1)},${path[i + 1]!.toFixed(1)}`;
-for (const { name, path } of named) for (let i = 0; i < path.length; i += 2) meeting.set(vertex(path, i), (meeting.get(vertex(path, i)) ?? new Set()).add(name));
+for (const { name, path } of named)
+  for (let i = 0; i < path.length; i += 2)
+    meeting.set(vertex(path, i), (meeting.get(vertex(path, i)) ?? new Set()).add(name));
 for (const { name, path } of named)
   for (let i = 0; i < path.length; i += 2) {
     if (meeting.get(vertex(path, i))!.size < 2) continue;
@@ -824,7 +905,11 @@ for (const { name, path } of named)
           const hit = facadeBeside(stationAt(arm, s)!, side, 14);
           if (!hit) continue;
           const [x, z] = [round(hit.x + hit.f.nx * 0.015), round(hit.z + hit.f.nz * 0.015)];
-          if (holds(x, z) && hit.f.top > sampleTerrain(terrain, x, z) + PLAQUE_HEIGHT + 0.6 && !plaques.some((o) => Math.hypot(o.x - x, o.z - z) < (o.name === name ? 18 : 0.9)))
+          if (
+            holds(x, z) &&
+            hit.f.top > sampleTerrain(terrain, x, z) + PLAQUE_HEIGHT + 0.6 &&
+            !plaques.some((o) => Math.hypot(o.x - x, o.z - z) < (o.name === name ? 18 : 0.9))
+          )
             plaques.push({ x, z, heading: round(headingOf(hit.f.nx, hit.f.nz), 1000), name });
           break;
         }
@@ -857,7 +942,13 @@ for (const { path } of lines) {
         const open = [0.5, 0.95].every((d) => kindAt(x + hit.f.nx * d, z + hit.f.nz * d) !== Kind.building);
         const tall = hit.f.top - sampleTerrain(terrain, hit.x, hit.z) > 5;
         if (!open || !tall || lampNear(x, z) < 16 || !holds(round(x), round(z))) continue;
-        items.push({ type: "lamp_wall", variant: 0, x: round(x), z: round(z), heading: round(headingOf(hit.f.nx, hit.f.nz), 1000) });
+        items.push({
+          type: "lamp_wall",
+          variant: 0,
+          x: round(x),
+          z: round(z),
+          heading: round(headingOf(hit.f.nx, hit.f.nz), 1000),
+        });
         done = true;
       } else {
         const d = reachSide(st, side, PAVED, 16);
@@ -868,7 +959,14 @@ for (const { path } of lines) {
         // On a pedestrian street there is no kerb: stand clear of the middle instead.
         const px = paved ? st.x - st.dz * side * 2.6 : x;
         const pz = paved ? st.z + st.dx * side * 2.6 : z;
-        done = lampNear(px, pz) > 16 && place("lamp_post", px, pz, paved ? headingOf(st.dz * side, -st.dx * side) : headingOf(...towards(roadField, x, z)));
+        done =
+          lampNear(px, pz) > 16 &&
+          place(
+            "lamp_post",
+            px,
+            pz,
+            paved ? headingOf(st.dz * side, -st.dx * side) : headingOf(...towards(roadField, x, z)),
+          );
       }
       if (done) break;
     }
@@ -909,7 +1007,13 @@ const seat = (x: number, z: number): number => {
   return headingOf(-kx, -kz);
 };
 /** Closest free spot to a surveyed point. */
-function settleItem(type: PropType, x: number, z: number, heading: (x: number, z: number) => number, reach: number): boolean {
+function settleItem(
+  type: PropType,
+  x: number,
+  z: number,
+  heading: (x: number, z: number) => number,
+  reach: number,
+): boolean {
   for (let r = 0; r <= reach; r += 0.5) {
     const n = r === 0 ? 1 : Math.ceil(r * 8);
     for (let a = 0; a < n; a++) {
@@ -922,9 +1026,11 @@ function settleItem(type: PropType, x: number, z: number, heading: (x: number, z
 }
 for (const { tags, x, z } of nodes) {
   if (tags.amenity === "drinking_water" || tags.man_made === "water_tap") {
-    if (nearest("fountain", x, z) > 8) settleItem("fountain", x, z, (px, pz) => headingOf(...towards(roadField, px, pz, 1)), 3);
+    if (nearest("fountain", x, z) > 8)
+      settleItem("fountain", x, z, (px, pz) => headingOf(...towards(roadField, px, pz, 1)), 3);
   } else if (tags.amenity === "bench") {
-    const facing = tags.direction && Number.isFinite(Number(tags.direction)) ? (-Number(tags.direction) * Math.PI) / 180 : null;
+    const facing =
+      tags.direction && Number.isFinite(Number(tags.direction)) ? (-Number(tags.direction) * Math.PI) / 180 : null;
     settleItem("bench", x, z, facing === null ? seat : () => facing, 2);
   } else if (tags.amenity === "waste_basket") settleItem("bin", x, z, seat, 2);
 }
@@ -950,7 +1056,8 @@ function containerGroup(x: number, z: number, reach: number): boolean {
       groups++;
       return true;
     }
-    for (const it of items.splice(mark)) stampBox(obstacles, it.x, it.z, it.heading, FOOTPRINT.container[0] + 0.02, FOOTPRINT.container[1] + 0.02, 0);
+    for (const it of items.splice(mark))
+      stampBox(obstacles, it.x, it.z, it.heading, FOOTPRINT.container[0] + 0.02, FOOTPRINT.container[1] + 0.02, 0);
     return false;
   });
 }
@@ -1011,7 +1118,9 @@ for (const { tags, x, z } of nodes) {
   if (FOOD.test(tags.amenity ?? "")) terrace(x, z, 3 + Math.floor(random(x, z, 9) * 4), 13);
 }
 const squares = osm.areas.filter(
-  (a) => (a.tags.place === "square" || a.tags.highway === "pedestrian" || a.tags.leisure === "park") && a.ring.every((v) => Math.abs(v) < HALF),
+  (a) =>
+    (a.tags.place === "square" || a.tags.highway === "pedestrian" || a.tags.leisure === "park") &&
+    a.ring.every((v) => Math.abs(v) < HALF),
 );
 for (const square of squares) {
   const [cx, cz] = centroid(square.ring);
@@ -1034,10 +1143,12 @@ for (let gz = -HALF + 4; gz < HALF - 4; gz += 4) {
         const field = wall < road ? wallField : roadField;
         const [bx, bz] = towards(field, x, z, 1.5);
         place("bench", x, z, headingOf(-bx, -bz));
-      } else if (nearest("planter", x, z) > 14) place("planter", x, z, random(x, z, 13) * 6.28, Math.floor(random(x, z, 14) * 3));
+      } else if (nearest("planter", x, z) > 14)
+        place("planter", x, z, random(x, z, 13) * 6.28, Math.floor(random(x, z, 14) * 3));
       else if (nearest("bin", x, z) > 26) place("bin", x, z, random(x, z, 15) * 6.28);
     } else if (at === Kind.sidewalk && wall + road > 3.6) {
-      if (nearest("bench", x, z) > 34) kerbSpot(x, z, 0.75, 3, (px, pz, h) => place("bench", px, pz, h + Math.PI, 0, { kerb: 0.3 }));
+      if (nearest("bench", x, z) > 34)
+        kerbSpot(x, z, 0.75, 3, (px, pz, h) => place("bench", px, pz, h + Math.PI, 0, { kerb: 0.3 }));
       if (nearest("bin", x, z) > 38) kerbSpot(x, z, 0.5, 3, (px, pz, h) => place("bin", px, pz, h, 0, { kerb: 0.2 }));
     }
   }
@@ -1051,7 +1162,12 @@ for (const { path } of lines) {
     const on = kindAt(st.x, st.z);
     if (on === Kind.road && nearest("manhole", st.x, st.z) > 32) {
       const side = random(st.x, st.z, 16) < 0.5 ? 0.7 : -0.7;
-      place("manhole", st.x - st.dz * side, st.z + st.dx * side, headingOf(st.dx, st.dz), 0, { on: [Kind.road], kerb: 0, wall: 1, strip: false });
+      place("manhole", st.x - st.dz * side, st.z + st.dx * side, headingOf(st.dx, st.dz), 0, {
+        on: [Kind.road],
+        kerb: 0,
+        wall: 1,
+        strip: false,
+      });
     }
     const right = (random(st.x, st.z, 17) < 0.5 ? 1 : -1) as 1 | -1;
     const d = reachSide(st, right, PAVED, 14);
@@ -1059,13 +1175,15 @@ for (const { path } of lines) {
     const x = st.x - st.dz * right * (d + 0.5);
     const z = st.z + st.dx * right * (d + 0.5);
     if (nearest("bin", x, z) > 42) kerbSpot(x, z, 0.45, 2, (px, pz, h) => place("bin", px, pz, h, 0, { kerb: 0.15 }));
-    if (nearest("hydrant", x, z) > 150) kerbSpot(x, z, 0.4, 2, (px, pz, h) => place("hydrant", px, pz, h, 0, { kerb: 0.15 }));
+    if (nearest("hydrant", x, z) > 150)
+      kerbSpot(x, z, 0.4, 2, (px, pz, h) => place("hydrant", px, pz, h, 0, { kerb: 0.15 }));
   }
 }
 
 // ---------------------------------------------------------------- walking strip over the finished layout
 
-const underfoot = (it: PropsFile["items"][number]) => it.type !== "manhole" && it.type !== "lamp_wall" && it.type !== "sign_wall";
+const underfoot = (it: PropsFile["items"][number]) =>
+  it.type !== "manhole" && it.type !== "lamp_wall" && it.type !== "sign_wall";
 const treesOnly = new Uint8Array(N * N);
 for (const t of trees) stampBox(treesOnly, t.x, t.z, 0, 0.3, 0.3, 1);
 let everything = treesOnly;
@@ -1094,7 +1212,7 @@ function cutsStrip(it: PropsFile["items"][number]): boolean {
 layOut();
 let removed = 0;
 // One removal can join two pieces so that another thing now cuts them.
-for (let last = -1; last !== removed; ) {
+for (let last = -1; last !== removed;) {
   last = removed;
   for (let k = items.length - 1; k >= 0; k--) {
     const it = items[k]!;
@@ -1108,7 +1226,8 @@ function layOutAround(gone: PropsFile["items"][number]): void {
   stampBox(everything, gone.x, gone.z, gone.heading, FOOTPRINT[gone.type][0] + 0.02, FOOTPRINT[gone.type][1] + 0.02, 0);
   for (const t of trees) if (Math.hypot(t.x - gone.x, t.z - gone.z) < 4) stampBox(everything, t.x, t.z, 0, 0.3, 0.3, 1);
   for (const it of items) {
-    if (underfoot(it) && Math.hypot(it.x - gone.x, it.z - gone.z) < 6) stampBox(everything, it.x, it.z, it.heading, ...FOOTPRINT[it.type], 1);
+    if (underfoot(it) && Math.hypot(it.x - gone.x, it.z - gone.z) < 6)
+      stampBox(everything, it.x, it.z, it.heading, ...FOOTPRINT[it.type], 1);
   }
 }
 
@@ -1125,7 +1244,15 @@ const tally = (values: string[]) => {
 console.log("trees", trees.length, tally(trees.map((t) => t.species)), treeLog);
 console.log("removed for closing a passage together", removed);
 console.log("items", items.length, tally(items.map((i) => i.type)), "container groups", groups);
-console.log("poles by source", tally(posts.map((p) => p.source)), "plaques", plaques.length, "plates without a place", homeless.length, tally(homeless));
+console.log(
+  "poles by source",
+  tally(posts.map((p) => p.source)),
+  "plaques",
+  plaques.length,
+  "plates without a place",
+  homeless.length,
+  tally(homeless),
+);
 
 // Checked against the source polygons and the finished layout, not the masks used while placing.
 const problems: Record<string, number> = {
@@ -1144,7 +1271,8 @@ for (const it of items) {
   if (it.type === "lamp_wall") {
     const near = [...facadesAround(it.x, it.z)].some((f) => segmentDistance(it.x, it.z, f.ax, f.az, f.bx, f.bz) < 0.05);
     if (!near) problems["wall lamp off its facade"]!++;
-    if (kindAt(it.x - Math.sin(it.heading) * 0.8, it.z - Math.cos(it.heading) * 0.8) === Kind.building) problems["wall lamp facing the wall"]!++;
+    if (kindAt(it.x - Math.sin(it.heading) * 0.8, it.z - Math.cos(it.heading) * 0.8) === Kind.building)
+      problems["wall lamp facing the wall"]!++;
     continue;
   }
   if (it.type === "manhole" || it.type === "sign_wall") continue;
@@ -1163,5 +1291,12 @@ const lamps = items.filter((i) => i.type === "lamp_wall" || i.type === "lamp_pos
 const gaps = lamps
   .map((a) => Math.min(...lamps.filter((b) => b !== a).map((b) => Math.hypot(a.x - b.x, a.z - b.z))))
   .sort((a, b) => a - b);
-console.log("lamp to nearest lamp, m: p10", gaps[Math.floor(gaps.length * 0.1)]?.toFixed(1), "median", gaps[gaps.length >> 1]?.toFixed(1), "p90", gaps[Math.floor(gaps.length * 0.9)]?.toFixed(1));
+console.log(
+  "lamp to nearest lamp, m: p10",
+  gaps[Math.floor(gaps.length * 0.1)]?.toFixed(1),
+  "median",
+  gaps[gaps.length >> 1]?.toFixed(1),
+  "p90",
+  gaps[Math.floor(gaps.length * 0.9)]?.toFixed(1),
+);
 console.log("rejections", Object.fromEntries([...rejected].sort((a, b) => b[1] - a[1]).slice(0, 14)));

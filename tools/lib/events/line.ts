@@ -55,7 +55,16 @@ export function stations(edges: Edge[], closed: boolean, fields: RoadFields): St
       const [dx, dz] = [path[i]! - ax, path[i + 1]! - az];
       const l = Math.hypot(dx, dz);
       for (; carry < l; carry += 1)
-        out.push({ x: ax + (dx * carry) / l, z: az + (dz * carry) / l, tx: dx / l, tz: dz / l, edge, turn: Infinity, lane: 0, divider: -Infinity });
+        out.push({
+          x: ax + (dx * carry) / l,
+          z: az + (dz * carry) / l,
+          tx: dx / l,
+          tz: dz / l,
+          edge,
+          turn: Infinity,
+          lane: 0,
+          divider: -Infinity,
+        });
       carry -= l;
     }
     travelled += out.length - first;
@@ -167,8 +176,14 @@ function place(run: Station[], fields: RoadFields) {
       const m = values.sort((a, b) => a - b)[Math.floor(values.length * 0.3)]!;
       return Math.abs(m - usual) < 1.6 ? m : usual;
     };
-    const r = pick(near.map((v) => v.right), right);
-    const l = pick(near.map((v) => v.left), left);
+    const r = pick(
+      near.map((v) => v.right),
+      right,
+    );
+    const l = pick(
+      near.map((v) => v.left),
+      left,
+    );
     const middle = (r - l) / 2;
     const half = (r + l) / 2;
     if (s.edge.way.oneway) {
@@ -193,7 +208,9 @@ export function drivingLine(edges: Edge[], closed: boolean, fields: RoadFields):
   const slide = 0.15;
   for (const pitch of LEVELS) {
     const count = closed ? Math.round(n / pitch) : Math.round((n - 1) / pitch) + 1;
-    const pick = Int32Array.from({ length: count }, (_, k) => Math.round((k * (closed ? n : n - 1)) / (closed ? count : count - 1)));
+    const pick = Int32Array.from({ length: count }, (_, k) =>
+      Math.round((k * (closed ? n : n - 1)) / (closed ? count : count - 1)),
+    );
     const at = (k: number) => pick[closed ? (k + count) % count : Math.min(count - 1, Math.max(0, k))]!;
     const bendX = new Float64Array(n);
     const bendZ = new Float64Array(n);
@@ -222,7 +239,8 @@ export function drivingLine(edges: Edge[], closed: boolean, fields: RoadFields):
         const chord = Math.hypot(chordX, chordZ) || 1;
         const [ux, uz] = [chordX / chord, chordZ / chord];
         // Points crowd where the line cuts a corner, and crowded points understate its curvature: even them out.
-        const even = (a === i || b === i ? 0 : slide) * ((x[a]! - 2 * x[i]! + x[b]!) * ux + (z[a]! - 2 * z[i]! + z[b]!) * uz);
+        const even =
+          (a === i || b === i ? 0 : slide) * ((x[a]! - 2 * x[i]! + x[b]!) * ux + (z[a]! - 2 * z[i]! + z[b]!) * uz);
         const aside = home * ((homeX[i]! - x[i]!) * -uz + (homeZ[i]! - z[i]!) * ux);
         let px = x[i]! - push * (bendX[a]! - 2 * bendX[i]! + bendX[b]!) + even * ux - aside * uz;
         let pz = z[i]! - push * (bendZ[a]! - 2 * bendZ[i]! + bendZ[b]!) + even * uz + aside * ux;
@@ -312,7 +330,7 @@ export function corners(line: Line): Corner[] {
   const bent = (i: number) => Math.abs(line.curvature[i]!) > 1 / 60;
   let start = 0;
   if (line.closed) while (start < n && bent(start)) start++;
-  for (let k = 0; k < n; ) {
+  for (let k = 0; k < n;) {
     const i = (start + k) % n;
     if (!bent(i)) {
       k++;
@@ -352,8 +370,10 @@ export function driveTime(line: Line, laps: number, runUp: number): number {
     gap.push(Math.hypot(line.x[j]! - line.x[i]!, line.z[j]! - line.z[i]!));
   }
   limit[0] = 0;
-  for (let i = 1; i < limit.length; i++) limit[i] = Math.min(limit[i]!, Math.sqrt(limit[i - 1]! ** 2 + 2 * THROTTLE * gap[i - 1]!));
-  for (let i = limit.length - 2; i > 0; i--) limit[i] = Math.min(limit[i]!, Math.sqrt(limit[i + 1]! ** 2 + 2 * BRAKES * gap[i]!));
+  for (let i = 1; i < limit.length; i++)
+    limit[i] = Math.min(limit[i]!, Math.sqrt(limit[i - 1]! ** 2 + 2 * THROTTLE * gap[i - 1]!));
+  for (let i = limit.length - 2; i > 0; i--)
+    limit[i] = Math.min(limit[i]!, Math.sqrt(limit[i + 1]! ** 2 + 2 * BRAKES * gap[i]!));
   let time = 0;
   for (let i = 1; i < limit.length; i++) time += (2 * gap[i - 1]!) / (limit[i]! + limit[i - 1]!);
   return time;
@@ -362,7 +382,8 @@ export function driveTime(line: Line, laps: number, runUp: number): number {
 /** The stretch between two points; a closed line stays closed and starts at `first`. */
 export function slice(line: Line, first: number, last: number): Line {
   const n = line.x.length;
-  const cut = (v: Float64Array) => (line.closed ? Float64Array.from({ length: n }, (_, i) => v[(first + i) % n]!) : v.slice(first, last + 1));
+  const cut = (v: Float64Array) =>
+    line.closed ? Float64Array.from({ length: n }, (_, i) => v[(first + i) % n]!) : v.slice(first, last + 1);
   return { ...line, x: cut(line.x), z: cut(line.z), curvature: cut(line.curvature) };
 }
 

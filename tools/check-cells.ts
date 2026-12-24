@@ -63,7 +63,8 @@ for (const { id, buildings } of loaded)
   }
 for (const { id, x, z, props } of loaded)
   for (const p of [...props.trees, ...props.items])
-    if (cellAt(p.x + x, p.z + z) !== id) errors.push(`${id}: a tree or thing at ${p.x}, ${p.z} belongs to another cell`);
+    if (cellAt(p.x + x, p.z + z) !== id)
+      errors.push(`${id}: a tree or thing at ${p.x}, ${p.z} belongs to another cell`);
 
 /** An open ramp of an underground car park swallows whoever leaves the carriageway: none may be left beside a street. */
 const VERGE = 15;
@@ -84,7 +85,10 @@ for (const { id, terrain, streets } of loaded)
     const name = `${id}: bridge of way ${way}`;
     const point = (k: number) => [path[3 * k]!, path[3 * k + 1]!, path[3 * k + 2]!] as const;
     const last = path.length / 3 - 1;
-    for (const [end, next] of [[0, 1], [last, last - 1]] as const) {
+    for (const [end, next] of [
+      [0, 1],
+      [last, last - 1],
+    ] as const) {
       const [[x, y, z], [bx, by, bz]] = [point(end), point(next)];
       const length = Math.hypot(bx - x, bz - z);
       const [dx, dz] = [(bx - x) / length, (bz - z) / length];
@@ -94,10 +98,14 @@ for (const { id, terrain, streets } of loaded)
         const step = Math.abs(sampleTerrain(terrain, ...at(0)) - y);
         if (step > 0.01) errors.push(`${name}: a step of ${(step * 100).toFixed(1)} cm at ${at(0).map(cm).join(", ")}`);
         const before = (y - sampleTerrain(terrain, ...at(-4))) / 4;
-        if (Math.abs(slope - before) > 0.02) errors.push(`${name}: the slope changes from ${(before * 100).toFixed(1)} % to ${(slope * 100).toFixed(1)} % at ${at(0).map(cm).join(", ")}`);
+        if (Math.abs(slope - before) > 0.02)
+          errors.push(
+            `${name}: the slope changes from ${(before * 100).toFixed(1)} % to ${(slope * 100).toFixed(1)} % at ${at(0).map(cm).join(", ")}`,
+          );
         for (const s of [0.4, -0.5]) {
           const [px, pz] = at(s);
-          if (!streets.surfaces.some((p) => p.kind === "road" && inPolygon(p, px, pz))) errors.push(`${name}: no road at ${cm(px)}, ${cm(pz)}`);
+          if (!streets.surfaces.some((p) => p.kind === "road" && inPolygon(p, px, pz)))
+            errors.push(`${name}: no road at ${cm(px)}, ${cm(pz)}`);
         }
       }
     }
@@ -108,7 +116,8 @@ for (const { id, terrain, streets } of loaded)
         for (let r = -width / 2; r <= width / 2; r += 0.5) {
           const [x, z] = [ax + ((bx - ax) * s - (bz - az) * r) / length, az + ((bz - az) * s + (bx - ax) * r) / length];
           const over = sampleTerrain(terrain, x, z) - ay - ((by - ay) * s) / length;
-          if (over > 0.01) errors.push(`${name}: the ground comes ${(over * 100).toFixed(1)} cm through it at ${cm(x)}, ${cm(z)}`);
+          if (over > 0.01)
+            errors.push(`${name}: the ground comes ${(over * 100).toFixed(1)} cm through it at ${cm(x)}, ${cm(z)}`);
         }
     }
   }
@@ -184,9 +193,13 @@ function checkSide(a: Loaded, b: Loaded, dx: number, dz: number): void {
   };
   const [left, right] = [probe(a, sign * HALF), probe(b, -sign * HALF)];
   // An outline with the same ground on both sides of it is nothing that anybody could see.
-  for (const [list, other, at, who] of [[ours, theirs, left, b.id], [theirs, ours, right, a.id]] as const)
+  for (const [list, other, at, who] of [
+    [ours, theirs, left, b.id],
+    [theirs, ours, right, a.id],
+  ] as const)
     for (const t of lonely(list, other))
-      if (at(t - 0.02).what !== at(t + 0.02).what) errors.push(`${name}: an outline crosses the border at ${where(t)} but not in ${who}`);
+      if (at(t - 0.02).what !== at(t + 0.02).what)
+        errors.push(`${name}: an outline crosses the border at ${where(t)} but not in ${who}`);
   // Between two outlines nothing changes, so a few points of every stretch prove all of it.
   const cuts = [...new Set([-HALF, ...ours, ...theirs, HALF])].sort((m, n) => m - n);
   for (let k = 0; k + 1 < cuts.length; k++) {
@@ -198,7 +211,8 @@ function checkSide(a: Loaded, b: Loaded, dx: number, dz: number): void {
       const [l, r] = [left(t), right(t)];
       const step = Math.abs(l.y - r.y);
       if (l.what === r.what && step <= STEP) continue;
-      const how = l.what === r.what ? `a step of ${(step * 100).toFixed(1)} cm on ${l.what}` : `${l.what} meets ${r.what}`;
+      const how =
+        l.what === r.what ? `a step of ${(step * 100).toFixed(1)} cm on ${l.what}` : `${l.what} meets ${r.what}`;
       errors.push(`${name}: ${how} at ${where(t)}, stretch of ${(to - from).toFixed(2)} m`);
       break;
     }
@@ -210,7 +224,10 @@ function checkSide(a: Loaded, b: Loaded, dx: number, dz: number): void {
       [0, w.path.length - 2].flatMap((k) => (w.path[k + axis] === line ? [{ w, t: w.path[k + 1 - axis]! }] : [])),
     );
   const [out, back] = [ends(a, sign * HALF), ends(b, -sign * HALF)];
-  for (const [list, other, who] of [[out, back, b.id], [back, out, a.id]] as const)
+  for (const [list, other, who] of [
+    [out, back, b.id],
+    [back, out, a.id],
+  ] as const)
     for (const { w, t } of list) {
       const twin = other.find((o) => o.w.id === w.id && o.t === t);
       const label = `${DRIVABLE.test(w.highway) ? "street" : "path"} ${w.id} ${w.name}`;
@@ -219,7 +236,10 @@ function checkSide(a: Loaded, b: Loaded, dx: number, dz: number): void {
     }
 
   /** Footprints of the other cell, against the ground of this one. */
-  for (const [c, other, ox, oz] of [[a, b, dx, dz], [b, a, -dx, -dz]] as const) {
+  for (const [c, other, ox, oz] of [
+    [a, b, dx, dz],
+    [b, a, -dx, -dz],
+  ] as const) {
     const grid = new Grid<Polygon>();
     for (const s of c.streets.surfaces) grid.add(bounds(s.ring), s);
     for (const p of other.buildings.parts) {
@@ -238,7 +258,9 @@ function checkSide(a: Loaded, b: Loaded, dx: number, dz: number): void {
           for (const s of grid.query({ x0: x, x1: x, z0: z, z1: z })) if (inPolygon(s, x, z)) covered++;
         }
       if (covered > 4 && covered > seen * 0.05)
-        errors.push(`${name}: ${c.id} has ground under ${(covered / 4).toFixed(0)} m² of building ${p.id} of ${other.id}`);
+        errors.push(
+          `${name}: ${c.id} has ground under ${(covered / 4).toFixed(0)} m² of building ${p.id} of ${other.id}`,
+        );
     }
   }
 }

@@ -17,7 +17,17 @@ import {
 import { stripes } from "./ortho";
 import type { Osm, OsmNode, OsmWay } from "./osm";
 import { fillRings, type Mask } from "./raster";
-import { index, type Junction, junctionsOf, keepIndices, median, type Sample, sharedNodes, simplify, vertices } from "./roads";
+import {
+  index,
+  type Junction,
+  junctionsOf,
+  keepIndices,
+  median,
+  type Sample,
+  sharedNodes,
+  simplify,
+  vertices,
+} from "./roads";
 
 type Crossing = StreetsFile["crossings"][number];
 
@@ -86,7 +96,8 @@ export function fitWidths(ways: StreetWay[], road: Mask): void {
     // A much tighter spot is a fault for the checks to report, not a reason to narrow the whole street.
     const least = 0.7 * half;
     let total = 0;
-    for (let i = 0; i + 3 < w.path.length; i += 2) total += Math.hypot(w.path[i + 2]! - w.path[i]!, w.path[i + 3]! - w.path[i + 1]!);
+    for (let i = 0; i + 3 < w.path.length; i += 2)
+      total += Math.hypot(w.path[i + 2]! - w.path[i]!, w.path[i + 3]! - w.path[i + 1]!);
     let travelled = 0;
     for (let i = 0; i + 3 < w.path.length; i += 2) {
       const [ax, az] = [w.path[i]!, w.path[i + 1]!];
@@ -95,9 +106,11 @@ export function fitWidths(ways: StreetWay[], road: Mask): void {
       for (let s = 0; s < length; s += 0.5) {
         const [x, z] = [ax + (dx * s) / length, az + (dz * s) / length];
         if (travelled + s < 4 || total - travelled - s < 4) continue;
-        if (!inSquare(x * 1.005, z * 1.005) || joints.some((j) => Math.hypot(j.x - x, j.z - z) < j.width / 2 + 8)) continue;
+        if (!inSquare(x * 1.005, z * 1.005) || joints.some((j) => Math.hypot(j.x - x, j.z - z) < j.width / 2 + 8))
+          continue;
         for (const sign of [-1, 1])
-          for (let d = least; d < half; d += CELL) if (!road[index(x - (dz / length) * sign * d, z + (dx / length) * sign * d)]) half = d;
+          for (let d = least; d < half; d += CELL)
+            if (!road[index(x - (dz / length) * sign * d, z + (dx / length) * sign * d)]) half = d;
       }
       travelled += length;
     }
@@ -114,7 +127,9 @@ export function clearOfLanes<T extends Placed>(cars: T[], ways: StreetWay[]): T[
     return !ways.some((w) => {
       const half = Math.min(w.width, w.lanes * 3.2) / 2;
       return [-1, -0.5, 0, 0.5, 1].some((a) =>
-        [-width, width].some((b) => distanceTo(w.path, c.x + fx * length * a - fz * b, c.z + fz * length * a + fx * b) < half),
+        [-width, width].some(
+          (b) => distanceTo(w.path, c.x + fx * length * a - fz * b, c.z + fz * length * a + fx * b) < half,
+        ),
       );
     });
   });
@@ -140,7 +155,10 @@ function clearWidth(line: Sample[], lane: Corridor, junctions: Junction[]): numb
     .flatMap(([a, b]) => line.slice(a, b).map((p, i) => ({ s: p.s, width: width(a + i) })))
     .filter((p) => p.s > 4 && p.s < total - 4);
   if (!inside.length) return median(line.map((_, i) => width(i)));
-  return Math.max(1.8, inside.reduce((m, p) => Math.min(m, p.width), Infinity));
+  return Math.max(
+    1.8,
+    inside.reduce((m, p) => Math.min(m, p.width), Infinity),
+  );
 }
 
 /** Moves the centreline to the middle of the space traffic can use; ways that meet move their common point together. */
@@ -178,15 +196,26 @@ function shiftsOf(lines: Lines, corridors: Map<OsmWay, Corridor>): Map<number, S
 }
 
 /** The centreline with every mapped vertex kept, blended into the common point where ways meet. */
-function centreline(way: OsmWay, line: Sample[], lane: Corridor | undefined, shifts: Map<number, Shift>, shared: Set<number>): Ring {
+function centreline(
+  way: OsmWay,
+  line: Sample[],
+  lane: Corridor | undefined,
+  shifts: Map<number, Shift>,
+  shared: Set<number>,
+): Ring {
   const moved = (v: { id: number; x: number; z: number }) => {
     const s = shifts.get(v.id);
     return s ? { x: v.x + s.x / s.n, z: v.z + s.z / s.n } : { x: v.x, z: v.z };
   };
   const middle = lane ? centred(line, lane) : line;
-  const fixed = vertices(way).filter((v) => shared.has(v.id)).map((v) => ({ s: v.s, dx: moved(v).x - v.x, dz: moved(v).z - v.z }));
+  const fixed = vertices(way)
+    .filter((v) => shared.has(v.id))
+    .map((v) => ({ s: v.s, dx: moved(v).x - v.x, dz: moved(v).z - v.z }));
   const smooth = line.map((p, i) => {
-    const near = fixed.reduce<(typeof fixed)[number] | null>((a, b) => (a && Math.abs(a.s - p.s) < Math.abs(b.s - p.s) ? a : b), null);
+    const near = fixed.reduce<(typeof fixed)[number] | null>(
+      (a, b) => (a && Math.abs(a.s - p.s) < Math.abs(b.s - p.s) ? a : b),
+      null,
+    );
     const w = near ? Math.min(1, Math.abs(near.s - p.s) / 9) : 1;
     return {
       s: p.s,
@@ -200,7 +229,10 @@ function centreline(way: OsmWay, line: Sample[], lane: Corridor | undefined, shi
     return { s: v.s, x: p.x, z: p.z };
   });
   if (!lane) return mapped.flatMap((p) => [p.x, p.z]);
-  const bends = keepIndices(smooth.flatMap((p) => [p.x, p.z]), 0.05).map((i) => smooth[i]!);
+  const bends = keepIndices(
+    smooth.flatMap((p) => [p.x, p.z]),
+    0.05,
+  ).map((i) => smooth[i]!);
   const extra = bends.filter((p) => mapped.every((v) => Math.abs(v.s - p.s) > 1.5));
   return [...mapped, ...extra].sort((a, b) => a.s - b.s).flatMap((p) => [p.x, p.z]);
 }
@@ -213,7 +245,10 @@ export function clip(path: Ring, half: number): Ring[] {
     const [ax, az, bx, bz] = [path[i]!, path[i + 1]!, path[i + 2]!, path[i + 3]!];
     let t0 = 0;
     let t1 = 1;
-    for (const [a, d] of [[ax, bx - ax], [az, bz - az]] as const) {
+    for (const [a, d] of [
+      [ax, bx - ax],
+      [az, bz - az],
+    ] as const) {
       if (d === 0) {
         if (Math.abs(a) > half) t1 = -1;
         continue;
@@ -370,7 +405,7 @@ function mappedBands(lines: Lines, ink: Uint8Array): Band[] {
         const m = median(found.slice());
         return near.filter((d) => Math.abs(d - m) < 0.3).length >= 0.4 * near.length ? m : 0;
       });
-      for (let i = 0; i < line.length; ) {
+      for (let i = 0; i < line.length;) {
         if (!depths[i]) {
           i++;
           continue;
@@ -383,7 +418,14 @@ function mappedBands(lines: Lines, ink: Uint8Array): Band[] {
         while (a < b && !hits[a]) a++;
         while (b > a && !hits[b]) b--;
         if (line[b]!.s - line[a]!.s >= BAY.length)
-          bands.push({ way, sign, run: line.slice(a, b + 1), depth: median(depths.slice(a, b + 1)), kerb: kerb.slice(a, b + 1), lined: false });
+          bands.push({
+            way,
+            sign,
+            run: line.slice(a, b + 1),
+            depth: median(depths.slice(a, b + 1)),
+            kerb: kerb.slice(a, b + 1),
+            lined: false,
+          });
         i = j + 1;
       }
     }
@@ -468,7 +510,15 @@ export function buildParking(
   const used: Mask = new Uint8Array(GRID * GRID);
 
   /** Reserves the rectangle when every cell is drivable and still free. */
-  const place = (ground: Mask, x: number, z: number, fx: number, fz: number, length: number, width: number): boolean => {
+  const place = (
+    ground: Mask,
+    x: number,
+    z: number,
+    fx: number,
+    fz: number,
+    length: number,
+    width: number,
+  ): boolean => {
     const [l, w] = [length / 2, width / 2];
     const corner = (a: number, b: number) => [x + fx * a - fz * b, z + fz * a + fx * b];
     const cells: number[] = [];
@@ -508,7 +558,10 @@ export function buildParking(
       const { p, kerb } = spot(lead + (k + 0.5) * pitch);
       const inner = kerb - depth;
       const [x, z] = at(p, sign * (kerb - taken / 2));
-      const facing = beside.reduce((m, o) => (o.sign !== sign && Math.abs(o.s - p.s) < pitch + 4 ? Math.max(m, o.depth) : m), 0);
+      const facing = beside.reduce(
+        (m, o) => (o.sign !== sign && Math.abs(o.s - p.s) < pitch + 4 ? Math.max(m, o.depth) : m),
+        0,
+      );
       // The narrowest spot beside the bay decides, and a bay needs one straight kerb behind it.
       const beam = band.run.filter((q) => Math.abs(q.s - p.s) <= pitch / 2 + 1);
       const own = beam.map((q) => sideOf(q, sign).local);
@@ -523,8 +576,11 @@ export function buildParking(
         Math.max(...own) - Math.min(...own) > 0.5 ||
         Math.min(kerb, ...own) + across - taken - facing < passage + 0.1 ||
         busStops.some((b) => Math.hypot(b.x - x, b.z - z) < 14) ||
-        crossings.some((c) => Math.hypot(c.x - x, c.z - z) < c.length / 2 + c.width / 2 + 1 &&
-          Math.abs((c.x - x) * p.tx + (c.z - z) * p.tz) < c.width / 2 + pitch / 2 + 1) ||
+        crossings.some(
+          (c) =>
+            Math.hypot(c.x - x, c.z - z) < c.length / 2 + c.width / 2 + 1 &&
+            Math.abs((c.x - x) * p.tx + (c.z - z) * p.tz) < c.width / 2 + pitch / 2 + 1,
+        ) ||
         junctions.some((j) => Math.hypot(j.x - x, j.z - z) < j.radius + CLEAR);
       const [fx, fz] = parallel ? [p.tx * heading, p.tz * heading] : [-p.tz * -sign, p.tx * -sign];
       const ok = !blocked && place(surface.road, x, z, fx, fz, parallel ? pitch : depth, parallel ? 1.9 : pitch);
@@ -563,7 +619,10 @@ export function buildParking(
 }
 
 /** Around a point of an edge line, where a kerb would be too close: at the closed end of a street it cuts the strip. */
-const BESIDE = Array.from({ length: 8 }, (_, k): [number, number] => [0.6 * Math.cos((k * Math.PI) / 4), 0.6 * Math.sin((k * Math.PI) / 4)]);
+const BESIDE = Array.from({ length: 8 }, (_, k): [number, number] => [
+  0.6 * Math.cos((k * Math.PI) / 4),
+  0.6 * Math.sin((k * Math.PI) / 4),
+]);
 
 /** Continuous line that closes a side strip, open at crossings and junctions. */
 function edgeLines(band: Band, junctions: Junction[], crossings: Crossing[], road: Mask): Marking[] {
@@ -583,13 +642,7 @@ function edgeLines(band: Band, junctions: Junction[], crossings: Crossing[], roa
   return out;
 }
 
-const interrupted = (
-  p: Sample,
-  x: number,
-  z: number,
-  junctions: Junction[],
-  crossings: Crossing[],
-): boolean =>
+const interrupted = (p: Sample, x: number, z: number, junctions: Junction[], crossings: Crossing[]): boolean =>
   junctions.some((j) => Math.hypot(j.x - p.x, j.z - p.z) < j.radius + 5) ||
   crossings.some(
     (c) =>
@@ -630,7 +683,11 @@ export function buildLaneLines(lines: Lines, corridors: Map<OsmWay, Corridor>, c
       const flush = () => {
         const length = Math.hypot(run[run.length - 2]! - run[0]!, run[run.length - 1]! - run[1]!);
         if (run.length >= 4 && length > 8)
-          out.push({ kind: divider && lanes > 2 ? "solid" : "dashed", path: simplifyLine(run).map(round), width: divider ? 0.15 : 0.1 });
+          out.push({
+            kind: divider && lanes > 2 ? "solid" : "dashed",
+            path: simplifyLine(run).map(round),
+            width: divider ? 0.15 : 0.1,
+          });
         run = [];
       };
       line.forEach((p, i) => {

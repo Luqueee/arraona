@@ -1,8 +1,8 @@
 import { useId, useRef, useState } from "react";
-import { usePad } from "./pad";
-import { type PadKey, PadGlyph, Prompt } from "./PadGlyph";
-import { PadDrawing } from "./PadDrawing";
-import { PadTest } from "./PadTest";
+import { usePad } from "./pad/pad";
+import { type PadKey, PadGlyph, Prompt } from "./pad/PadGlyph";
+import { PadDrawing } from "./pad/PadDrawing";
+import { PadTest } from "./pad/PadTest";
 
 interface Row {
   action: string;
@@ -116,12 +116,7 @@ export function Controls() {
       <div className="segments controls-tabs" role="radiogroup" aria-label="Qué controles" data-tabs>
         {(Object.keys(TABS) as Tab[]).map((id) => (
           <label key={id}>
-            <input
-              type="radio"
-              name={name}
-              checked={tab === id}
-              onChange={() => setTab(id)}
-            />
+            <input type="radio" name={name} checked={tab === id} onChange={() => setTab(id)} />
             <span>{TABS[id]}</span>
           </label>
         ))}
@@ -146,8 +141,8 @@ export function Controls() {
             <Table device={tab} />
             <p className="note">
               {tab === "keys" && "Las flechas valen igual que W, A, S y D. "}
-              Subir y bajar marcha solo cuenta con el cambio manual. En una prueba, volver a la calzada te deja en el último
-              control.
+              Subir y bajar marcha solo cuenta con el cambio manual. En una prueba, volver a la calzada te deja en el
+              último control.
             </p>
           </>
         )}

@@ -6,7 +6,11 @@ import type { Instances } from "./placement";
 const lamps = [4, 3, 2, -1] as const;
 
 /** Resolve each cell once. The second state component indexes its street signals, not draw order. */
-export function updateLamps(cells: ReadonlyMap<CellId, Pick<Instances, "state" | "count">>, source: SignalSource | null, time: number) {
+export function updateLamps(
+  cells: ReadonlyMap<CellId, Pick<Instances, "state" | "count">>,
+  source: SignalSource | null,
+  time: number,
+) {
   const offsets = source?.net?.signalsOf;
   const phases = source?.phases;
   const flash = time % 1000 <= 500;

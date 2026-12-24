@@ -9,7 +9,7 @@ export interface Distribution {
 export function distribution(values: number[]): Distribution {
   values.sort((a, b) => a - b);
   const samples = values.length;
-  const rank = (percent: number) => values[Math.ceil(samples * percent / 100) - 1] ?? null;
+  const rank = (percent: number) => values[Math.ceil((samples * percent) / 100) - 1] ?? null;
   return { samples, p50: rank(50), p95: rank(95), p99: rank(99) };
 }
 

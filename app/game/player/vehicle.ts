@@ -3,8 +3,8 @@ import type { CarSize, CarState } from "../contracts";
 import { easedThrottle, rearGrip, slideMoment } from "./assists";
 import type { Situation } from "./assists";
 import type { CarSpec } from "./carSpecs";
-import { GROUPS, headingQuaternion } from "./colliders";
-import type { Rapier } from "./colliders";
+import { GROUPS, headingQuaternion } from "./physics/colliders";
+import type { Rapier } from "./physics/colliders";
 import { Drivetrain } from "./drivetrain";
 import type { SurfaceFeel, SurfaceMap } from "./surfaceMap";
 import { Tyre, tyreSpec } from "./tyre";
@@ -558,13 +558,19 @@ export class Vehicle {
         }
         // Turning the way the wheels have already gone adds to it, as in catching a slide.
         const nose = this.speed > 3 ? Math.atan2(-this.noseSpeed(), this.speed) : 0;
-        const gone = keys && nose * steer > 0 ? nose * ramp(Math.abs(slide), 0.08, 0.2) * Math.min(1, 3 * Math.abs(steer)) : 0;
+        const gone =
+          keys && nose * steer > 0 ? nose * ramp(Math.abs(slide), 0.08, 0.2) * Math.min(1, 3 * Math.abs(steer)) : 0;
         const target = clamp(steer * limit + gone, -lock, lock);
         // Hands that go the way the ground pulls let the wheel run.
         const rate = clamp((target - this.steer) * 14, -HANDS_RATE + Math.min(0, free), HANDS_RATE + Math.max(0, free));
         wanted = this.steer + rate * dt;
       }
-      if (this.easy) wanted = approach(wanted, clamp(slide * spec.help.countersteer + steer * 0.2, -lock, lock), ramp(Math.abs(slide), 0.12, 0.35) * 1.5 * dt);
+      if (this.easy)
+        wanted = approach(
+          wanted,
+          clamp(slide * spec.help.countersteer + steer * 0.2, -lock, lock),
+          ramp(Math.abs(slide), 0.12, 0.35) * 1.5 * dt,
+        );
       this.steer = clamp(wanted, -lock, lock);
     }
 
@@ -606,7 +612,16 @@ export class Vehicle {
     const rolling = Math.hypot(this.velocity.x, this.velocity.z) / radius;
     // The handbrake needs the clutch pressed, or it would stall the engine.
     const pressed = handbrake || this.held;
-    drivetrain.control(dt, throttle, driven, rolling, this.steer, Math.abs(this.slide) > 0.17 || handbrake, pressed, allowed);
+    drivetrain.control(
+      dt,
+      throttle,
+      driven,
+      rolling,
+      this.steer,
+      Math.abs(this.slide) > 0.17 || handbrake,
+      pressed,
+      allowed,
+    );
     // The gear ratio stays fixed through all wheel substeps.
     for (const corner of corners) {
       const { share } = corner;
@@ -727,7 +742,8 @@ export class Vehicle {
         const rising = speedAlong(v, w, arm, up);
         const dropping = rising - corner.lift;
         const pace = Math.abs(dropping);
-        const damped = Math.sign(dropping) * (Math.min(pace, DAMPER_KNEE) + DAMPER_FADE * Math.max(0, pace - DAMPER_KNEE));
+        const damped =
+          Math.sign(dropping) * (Math.min(pace, DAMPER_KNEE) + DAMPER_FADE * Math.max(0, pace - DAMPER_KNEE));
         const { drop } = wheel;
         let spring =
           corner.rest -

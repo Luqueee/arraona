@@ -16,8 +16,7 @@ export function departmentStore(sink: Sink, wall: Wall, top: number) {
     if (avenue && w > 50) {
       for (let x = 0.4; x < w; x += 6.2) solid.box(frame, x - 0.32, x + 0.32, lo, lintel, 0, 0.32, panel);
       solid.box(frame, 0, w, top - 3.1, top - 1.05, 0, 0.13, mullion);
-      for (let y = top - 2.85; y < top - 1.05; y += 0.3)
-        solid.box(frame, 0, w, y, y + 0.045, 0.13, 0.16, aluminium);
+      for (let y = top - 2.85; y < top - 1.05; y += 0.3) solid.box(frame, 0, w, y, y + 0.045, 0.13, 0.16, aluminium);
       for (const x of [w * 0.29, w * 0.72]) {
         lettering(solid, frame, "El Corte Inglés", x, top - 3.16, 10, 2.2, 0.19);
         solid.box(frame, x - 4.1, x + 4.1, lintel - 0.28, lintel, 0, 1.24, aluminium);

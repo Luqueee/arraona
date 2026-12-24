@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { BufferGeometry, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, MeshBasicMaterial, OrthographicCamera } from "three";
+import {
+  BufferGeometry,
+  Group,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  MeshBasicMaterial,
+  OrthographicCamera,
+} from "three";
 import { PropField } from "../../app/game/world/props/field";
 import type { Instances } from "../../app/game/world/props/placement";
 
@@ -11,7 +19,9 @@ function instances(xs: number[], z = -10): Instances {
     chunks.set([xs[i]!, 0, z, 1, i, i + 1], i * 6);
   }
   return {
-    matrices, chunks, count: xs.length,
+    matrices,
+    chunks,
+    count: xs.length,
     state: new Float32Array(xs.length * 2),
     tints: Float32Array.from(xs.flatMap((_, i) => [i + 1, 0.5, 0.25])),
     radius: new Float32Array(xs.length).fill(1),
@@ -40,7 +50,11 @@ function setup(until = 100) {
   };
   const attributes = () => [mesh().instanceMatrix, attribute("iState"), attribute("iTint")];
   const clear = () => attributes().forEach((attribute) => attribute.clearUpdateRanges());
-  const dispose = () => { field.dispose(); geometry.dispose(); material.dispose(); };
+  const dispose = () => {
+    field.dispose();
+    geometry.dispose();
+    material.dispose();
+  };
   return { field, update, mesh, attributes, clear, dispose, geometry, material };
 }
 

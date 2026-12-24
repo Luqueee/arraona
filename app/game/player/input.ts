@@ -109,7 +109,8 @@ function steerLock(push: number, speed: number): number {
   return usable * push ** STEER_SOFTNESS + (1 - usable) * push ** REST_STEEPNESS;
 }
 
-const pedal = (travel: number) => Math.min(1, Math.max(0, travel - TRIGGER_DEAD) / (0.97 - TRIGGER_DEAD)) ** TRIGGER_CURVE;
+const pedal = (travel: number) =>
+  Math.min(1, Math.max(0, travel - TRIGGER_DEAD) / (0.97 - TRIGGER_DEAD)) ** TRIGGER_CURVE;
 
 /**
  * Turns a key into something like a foot or a hand: the first part of the travel comes at once, the rest takes

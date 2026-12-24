@@ -1,4 +1,13 @@
-import { cellCentre, type CellId, HALF, type Placed, type Ring, type StreetsFile, type StreetWay, type SurfaceKind } from "../../../app/game/contracts";
+import {
+  cellCentre,
+  type CellId,
+  HALF,
+  type Placed,
+  type Ring,
+  type StreetsFile,
+  type StreetWay,
+  type SurfaceKind,
+} from "../../../app/game/contracts";
 import { bounds, Grid, headingOf } from "../buildings/geom";
 import { DRIVABLE } from "../streets/network";
 
@@ -62,8 +71,13 @@ export const isPaved = (kind: number): boolean => kind === GROUND.sidewalk || ki
 export const isPedestrian = (kind: number): boolean => kind === GROUND.pedestrian;
 
 export const keyOf = (x: number, z: number): string => `${x.toFixed(2)},${z.toFixed(2)}`;
-export const moved = (ring: Ring, x: number, z: number): Ring => ring.map((v, i) => Math.round((v + (i % 2 ? z : x)) * 100) / 100);
-export const placedAt = <T extends Placed>(p: T, x: number, z: number): T => ({ ...p, x: Math.round((p.x + x) * 100) / 100, z: Math.round((p.z + z) * 100) / 100 });
+export const moved = (ring: Ring, x: number, z: number): Ring =>
+  ring.map((v, i) => Math.round((v + (i % 2 ? z : x)) * 100) / 100);
+export const placedAt = <T extends Placed>(p: T, x: number, z: number): T => ({
+  ...p,
+  x: Math.round((p.x + x) * 100) / 100,
+  z: Math.round((p.z + z) * 100) / 100,
+});
 
 export function pathLength(p: Ring): number {
   let l = 0;
@@ -122,7 +136,10 @@ export function reversed(path: Ring): Ring {
 }
 
 /** `aside` metres to the right of the direction of a station, `on` metres further. */
-export const beside = (p: Station, aside: number, on = 0): [x: number, z: number] => [p.x - p.dz * aside + p.dx * on, p.z + p.dx * aside + p.dz * on];
+export const beside = (p: Station, aside: number, on = 0): [x: number, z: number] => [
+  p.x - p.dz * aside + p.dx * on,
+  p.z + p.dx * aside + p.dz * on,
+];
 export const turnedBack = (p: Station): Station => ({ ...p, dx: -p.dx, dz: -p.dz });
 export const facing = (dx: number, dz: number): number => Math.round(headingOf(dx, dz) * 1000) / 1000;
 
@@ -153,7 +170,11 @@ function fill(raster: Uint8Array, rings: Ring[], value: number): void {
 
 const indexes = new WeakMap<readonly object[], Grid<unknown>>();
 /** Things of a list that may be within `reach` of a box. The list is indexed the first time it is asked about. */
-export function inBox<T extends { x: number; z: number }>(list: readonly T[], { x0, x1, z0, z1 }: ReturnType<typeof bounds>, reach: number): Set<T> {
+export function inBox<T extends { x: number; z: number }>(
+  list: readonly T[],
+  { x0, x1, z0, z1 }: ReturnType<typeof bounds>,
+  reach: number,
+): Set<T> {
   let grid = indexes.get(list) as Grid<T> | undefined;
   if (!grid) {
     grid = new Grid<T>(25);
@@ -162,7 +183,12 @@ export function inBox<T extends { x: number; z: number }>(list: readonly T[], { 
   }
   return grid.query({ x0: x0 - reach, x1: x1 + reach, z0: z0 - reach, z1: z1 + reach });
 }
-export const around = <T extends { x: number; z: number }>(list: readonly T[], x: number, z: number, reach: number): Set<T> => inBox(list, { x0: x, x1: x, z0: z, z1: z }, reach);
+export const around = <T extends { x: number; z: number }>(
+  list: readonly T[],
+  x: number,
+  z: number,
+  reach: number,
+): Set<T> => inBox(list, { x0: x, x1: x, z0: z, z1: z }, reach);
 
 /** Share of a line that does not lie on the asphalt. What lies beyond the map is not known and does not count. */
 export function offRoad(city: City, path: Ring): number {
@@ -219,10 +245,19 @@ export function buildCity(files: Map<CellId, StreetsFile>, tagsOf: Map<number, T
     for (let i = 2; i < path.length; i += 2) {
       const key = keyOf(path[i]!, path[i + 1]!);
       if (i < path.length - 2 && uses.get(key)! <= 0.5) continue;
-      const edge: Edge = { way, tags: tagsOf.get(way.id) ?? {}, path: path.slice(from, i + 2), a: keyOf(path[from]!, path[from + 1]!), b: key };
+      const edge: Edge = {
+        way,
+        tags: tagsOf.get(way.id) ?? {},
+        path: path.slice(from, i + 2),
+        a: keyOf(path[from]!, path[from + 1]!),
+        b: key,
+      };
       from = i;
       edges.push(edge);
-      for (const [k, x, z] of [[edge.a, edge.path[0]!, edge.path[1]!], [edge.b, edge.path.at(-2)!, edge.path.at(-1)!]] as const) {
+      for (const [k, x, z] of [
+        [edge.a, edge.path[0]!, edge.path[1]!],
+        [edge.b, edge.path.at(-2)!, edge.path.at(-1)!],
+      ] as const) {
         const node = at.get(k) ?? { x, z, edges: [] };
         node.edges.push(edge);
         at.set(k, node);
@@ -241,7 +276,8 @@ export function buildCity(files: Map<CellId, StreetsFile>, tagsOf: Map<number, T
     at,
     crossings: [...crossings.values()],
     groundAt: (x, z) => {
-      const holds = (c: { x: number; z: number }) => x >= c.x - HALF && x < c.x + HALF && z >= c.z - HALF && z < c.z + HALF;
+      const holds = (c: { x: number; z: number }) =>
+        x >= c.x - HALF && x < c.x + HALF && z >= c.z - HALF && z < c.z + HALF;
       if (!holds(last)) {
         const other = rasters.find(holds);
         if (!other) return NOTHING;
@@ -263,7 +299,7 @@ export function armsOf(city: City, node: string): Arm[] {
       const path = forward ? edge.path.slice() : reversed(edge.path);
       let far = forward ? edge.b : edge.a;
       let last = edge;
-      for (let grown = pathLength(path); grown < LOOK && far !== node; ) {
+      for (let grown = pathLength(path); grown < LOOK && far !== node;) {
         const next = city.at.get(far)!.edges;
         if (next.length !== 2) break;
         const other = next[0] === last ? next[1]! : next[0]!;
@@ -274,7 +310,15 @@ export function armsOf(city: City, node: string): Arm[] {
         far = other.a === far ? other.b : other.a;
         last = other;
       }
-      return { node, edge, path, length: pathLength(path), far, arrives: !forward || !edge.way.oneway, leaves: forward || !edge.way.oneway };
+      return {
+        node,
+        edge,
+        path,
+        length: pathLength(path),
+        far,
+        arrives: !forward || !edge.way.oneway,
+        leaves: forward || !edge.way.oneway,
+      };
     });
   });
 }

@@ -14,7 +14,17 @@ export function randomFrom(text: string): () => number {
   };
 }
 
-export type Kind = "terrace" | "modernist" | "block" | "recent" | "office" | "factory" | "civic" | "church" | "tower" | "townhall";
+export type Kind =
+  | "terrace"
+  | "modernist"
+  | "block"
+  | "recent"
+  | "office"
+  | "factory"
+  | "civic"
+  | "church"
+  | "tower"
+  | "townhall";
 
 export interface Style {
   kind: Kind;
@@ -53,20 +63,99 @@ export interface Style {
 type Weighted = readonly (readonly [number, number])[];
 
 const PLASTER: Weighted = [
-  [0xe6d9bd, 5], [0xe9e2d0, 5], [0xdcc79c, 4], [0xd6b27a, 3], [0xe3cb94, 3], [0xd3cec2, 4], [0xd9b9a3, 2],
-  [0xd2a58e, 1.6], [0xc98f68, 1.2], [0xe8dfd6, 3], [0xbfc2b2, 1], [0xc3cbcc, 0.8], [0xd0b795, 3], [0xb98a62, 0.8],
+  [0xe6d9bd, 5],
+  [0xe9e2d0, 5],
+  [0xdcc79c, 4],
+  [0xd6b27a, 3],
+  [0xe3cb94, 3],
+  [0xd3cec2, 4],
+  [0xd9b9a3, 2],
+  [0xd2a58e, 1.6],
+  [0xc98f68, 1.2],
+  [0xe8dfd6, 3],
+  [0xbfc2b2, 1],
+  [0xc3cbcc, 0.8],
+  [0xd0b795, 3],
+  [0xb98a62, 0.8],
 ];
-const RENDER: Weighted = [[0xe3ded2, 5], [0xd8cdb6, 4], [0xcdbfa4, 3], [0xc9c6bf, 3], [0xddd0bf, 2], [0xc4a98a, 1]];
-const BRICK: Weighted = [[0xa8674a, 4], [0xb87b58, 4], [0x9a5a41, 3], [0xc29068, 2.5], [0x8a5442, 1.5], [0xc9a380, 1.5]];
-const MODERN: Weighted = [[0xe6e4de, 5], [0xd2ccc0, 3], [0xb4b1aa, 2.5], [0x8b8984, 1.2], [0xcdbda4, 3], [0x6d6a66, 0.8]];
-const STONE: Weighted = [[0xc9bba0, 4], [0xd6cab2, 4], [0xb9b2a4, 3], [0xe2dccd, 3]];
-const WOOD: Weighted = [[0x5b3c26, 4], [0x6f4d31, 3], [0x3f2c20, 2], [0xe5e0d4, 4], [0x3d4a3d, 1.5], [0x7a746a, 1]];
-const LOUVRE: Weighted = [[0x2f4a37, 4], [0x3f5a45, 2], [0x5c3d28, 4], [0x7c5a3c, 2], [0xd9d4c6, 2.5], [0x566470, 1.2], [0x8f8a7e, 1]];
-const ROLLER: Weighted = [[0xe4e1d8, 5], [0xcfc7b4, 3], [0x9a7f5f, 2], [0x6b4a33, 1.6], [0x8f918f, 1.5]];
-const ALUMINIUM: Weighted = [[0xe8e8e6, 4], [0xa9abac, 3], [0x4a3a2e, 2.5], [0x2d2f31, 1.5]];
-const DARK: Weighted = [[0x2b2d2f, 4], [0x47494b, 3], [0x8d9092, 2], [0xe4e4e2, 1]];
-const CLAY_WALL: Weighted = [[0xb0744f, 3], [0xa7694a, 2], [0xc2a184, 2]];
-const PARTY_RENDER: Weighted = [[0xc9bfae, 4], [0xb8b0a2, 4], [0xd3c8b4, 3], [0xa59d90, 2], [0xc4a78c, 1.5]];
+const RENDER: Weighted = [
+  [0xe3ded2, 5],
+  [0xd8cdb6, 4],
+  [0xcdbfa4, 3],
+  [0xc9c6bf, 3],
+  [0xddd0bf, 2],
+  [0xc4a98a, 1],
+];
+const BRICK: Weighted = [
+  [0xa8674a, 4],
+  [0xb87b58, 4],
+  [0x9a5a41, 3],
+  [0xc29068, 2.5],
+  [0x8a5442, 1.5],
+  [0xc9a380, 1.5],
+];
+const MODERN: Weighted = [
+  [0xe6e4de, 5],
+  [0xd2ccc0, 3],
+  [0xb4b1aa, 2.5],
+  [0x8b8984, 1.2],
+  [0xcdbda4, 3],
+  [0x6d6a66, 0.8],
+];
+const STONE: Weighted = [
+  [0xc9bba0, 4],
+  [0xd6cab2, 4],
+  [0xb9b2a4, 3],
+  [0xe2dccd, 3],
+];
+const WOOD: Weighted = [
+  [0x5b3c26, 4],
+  [0x6f4d31, 3],
+  [0x3f2c20, 2],
+  [0xe5e0d4, 4],
+  [0x3d4a3d, 1.5],
+  [0x7a746a, 1],
+];
+const LOUVRE: Weighted = [
+  [0x2f4a37, 4],
+  [0x3f5a45, 2],
+  [0x5c3d28, 4],
+  [0x7c5a3c, 2],
+  [0xd9d4c6, 2.5],
+  [0x566470, 1.2],
+  [0x8f8a7e, 1],
+];
+const ROLLER: Weighted = [
+  [0xe4e1d8, 5],
+  [0xcfc7b4, 3],
+  [0x9a7f5f, 2],
+  [0x6b4a33, 1.6],
+  [0x8f918f, 1.5],
+];
+const ALUMINIUM: Weighted = [
+  [0xe8e8e6, 4],
+  [0xa9abac, 3],
+  [0x4a3a2e, 2.5],
+  [0x2d2f31, 1.5],
+];
+const DARK: Weighted = [
+  [0x2b2d2f, 4],
+  [0x47494b, 3],
+  [0x8d9092, 2],
+  [0xe4e4e2, 1],
+];
+const CLAY_WALL: Weighted = [
+  [0xb0744f, 3],
+  [0xa7694a, 2],
+  [0xc2a184, 2],
+];
+const PARTY_RENDER: Weighted = [
+  [0xc9bfae, 4],
+  [0xb8b0a2, 4],
+  [0xd3c8b4, 3],
+  [0xa59d90, 2],
+  [0xc4a78c, 1.5],
+];
 
 export function pick(options: Weighted, r: number): number {
   let total = 0;
@@ -133,7 +222,16 @@ export function styleFor(part: BuildingPart, floors: number): Style {
     trim: pack(stone, surround < 0.72 ? 60 + Math.round(surround * 50) : 0),
     stone: pack(stone, LAYER.plaster),
     frame: pack(wood, 60),
-    shutter: pack(louvre, shutterKind < 0.5 ? SHUTTER.leaves : shutterKind < 0.72 ? SHUTTER.cord : shutterKind < 0.9 ? SHUTTER.roller : SHUTTER.none),
+    shutter: pack(
+      louvre,
+      shutterKind < 0.5
+        ? SHUTTER.leaves
+        : shutterKind < 0.72
+          ? SHUTTER.cord
+          : shutterKind < 0.9
+            ? SHUTTER.roller
+            : SHUTTER.none,
+    ),
     courtFrame: pack(aluminium, 70),
     courtShutter: pack(roller, SHUTTER.roller),
     iron: pack(railMix < 0.75 ? 0x1c1d1e : 0x24352b, 0),

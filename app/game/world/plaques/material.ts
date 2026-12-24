@@ -16,7 +16,9 @@ async function letterSheet(): Promise<CanvasTexture> {
   const size = square / SQUARE;
   c.font = lettering(size);
   c.textAlign = "center";
-  [...LETTERS].forEach((letter, i) => c.fillText(letter, ((i % SHEET_ROW) + 0.5) * square, (Math.floor(i / SHEET_ROW) + 0.5) * square + size * 0.32));
+  [...LETTERS].forEach((letter, i) =>
+    c.fillText(letter, ((i % SHEET_ROW) + 0.5) * square, (Math.floor(i / SHEET_ROW) + 0.5) * square + size * 0.32),
+  );
   const texture = new CanvasTexture(canvas);
   texture.flipY = false;
   texture.anisotropy = 8;

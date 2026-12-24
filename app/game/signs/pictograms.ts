@@ -40,7 +40,15 @@ export function arrow(c: Context, width: number, head: number, ...points: number
   for (let i = 0; i < points.length - 2; i += 2) c.lineTo(points[i]!, points[i + 1]!);
   c.lineTo(x - dx * head * 0.8, y - dy * head * 0.8);
   c.stroke();
-  area(c, x, y, x - dx * head - dy * head * 0.72, y - dy * head + dx * head * 0.72, x - dx * head + dy * head * 0.72, y - dy * head - dx * head * 0.72);
+  area(
+    c,
+    x,
+    y,
+    x - dx * head - dy * head * 0.72,
+    y - dy * head + dx * head * 0.72,
+    x - dx * head + dy * head * 0.72,
+    y - dy * head - dx * head * 0.72,
+  );
 }
 
 /** An arrow that turns: up, and then to the right. */
@@ -66,7 +74,10 @@ export function walker(c: Context): void {
 }
 
 export function children(c: Context): void {
-  for (const [x, size] of [[-0.17, 0.92], [0.24, 0.72]] as const) {
+  for (const [x, size] of [
+    [-0.17, 0.92],
+    [0.24, 0.72],
+  ] as const) {
     c.save();
     c.translate(x, (0.45 * (1 - size)) as number);
     c.scale(size, size);
@@ -95,7 +106,27 @@ export function motorbike(c: Context): void {
     c.arc(x, 0.18, 0.145, 0, Math.PI * 2);
     c.stroke();
   }
-  area(c, -0.4, -0.08, -0.14, -0.1, -0.02, -0.02, 0.1, -0.12, 0.2, -0.1, 0.16, 0.1, 0.06, 0.24, -0.16, 0.24, -0.22, 0.06);
+  area(
+    c,
+    -0.4,
+    -0.08,
+    -0.14,
+    -0.1,
+    -0.02,
+    -0.02,
+    0.1,
+    -0.12,
+    0.2,
+    -0.1,
+    0.16,
+    0.1,
+    0.06,
+    0.24,
+    -0.16,
+    0.24,
+    -0.22,
+    0.06,
+  );
   line(c, 0.055, 0.29, 0.18, 0.15, -0.24, 0.04, -0.27);
 }
 

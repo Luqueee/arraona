@@ -32,10 +32,11 @@ function markings() {
       }
     }
     for (const d of [3, length]) {
-      for (let i = 0; i < 16; i++) for (let j = 0; j < 3; j++) {
-        pen.fillStyle = (i + j) % 2 ? "#f4f3dc" : "#1c2226";
-        pen.fillRect(x - 4.8 + i * 0.6, j * 0.6 - d, 0.6, 0.6);
-      }
+      for (let i = 0; i < 16; i++)
+        for (let j = 0; j < 3; j++) {
+          pen.fillStyle = (i + j) % 2 ? "#f4f3dc" : "#1c2226";
+          pen.fillRect(x - 4.8 + i * 0.6, j * 0.6 - d, 0.6, 0.6);
+        }
     }
     pen.fillStyle = "#ffc340";
     for (let d = 10; d < length; d += 10) pen.fillRect(x - 0.11, -d, 0.22, 4);
@@ -75,7 +76,11 @@ export function TestTrack() {
       const ready = await PropsView.load(group);
       if (signal.aborted) return ready.dispose();
       view.current = ready;
-      copies = await runSliced(placeProps(world, () => 0, ready.models, 0, 0), nextTask, signal);
+      copies = await runSliced(
+        placeProps(world, () => 0, ready.models, 0, 0),
+        nextTask,
+        signal,
+      );
       signal.throwIfAborted();
       ready.add("0_0", copies);
       completeCell("0_0");
@@ -97,15 +102,24 @@ export function TestTrack() {
     const { timeOfDay, quality } = useGame.getState();
     view.current?.update(camera, clock.elapsedTime, timeOfDay, quality);
   }, 0.9);
-  return <>
-    <primitive object={group} />
-    <mesh rotation-x={-Math.PI / 2} receiveShadow>
-      <planeGeometry args={[CELL, CELL]} />
-      <meshStandardMaterial map={asphalt} roughness={0.92} />
-    </mesh>
-    <mesh rotation-x={-Math.PI / 2} position={[9.6, 0, START_Z - 393.6]} receiveShadow>
-      <planeGeometry args={[102.4, 819.2]} />
-      <meshStandardMaterial map={paint} transparent depthWrite={false} polygonOffset polygonOffsetFactor={-1} polygonOffsetUnits={-1} />
-    </mesh>
-  </>;
+  return (
+    <>
+      <primitive object={group} />
+      <mesh rotation-x={-Math.PI / 2} receiveShadow>
+        <planeGeometry args={[CELL, CELL]} />
+        <meshStandardMaterial map={asphalt} roughness={0.92} />
+      </mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[9.6, 0, START_Z - 393.6]} receiveShadow>
+        <planeGeometry args={[102.4, 819.2]} />
+        <meshStandardMaterial
+          map={paint}
+          transparent
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
+      </mesh>
+    </>
+  );
 }

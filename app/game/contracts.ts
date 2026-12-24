@@ -13,7 +13,8 @@ export const HALF = CELL / 2;
 export type CellId = `${number}_${number}`;
 export const cellId = (i: number, j: number): CellId => `${i}_${j}`;
 /** The cell that holds a point of the map. It need not exist. */
-export const cellAt = (x: number, z: number): CellId => cellId(Math.floor((x + HALF) / CELL), Math.floor((z + HALF) / CELL));
+export const cellAt = (x: number, z: number): CellId =>
+  cellId(Math.floor((x + HALF) / CELL), Math.floor((z + HALF) / CELL));
 /** Middle of a cell in map coordinates. */
 export function cellCentre(id: CellId): { x: number; z: number } {
   const [i, j] = id.split("_") as [string, string];
@@ -50,7 +51,8 @@ export function readTerrain(file: ArrayBuffer): Terrain {
   const terrain = new Float32Array(TERRAIN_N * TERRAIN_N);
   const inside = (v: number) => Math.min(n - 1, Math.max(0, v - TERRAIN_MARGIN));
   for (let row = 0; row < TERRAIN_N; row++) {
-    for (let column = 0; column < TERRAIN_N; column++) terrain[row * TERRAIN_N + column] = data[inside(row) * n + inside(column)]!;
+    for (let column = 0; column < TERRAIN_N; column++)
+      terrain[row * TERRAIN_N + column] = data[inside(row) * n + inside(column)]!;
   }
   return terrain;
 }
@@ -63,9 +65,7 @@ export function sampleTerrain(t: Terrain, x: number, z: number): number {
   const u = fx - ix;
   const v = fz - iz;
   const i = iz * TERRAIN_N + ix;
-  return (
-    (t[i]! * (1 - u) + t[i + 1]! * u) * (1 - v) + (t[i + TERRAIN_N]! * (1 - u) + t[i + TERRAIN_N + 1]! * u) * v
-  );
+  return (t[i]! * (1 - u) + t[i + 1]! * u) * (1 - v) + (t[i + TERRAIN_N]! * (1 - u) + t[i + TERRAIN_N + 1]! * u) * v;
 }
 
 /** Flat [x0, z0, x1, z1, ...], not closed. Exterior rings are counter-clockwise seen from above with north up; holes clockwise. */
@@ -247,7 +247,17 @@ export interface StreetsFile {
 
 // ---------- /world/cells/<id>/props.json ----------
 /** Byte indices in far.bin. Append new species without reordering old ones. */
-export const TREE_SPECIES = ["plane", "hackberry", "pine", "palm", "cypress", "generic", "oak", "melia", "aleppo"] as const;
+export const TREE_SPECIES = [
+  "plane",
+  "hackberry",
+  "pine",
+  "palm",
+  "cypress",
+  "generic",
+  "oak",
+  "melia",
+  "aleppo",
+] as const;
 export interface Tree {
   x: number;
   z: number;

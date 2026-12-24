@@ -76,13 +76,25 @@ class CityStage implements Stage {
     this.closures = new ClosuresView(parent);
   }
 
-  static async open(parent: Group, gl: WebGLRenderer, scene: Scene, camera: Camera, signal: AbortSignal): Promise<CityStage> {
-    const [ground, buildings, props] = await Promise.all([loadGroundView(gl, signal), loadBuildingsView(gl, signal), PropsView.load(parent)]);
+  static async open(
+    parent: Group,
+    gl: WebGLRenderer,
+    scene: Scene,
+    camera: Camera,
+    signal: AbortSignal,
+  ): Promise<CityStage> {
+    const [ground, buildings, props] = await Promise.all([
+      loadGroundView(gl, signal),
+      loadBuildingsView(gl, signal),
+      PropsView.load(parent),
+    ]);
     // Without the photograph the city simply ends in the haze.
-    const far = await FarView.load(gl, parent, ground.options.apron, ground.photo, props, buildings.night).catch((cause: unknown) => {
-      console.error(cause);
-      return null;
-    });
+    const far = await FarView.load(gl, parent, ground.options.apron, ground.photo, props, buildings.night).catch(
+      (cause: unknown) => {
+        console.error(cause);
+        return null;
+      },
+    );
     const plaques = { material: await createPlaqueMaterial(), drawn: 90 };
     const city = new CityStage(parent, gl, ground, buildings, props, far, plaques);
     if (signal.aborted) {
@@ -96,7 +108,11 @@ class CityStage implements Stage {
   /** Every material of the ground and the buildings, so that no cell brings a new shader with it. */
   private async compile(gl: WebGLRenderer, scene: Scene, camera: Camera) {
     const triangle = new BufferGeometry();
-    for (const [name, size] of [["position", 3], ["normal", 3], ["uv", 2]] as const) {
+    for (const [name, size] of [
+      ["position", 3],
+      ["normal", 3],
+      ["uv", 2],
+    ] as const) {
       triangle.setAttribute(name, new BufferAttribute(new Float32Array(3 * size), size));
     }
     const nothing = { ranges: new Uint32Array(2), boxes: new Float32Array(6) };
@@ -147,7 +163,8 @@ class CityStage implements Stage {
       );
     };
     for (const [layer, chunked] of ground) add(chunked, this.ground.options[layer]);
-    for (const kind of ["facade", "solid", "detail", "rail"] as const) add(buildings[kind], this.buildings.options[kind]);
+    for (const kind of ["facade", "solid", "detail", "rail"] as const)
+      add(buildings[kind], this.buildings.options[kind]);
     add(water, this.water);
     add(plaques, this.plaques);
     finish();
@@ -226,7 +243,10 @@ function followPlayer() {
 /** Whether everything around the player is on the screen. */
 export function isSettled(): boolean {
   const [x, , z] = whereabouts();
-  return cells.complete.size > 0 && [...cells.loaded.keys()].every((id) => cells.complete.has(id) || distanceTo(id, x, z) > 0);
+  return (
+    cells.complete.size > 0 &&
+    [...cells.loaded.keys()].every((id) => cells.complete.has(id) || distanceTo(id, x, z) > 0)
+  );
 }
 
 /** The streamed city: ground, buildings, trees and street furniture of the cells around the player. */

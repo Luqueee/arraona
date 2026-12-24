@@ -190,7 +190,8 @@ function pieces(site: Site, self: number, ax: number, az: number, bx: number, bz
         by = k;
         // A terrace may end in a railing, which hides nothing: above this part's eaves, or past a contact too
         // short for the terrace to give it an edge of its own.
-        const railed = (site.shapes[self]!.roof.kind !== "flat" && y > site.shapes[self]!.y1 + 1) || to - from < MIN_PIECE;
+        const railed =
+          (site.shapes[self]!.roof.kind !== "flat" && y > site.shapes[self]!.y1 + 1) || to - from < MIN_PIECE;
         sunk = railed || wallDistance(site.parts[k]!, px, pz) > 3 * TOUCH ? PARAPET : 0;
       }
     }
@@ -199,7 +200,7 @@ function pieces(site: Site, self: number, ax: number, az: number, bx: number, bz
 
   const top = site.shapes[self]!.roof.ridgeY;
   // Slivers first, then neighbours that make no visible difference.
-  for (let i = 0; i < out.length && out.length > 1; ) {
+  for (let i = 0; i < out.length && out.length > 1;) {
     const c = out[i]!;
     const width = c.to - c.from;
     const prev = out[i - 1];
@@ -219,7 +220,7 @@ function pieces(site: Site, self: number, ax: number, az: number, bx: number, bz
     i = Math.max(0, i - 1);
   }
   const sameRef = (k: number) => k >= 0 && site.parts[k]!.ref === site.parts[self]!.ref;
-  for (let i = 1; i < out.length; ) {
+  for (let i = 1; i < out.length;) {
     const a = out[i - 1]!;
     const b = out[i]!;
     const bothHidden = Math.min(a.cover, b.cover) >= top - SAME_COVER;

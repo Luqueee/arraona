@@ -51,5 +51,6 @@ async function load(url: string): Promise<CarMod[]> {
 }
 
 if (typeof window !== "undefined")
-  Promise.all([RACE_CARS_URL, MODS_URL].map((url) => load(url).catch((): CarMod[] => [])))
-    .then(([raceCars, mods]) => useMods.setState({ mods: [...raceCars!, ...mods!], ready: true }));
+  Promise.all([RACE_CARS_URL, MODS_URL].map((url) => load(url).catch((): CarMod[] => []))).then(([raceCars, mods]) =>
+    useMods.setState({ mods: [...raceCars!, ...mods!], ready: true }),
+  );

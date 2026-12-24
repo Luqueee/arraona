@@ -3,7 +3,12 @@ import { distribution, FrameWindow } from "../app/game/frameStats";
 
 test("nearest ranks include the slow tail without inventing empty samples", () => {
   expect(distribution([])).toEqual({ samples: 0, p50: null, p95: null, p99: null });
-  expect(distribution(Array.from({ length: 100 }, (_, i) => 100 - i))).toEqual({ samples: 100, p50: 50, p95: 95, p99: 99 });
+  expect(distribution(Array.from({ length: 100 }, (_, i) => 100 - i))).toEqual({
+    samples: 100,
+    p50: 50,
+    p95: 95,
+    p99: 99,
+  });
 });
 
 test("the first timestamp and exactly one 60 Hz interval are not slow frames", () => {

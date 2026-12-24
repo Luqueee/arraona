@@ -1,8 +1,8 @@
 import type RapierModule from "@dimforge/rapier3d-compat";
 import { CAR } from "../contracts";
 import type { CarSize } from "../contracts";
-import { GROUPS } from "./colliders";
-import type { Rapier } from "./colliders";
+import { GROUPS } from "./physics/colliders";
+import type { Rapier } from "./physics/colliders";
 
 /** The simple body of every car that nobody plays: a box that yaws and slides, for traffic and for parked cars. */
 
@@ -67,7 +67,14 @@ export function outlinesMeet(dx: number, dz: number, heading: number, otherHeadi
 
 /** Whether two car outlines `d` apart leave a gap along the axis `a` of one of them, `own` long; `f` and `other` are the second. */
 function separated(
-  dx: number, dz: number, ax: number, az: number, own: number, fx: number, fz: number, other: CarSize,
+  dx: number,
+  dz: number,
+  ax: number,
+  az: number,
+  own: number,
+  fx: number,
+  fz: number,
+  other: CarSize,
 ): boolean {
   const reach = Math.abs(ax * fx + az * fz) * other.length + Math.abs(ax * -fz + az * fx) * other.width;
   return Math.abs(dx * ax + dz * az) > (own + reach) / 2 + CLEARANCE;

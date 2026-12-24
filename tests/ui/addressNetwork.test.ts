@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { network } from "tinfra";
-import { addressLoader, searchAddress } from "../../app/ui/addresses";
+import { addressLoader, searchAddress } from "../../app/ui/map/addresses";
 import type { AddressFile } from "../../app/game/contracts";
 
 test("address search recovers on retry after a failed or lost map download", async () => {

@@ -82,10 +82,17 @@ function draw(c: Context, kind: SymbolKind): void {
       // A triangle that points at the reader, with its middle empty.
       const [w, l] = [width / 2, length / 2];
       c.beginPath();
-      for (const [k, back] of [[1, 0], [0.62, 1]] as const) {
+      for (const [k, back] of [
+        [1, 0],
+        [0.62, 1],
+      ] as const) {
         const [x, y] = [w * k, l * k];
         const shift = back ? -l * 0.13 : 0;
-        const points = [[-x, -y + shift], [x, -y + shift], [0, y + shift]] as const;
+        const points = [
+          [-x, -y + shift],
+          [x, -y + shift],
+          [0, y + shift],
+        ] as const;
         for (const [i, p] of (back ? points.toReversed() : points).entries()) c[i ? "lineTo" : "moveTo"](p[0], p[1]);
         c.closePath();
       }

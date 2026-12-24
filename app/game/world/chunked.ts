@@ -53,7 +53,9 @@ function join<T extends Buffer>(arrays: T[]): T {
 }
 
 /** Puts parts with the same attributes, positions first, into one set of buffers, a piece for each. */
-export function chunk(parts: { attributes: { name: string; array: Buffer; size: number }[]; indices: Uint32Array }[]): Chunked {
+export function chunk(
+  parts: { attributes: { name: string; array: Buffer; size: number }[]; indices: Uint32Array }[],
+): Chunked {
   const index = new Uint32Array(parts.reduce((sum, p) => sum + p.indices.length, 0));
   const ranges = new Uint32Array(parts.length * 2);
   const boxes = new Float32Array(parts.length * 6);

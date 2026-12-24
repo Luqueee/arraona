@@ -3,14 +3,14 @@ import type { DrivingEvent } from "../game/contracts";
 import { readRecord } from "../game/player/records";
 import { useGame } from "../game/state";
 import { useCells } from "../game/world/cells";
-import type { View } from "./cityMap";
+import type { View } from "./map/cityMap";
 import { formatLength, formatTime, MEDAL_NAMES, MEDALS, medalFor } from "./events";
-import { cellsIn, drawPlan, onTile } from "./mapClient";
-import { drawNames, type Names, requestNames } from "./mapNames";
-import { PLAYER, ROUTE, themeAt } from "./mapTheme";
+import { cellsIn, drawPlan, onTile } from "./map/mapClient";
+import { drawNames, type Names, requestNames } from "./map/mapNames";
+import { PLAYER, ROUTE, themeAt } from "./map/mapTheme";
 import { buildMarks, buildRoute, drawMark, strokeRoute } from "./marks";
-import { Prompt } from "./PadGlyph";
-import { Spool } from "./Spool";
+import { Prompt } from "./pad/PadGlyph";
+import { Spool } from "./hud/Spool";
 
 const KINDS: { kind: DrivingEvent["kind"]; title: string }[] = [
   { kind: "circuit", title: "Circuitos" },
@@ -58,7 +58,14 @@ function RouteMap({ event }: { event: DrivingEvent }) {
       const reachX = width / 2 / scale;
       const reachZ = height / 2 / scale;
       const cells = cellsIn(view.x - reachX, view.z - reachZ, view.x + reachX, view.z + reachZ);
-      const about = { cells, theme: theme.id, scale: scale * dpr, fontPx: 0.72 * remPx * dpr, route: route.points, buildings: false };
+      const about = {
+        cells,
+        theme: theme.id,
+        scale: scale * dpr,
+        fontPx: 0.72 * remPx * dpr,
+        route: route.points,
+        buildings: false,
+      };
       requestNames(about).then(
         (placed) => {
           if (!current || view.scale !== scale) {
@@ -112,7 +119,9 @@ function RouteMap({ event }: { event: DrivingEvent }) {
     };
   }, [event, theme]);
 
-  return <canvas ref={canvas} className="route-map" role="img" aria-label={`Recorrido de ${event.name} sobre el plano`} />;
+  return (
+    <canvas ref={canvas} className="route-map" role="img" aria-label={`Recorrido de ${event.name} sobre el plano`} />
+  );
 }
 
 export function Trials({ onStart }: { onStart: (eventId: string) => void }) {

@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { type CellId, type Deck, type DrivingEvent, HALF, type Water, cellAt, cellCentre } from "../contracts";
-import type { CellPhysics } from "../player/cellPhysics";
+import type { CellPhysics } from "../player/physics/cellPhysics";
 import type { TrafficSource } from "../traffic/source";
 import { type FarTerrain, farHeight } from "./far/build";
 import { DeckHeights } from "./decks";
@@ -105,7 +105,11 @@ export const heldCells = (): Iterable<CellId> => holds.keys();
 export function addCell(id: CellId, parts: Omit<LoadedCell, "id" | "x" | "z">): LoadedCell {
   const cell: LoadedCell = { id, ...cellCentre(id), ...parts };
   loaded.set(id, cell);
-  if (cell.decks.length > 0) decks.set(id, cell.decks.map((deck) => new DeckHeights(deck, cell.x, cell.z)));
+  if (cell.decks.length > 0)
+    decks.set(
+      id,
+      cell.decks.map((deck) => new DeckHeights(deck, cell.x, cell.z)),
+    );
   for (const listener of listeners) listener.arrive(cell);
   arrivals.get(id)?.resolve();
   arrivals.delete(id);

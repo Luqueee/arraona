@@ -46,7 +46,15 @@ export class Regions {
     return this.count++;
   }
 
-  addBorder(from: number, to: number, left: number, right: number, leftClass: number, rightClass: number, length: number): void {
+  addBorder(
+    from: number,
+    to: number,
+    left: number,
+    right: number,
+    leftClass: number,
+    rightClass: number,
+    length: number,
+  ): void {
     const k = this.borderCount++;
     if (k === this.lengths.length) {
       const borders = new Int32Array(this.borders.length * 2);

@@ -24,8 +24,15 @@ function sides(ring: Ring, part: BuildingPart): Span[] {
   for (let i = 0; i < ring.length; i += 2) {
     const j = (i + 2) % ring.length;
     const edge = ring === part.ring ? part.edges[i / 2] : undefined;
-    result.push({ ax: ring[i]!, az: ring[i + 1]!, bx: ring[j]!, bz: ring[j + 1]!,
-      k: edge?.k ?? "court", lo: edge?.lo ?? part.y0, openings: [] });
+    result.push({
+      ax: ring[i]!,
+      az: ring[i + 1]!,
+      bx: ring[j]!,
+      bz: ring[j + 1]!,
+      k: edge?.k ?? "court",
+      lo: edge?.lo ?? part.y0,
+      openings: [],
+    });
   }
   return result;
 }
@@ -61,8 +68,13 @@ function divide(span: Span, inside: boolean): Side[] {
   const emit = (start: number, end: number, opening?: number) => {
     if (end - start <= epsilon) return;
     result.push({
-      ax: ax + dx * start, az: az + dz * start, bx: ax + dx * end, bz: az + dz * end,
-      k, lo: Math.max(lo, opening ?? lo), opening,
+      ax: ax + dx * start,
+      az: az + dz * start,
+      bx: ax + dx * end,
+      bz: az + dz * end,
+      k,
+      lo: Math.max(lo, opening ?? lo),
+      opening,
     });
   };
   let t = 0;
@@ -111,5 +123,10 @@ export function passagePlan(part: BuildingPart) {
       ceilings.push([a.x, ceiling, a.y, second.x, ceiling, second.y, third.x, ceiling, third.y]);
     }
   }
-  return { edges: outside.flatMap((edge) => divide(edge, false)), holes: courts.flatMap((edge) => divide(edge, false)), liners, ceilings };
+  return {
+    edges: outside.flatMap((edge) => divide(edge, false)),
+    holes: courts.flatMap((edge) => divide(edge, false)),
+    liners,
+    ceilings,
+  };
 }

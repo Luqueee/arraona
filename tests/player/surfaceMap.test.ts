@@ -3,11 +3,15 @@ import { rasterSurfaces, SurfaceMap } from "../../app/game/player/surfaceMap";
 
 test("paving material alone cannot lead a pedestrian into a road or a courtyard", () => {
   const map = new SurfaceMap();
-  map.set(0, 0, rasterSurfaces([
-    { kind: "sidewalk", material: "stone", ring: [0, 0, 10, 0, 10, 10, 0, 10], holes: [[2, 2, 4, 2, 4, 4, 2, 4]] },
-    { kind: "court", material: "stone", ring: [2, 2, 4, 2, 4, 4, 2, 4], holes: [] },
-    { kind: "road", material: "stone", ring: [-5, 0, 0, 0, 0, 10, -5, 10], holes: [] },
-  ]));
+  map.set(
+    0,
+    0,
+    rasterSurfaces([
+      { kind: "sidewalk", material: "stone", ring: [0, 0, 10, 0, 10, 10, 0, 10], holes: [[2, 2, 4, 2, 4, 4, 2, 4]] },
+      { kind: "court", material: "stone", ring: [2, 2, 4, 2, 4, 4, 2, 4], holes: [] },
+      { kind: "road", material: "stone", ring: [-5, 0, 0, 0, 0, 10, -5, 10], holes: [] },
+    ]),
+  );
   expect(map.walkable(1, 3)).toBe(true);
   expect(map.walkable(3, 3)).toBe(false);
   expect(map.walkable(-1, 3)).toBe(false);

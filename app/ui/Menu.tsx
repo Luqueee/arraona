@@ -4,7 +4,8 @@ import { CarScreen } from "./CarScreen";
 import { Controls } from "./Controls";
 import { Credits } from "./Credits";
 import { Dialog } from "./Dialog";
-import { Prompt } from "./PadGlyph";
+import { DriverProfile } from "./DriverProfile";
+import { Prompt } from "./pad/PadGlyph";
 import { PersonScreen } from "./PersonScreen";
 import { Settings } from "./Settings";
 
@@ -23,6 +24,7 @@ export type MenuItem = Action | Sheet;
 
 export const COMMON_SHEETS: Sheet[] = [
   { label: "Coche", sheet: <CarScreen /> },
+  { label: "Perfil de piloto", sheet: <DriverProfile /> },
   // With one person there is nothing to choose.
   ...(PEOPLE.length > 1 ? [{ label: "Personaje", sheet: <PersonScreen />, layout: "wide" as const }] : []),
   { label: "Ajustes", sheet: <Settings /> },

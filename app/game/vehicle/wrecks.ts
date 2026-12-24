@@ -1,4 +1,14 @@
-import { BufferAttribute, BufferGeometry, Color, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, type MeshStandardMaterial, Vector3 } from "three";
+import {
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  Group,
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Matrix4,
+  type MeshStandardMaterial,
+  Vector3,
+} from "three";
 import { CAR } from "../contracts";
 import { type Blueprint, Bodywork, drawBlueprint, type Knock } from "./bodywork";
 import type { Keep } from "./dents";
@@ -34,11 +44,19 @@ export interface LightModel {
 /** Where glass and lamps are on a light car, whose panes and lenses are only painted on. */
 export function lightBlueprint(geometry: BufferGeometry, axles: readonly [front: number, rear: number]): Blueprint {
   const wheels = [-0.5, 0.5].flatMap((side) => axles.map((z) => ({ x: side * CAR.track, y: CAR.wheelRadius, z })));
-  const keep: Keep = { wheels, wheelRadius: CAR.wheelRadius, halfWheel: 0.11, cabin: { min: [-0.6, 0.25, -0.75], max: [0.6, 1.2, 1.15] } };
+  const keep: Keep = {
+    wheels,
+    wheelRadius: CAR.wheelRadius,
+    halfWheel: 0.11,
+    cabin: { min: [-0.6, 0.25, -0.75], max: [0.6, 1.2, 1.15] },
+  };
   const blueprint = drawBlueprint([{ geometry, stuffOf: () => "skin" }], keep, CAR.width, CAR.length);
   const position = geometry.attributes.position!;
   const normal = geometry.attributes.normal!;
-  const zone = (kind: Blueprint["zones"][number]["kind"], inside: (x: number, y: number, z: number, nx: number, nz: number) => boolean) => {
+  const zone = (
+    kind: Blueprint["zones"][number]["kind"],
+    inside: (x: number, y: number, z: number, nx: number, nz: number) => boolean,
+  ) => {
     const vertices: number[] = [];
     const min = [Infinity, Infinity, Infinity];
     const max = [-Infinity, -Infinity, -Infinity];
@@ -52,7 +70,13 @@ export function lightBlueprint(geometry: BufferGeometry, axles: readonly [front:
       });
     }
     const none = new Uint32Array(0);
-    if (vertices.length > 0) blueprint.zones.push({ kind, min, max, bits: [{ layer: 0, triangles: [], corners: none, vertices: Uint32Array.from(vertices) }] });
+    if (vertices.length > 0)
+      blueprint.zones.push({
+        kind,
+        min,
+        max,
+        bits: [{ layer: 0, triangles: [], corners: none, vertices: Uint32Array.from(vertices) }],
+      });
   };
   const waist = 0.93;
   zone("windscreen", (_x, y, z, nx, nz) => y > waist && z < 0.2 && nz < -0.3 && Math.abs(nx) < 0.65);
@@ -111,7 +135,11 @@ export class Wreck {
     const uv = this.geometry.attributes.uv as BufferAttribute;
     (uv.array as Float32Array).set(geometry.attributes.uv!.array);
     uv.needsUpdate = true;
-    this.bodywork.adopt(blueprint, [geometry.attributes.position!.array as Float32Array], [geometry.attributes.normal!.array as Float32Array]);
+    this.bodywork.adopt(
+      blueprint,
+      [geometry.attributes.position!.array as Float32Array],
+      [geometry.attributes.normal!.array as Float32Array],
+    );
     for (const mesh of [this.mesh, ...(this.bodywork.fallen.children as InstancedMesh[])]) {
       mesh.material = material;
       mesh.setColorAt(0, owner.color);

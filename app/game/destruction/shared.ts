@@ -11,7 +11,7 @@ const listeners = new Set<(damage: StreetDamage) => void>();
 
 function remember(damage: StreetDamage) {
   let cell = cells.get(damage.cell);
-  if (!cell) cells.set(damage.cell, cell = new Map());
+  if (!cell) cells.set(damage.cell, (cell = new Map()));
   const previous = cell.get(damage.prop);
   if (previous && previous.stage >= damage.stage) return;
   cell.set(damage.prop, damage);

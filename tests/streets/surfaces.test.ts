@@ -21,6 +21,8 @@ test("a tiny tip crossing the border is collapsed before either cell cuts it", (
   const own = cutTo([surface!], { x0: -500, x1: 500, z0: -500, z1: 500 });
   const neighbour = cutTo([surface!], { x0: -1500, x1: -500, z0: -500, z1: 500 });
   expect(own.flatMap(withoutCrumbs)).toHaveLength(0);
-  const border = neighbour.flatMap((s) => s.ring.flatMap((v, i) => i % 2 === 0 && v === -500 ? [s.ring[i + 1]!] : []));
+  const border = neighbour.flatMap((s) =>
+    s.ring.flatMap((v, i) => (i % 2 === 0 && v === -500 ? [s.ring[i + 1]!] : [])),
+  );
   expect(new Set(border).size).toBeLessThanOrEqual(1);
 });

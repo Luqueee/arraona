@@ -1,5 +1,14 @@
 import { ShapeUtils, Vector2 } from "three";
-import { CHUNKS, KERB, chunkIndex, sampleTerrain, type BuildingPart, type Ring, type StreetsFile, type Terrain } from "../../contracts";
+import {
+  CHUNKS,
+  KERB,
+  chunkIndex,
+  sampleTerrain,
+  type BuildingPart,
+  type Ring,
+  type StreetsFile,
+  type Terrain,
+} from "../../contracts";
 import type { Chunked } from "../chunked";
 import { addDeck } from "../decks";
 import { addFence } from "../fences";
@@ -61,7 +70,14 @@ function edgesOf(part: BuildingPart): Edge[] {
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     const edge = edges[i]!;
-    const next: Edge = { ax: ring[i * 2]!, az: ring[i * 2 + 1]!, bx: ring[j * 2]!, bz: ring[j * 2 + 1]!, k: edge.k, lo: edge.lo };
+    const next: Edge = {
+      ax: ring[i * 2]!,
+      az: ring[i * 2 + 1]!,
+      bx: ring[j * 2]!,
+      bz: ring[j * 2 + 1]!,
+      k: edge.k,
+      lo: edge.lo,
+    };
     const last = out[out.length - 1];
     if (last && joins(last, next)) {
       (last.passed ??= []).push(last.bx, last.bz);
@@ -84,7 +100,8 @@ function edgesOf(part: BuildingPart): Edge[] {
 function joins(a: Edge, b: Edge) {
   if (a.k !== b.k || Math.abs(a.lo - b.lo) > 0.35) return false;
   const length = Math.hypot(b.bx - a.ax, b.bz - a.az);
-  const strays = (x: number, z: number) => Math.abs((x - a.ax) * (b.bz - a.az) - (z - a.az) * (b.bx - a.ax)) > OFF_LINE * length;
+  const strays = (x: number, z: number) =>
+    Math.abs((x - a.ax) * (b.bz - a.az) - (z - a.az) * (b.bx - a.ax)) > OFF_LINE * length;
   if (strays(a.bx, a.bz)) return false;
   if (a.passed) for (let i = 0; i < a.passed.length; i += 2) if (strays(a.passed[i]!, a.passed[i + 1]!)) return false;
   if (b.passed) for (let i = 0; i < b.passed.length; i += 2) if (strays(b.passed[i]!, b.passed[i + 1]!)) return false;
@@ -149,7 +166,8 @@ function roofSurface(part: BuildingPart, pitched: boolean, factory: boolean): nu
   const red = (color >> 16) & 255;
   const blue = color & 255;
   const reddish = red > blue * 1.22;
-  if (pitched) return factory && !reddish ? pack(color, LAYER.metal) : pack(mixColor(color, 0xa35e3a, 0.55), LAYER.tile);
+  if (pitched)
+    return factory && !reddish ? pack(color, LAYER.metal) : pack(mixColor(color, 0xa35e3a, 0.55), LAYER.tile);
   return reddish ? pack(mixColor(color, 0x9a5b42, 0.35), LAYER.paving) : pack(color, LAYER.concrete);
 }
 
@@ -238,9 +256,24 @@ function addRoof(out: SolidWriter, part: BuildingPart, shape: RoofShape, color: 
 function addEaves(out: SolidWriter, f: Frame, y: number, slope: number, color: number, depth: number, soffit: number) {
   const L = f.length;
   const low = y - slope * depth;
-  out.quad(f, [0, low, depth, L, low, depth, L, y + 0.03, 0, 0, y + 0.03, 0], [0, -depth, L, -depth, L, 0, 0, 0], color);
-  out.quad(f, [0, low - 0.1, depth, L, low - 0.1, depth, L, low, depth, 0, low, depth], [0, 0, L, 0, L, 0.1, 0, 0.1], color);
-  out.quad(f, [0, y - 0.09, 0, L, y - 0.09, 0, L, low - 0.1, depth, 0, low - 0.1, depth], [0, 0, L, 0, L, depth, 0, depth], soffit);
+  out.quad(
+    f,
+    [0, low, depth, L, low, depth, L, y + 0.03, 0, 0, y + 0.03, 0],
+    [0, -depth, L, -depth, L, 0, 0, 0],
+    color,
+  );
+  out.quad(
+    f,
+    [0, low - 0.1, depth, L, low - 0.1, depth, L, low, depth, 0, low, depth],
+    [0, 0, L, 0, L, 0.1, 0, 0.1],
+    color,
+  );
+  out.quad(
+    f,
+    [0, y - 0.09, 0, L, y - 0.09, 0, L, low - 0.1, depth, 0, low - 0.1, depth],
+    [0, 0, L, 0, L, depth, 0, depth],
+    soffit,
+  );
 }
 
 function insideRing(ring: Ring, x: number, z: number) {
@@ -292,7 +325,14 @@ const DOOR = pack(0x6d6f6c, LAYER.plain);
 const CHIMNEY_CAP = pack(0x9a5f43, LAYER.plain);
 
 function addRoofClutter(
-  sink: Sink, part: BuildingPart, building: Building, shape: RoofShape, deck: number, area: number, main: Frame, random: () => number,
+  sink: Sink,
+  part: BuildingPart,
+  building: Building,
+  shape: RoofShape,
+  deck: number,
+  area: number,
+  main: Frame,
+  random: () => number,
 ) {
   const { style } = building;
   if (deck - building.base < 5 || style.kind === "church" || style.kind === "tower") return;
@@ -307,7 +347,17 @@ function addRoofClutter(
       const w = 1.3 + random() * 0.4;
       const d = 1.4 + random() * 0.6;
       solid.box(f, -w, w, deck, deck + 2.45, -d, d, style.court, STANDING);
-      solid.box(f, -w - 0.15, w + 0.15, deck + 2.45, deck + 2.6, -d - 0.15, d + 0.15, style.stone, ATTACHED | FACE.back);
+      solid.box(
+        f,
+        -w - 0.15,
+        w + 0.15,
+        deck + 2.45,
+        deck + 2.6,
+        -d - 0.15,
+        d + 0.15,
+        style.stone,
+        ATTACHED | FACE.back,
+      );
       solid.box(f, -0.42, 0.42, deck + 0.05, deck + 2.05, d, d + 0.02, DOOR, FACE.front);
     }
   }
@@ -319,14 +369,32 @@ function addRoofClutter(
     const y = shape.height(spot[0], spot[1]);
     const top = y + 1 + random() * 0.9;
     const w = 0.24 + random() * 0.18;
-    solid.box(f, -w, w, y - 0.4, top, -0.24, 0.24, random() < 0.5 ? style.court : pack(0xa8674a, LAYER.brick), STANDING);
+    solid.box(
+      f,
+      -w,
+      w,
+      y - 0.4,
+      top,
+      -0.24,
+      0.24,
+      random() < 0.5 ? style.court : pack(0xa8674a, LAYER.brick),
+      STANDING,
+    );
     solid.box(f, -w - 0.06, w + 0.06, top, top + 0.07, -0.3, 0.3, CHIMNEY_CAP, ATTACHED | FACE.back);
   }
   if (area > 35 && random() < 0.75) {
     const spot = spotOn(part, 0.8, random);
     if (spot) {
       const turn = random() * Math.PI;
-      const f: Frame = { x: spot[0], z: spot[1], tx: Math.cos(turn), tz: Math.sin(turn), nx: -Math.sin(turn), nz: Math.cos(turn), length: 1 };
+      const f: Frame = {
+        x: spot[0],
+        z: spot[1],
+        tx: Math.cos(turn),
+        tz: Math.sin(turn),
+        nx: -Math.sin(turn),
+        nz: Math.cos(turn),
+        length: 1,
+      };
       const y = shape.height(spot[0], spot[1]);
       const h = 2.6 + random() * 1.4;
       rail.panel(f, -0.62, 0, 0.62, 0, y, h, RAIL.aerial, AERIAL);
@@ -336,7 +404,18 @@ function addRoofClutter(
   if (flat && area > 60 && style.kind !== "factory") {
     for (let i = random() < 0.5 ? 2 : 0; i > 0; i--) {
       const spot = spotOn(part, 0.8, random);
-      if (spot) solid.box(at(spot[0], spot[1]), -0.45, 0.45, deck + 0.12, deck + 0.85, -0.18, 0.18, pack(0xd0cfc8, LAYER.plain), STANDING);
+      if (spot)
+        solid.box(
+          at(spot[0], spot[1]),
+          -0.45,
+          0.45,
+          deck + 0.12,
+          deck + 0.85,
+          -0.18,
+          0.18,
+          pack(0xd0cfc8, LAYER.plain),
+          STANDING,
+        );
     }
   }
 }
@@ -419,18 +498,22 @@ export function addPart(sink: Sink, part: BuildingPart, building: Building, terr
   const landmark = monument(part);
   const flat = part.roof.kind === "flat" || part.roof.ridgeY - part.y1 < 0.15;
   // The measured top of a flat roof is its parapet: the terrace lies behind and below it.
-  const parapet = !site && !landmark && flat && area > 12 && part.y1 - part.y0 > 2.9 ? Math.min(style.parapet, part.y1 - part.y0 - 2.6) : 0;
+  const parapet =
+    !site && !landmark && flat && area > 12 && part.y1 - part.y0 > 2.9
+      ? Math.min(style.parapet, part.y1 - part.y0 - 2.6)
+      : 0;
   const deck = part.y1 - parapet;
   const shape = roofShape(part, deck);
   const plan = part.passages?.length ? passagePlan(part) : null;
   const edges: Edge[] = plan?.edges ?? edgesOf(part);
   const holeEdges: Edge[] = plan?.holes ?? [];
-  if (!plan) for (const h of part.holes) {
-    for (let i = 0; i < h.length; i += 2) {
-      const j = (i + 2) % h.length;
-      holeEdges.push({ ax: h[i]!, az: h[i + 1]!, bx: h[j]!, bz: h[j + 1]!, k: "court", lo: part.y0 });
+  if (!plan)
+    for (const h of part.holes) {
+      for (let i = 0; i < h.length; i += 2) {
+        const j = (i + 2) % h.length;
+        holeEdges.push({ ax: h[i]!, az: h[i + 1]!, bx: h[j]!, bz: h[j + 1]!, k: "court", lo: part.y0 });
+      }
     }
-  }
 
   let main = makeFrame(0, 0, 1, 0);
   let longest = 0;
@@ -475,12 +558,18 @@ export function addPart(sink: Sink, part: BuildingPart, building: Building, terr
     };
     if (site && (flat || site === "sabadell" || site === "bank") && edge.k !== "party") {
       eixWall(site, sink, wall, part.y1);
-      if (!flat) for (let j = 2; j < profile.length; j += 2) {
-        const a = profile[j - 2]!, b = profile[j]!;
-        if (Math.max(profile[j - 1]!, profile[j + 1]!) > part.y1)
-          sink.solid.quad(frame, [a,part.y1,0, b,part.y1,0, b,profile[j+1]!,0, a,profile[j-1]!,0],
-            [a,0,b,0,b,1,a,1], style.court);
-      }
+      if (!flat)
+        for (let j = 2; j < profile.length; j += 2) {
+          const a = profile[j - 2]!,
+            b = profile[j]!;
+          if (Math.max(profile[j - 1]!, profile[j + 1]!) > part.y1)
+            sink.solid.quad(
+              frame,
+              [a, part.y1, 0, b, part.y1, 0, b, profile[j + 1]!, 0, a, profile[j - 1]!, 0],
+              [a, 0, b, 0, b, 1, a, 1],
+              style.court,
+            );
+        }
       return;
     }
     if (landmark && !plan && edge.k !== "party" && monumentWall(landmark, sink, wall, part.y1)) return;
@@ -506,14 +595,25 @@ export function addPart(sink: Sink, part: BuildingPart, building: Building, terr
       if (open) wall.profile[1] = wall.profile[3] = deck;
       walls.street(wall);
       if (open) {
-        sink.rail.panel(frame, 0, -0.1, frame.length, -0.1, deck, parapet, RAIL.balusters, (style.stone & 0xffffff) >>> 0);
+        sink.rail.panel(
+          frame,
+          0,
+          -0.1,
+          frame.length,
+          -0.1,
+          deck,
+          parapet,
+          RAIL.balusters,
+          (style.stone & 0xffffff) >>> 0,
+        );
         sink.solid.box(frame, 0, frame.length, part.y1 - 0.1, part.y1, -0.22, 0.03, style.stone, ATTACHED | FACE.back);
         const posts = Math.max(1, Math.round(frame.length / 2.6));
         for (let k = 0; k <= posts; k++) {
           const u = Math.min(frame.length - 0.16, Math.max(0.16, (frame.length * k) / posts));
           sink.solid.box(frame, u - 0.16, u + 0.16, deck, part.y1, -0.24, 0.05, style.stone, ATTACHED | FACE.back);
         }
-      } else if (!flat && level && frame.length > 1) addEaves(sink.solid, frame, part.y1, slope, surface, 0.4, style.stone);
+      } else if (!flat && level && frame.length > 1)
+        addEaves(sink.solid, frame, part.y1, slope, surface, 0.4, style.stone);
     } else {
       if (open) wall.profile[1] = wall.profile[3] = deck;
       walls.court(wall);

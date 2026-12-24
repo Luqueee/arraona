@@ -50,7 +50,11 @@ export async function loadInk(cacheDir: string): Promise<Uint8Array> {
         url: `${WMS}&bbox=${e},${n},${e + TILE_M},${n + TILE_M}&width=${TILE_PX}&height=${TILE_PX}`,
       });
     }
-  await inParallel(3, tiles.filter((t) => !existsSync(t.path)), (t) => download(t.path, t.url));
+  await inParallel(
+    3,
+    tiles.filter((t) => !existsSync(t.path)),
+    (t) => download(t.path, t.url),
+  );
 
   const key = Bun.hash(`${CLASSES} ${tiles.map((t) => statSync(t.path).size).join()}`).toString(36);
   const decoded = Bun.file(`${cacheDir}/btm/ink-${key}.bin`);

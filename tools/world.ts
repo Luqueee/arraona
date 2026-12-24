@@ -29,7 +29,11 @@ async function run(tool: string, ...args: string[]): Promise<void> {
     stdout: "pipe",
     stderr: "pipe",
   });
-  const [out, err, code] = await Promise.all([new Response(process_.stdout).text(), new Response(process_.stderr).text(), process_.exited]);
+  const [out, err, code] = await Promise.all([
+    new Response(process_.stdout).text(),
+    new Response(process_.stderr).text(),
+    process_.exited,
+  ]);
   const minutes = ((performance.now() - started) / 60000).toFixed(1);
   console.log(`\n[${minutes} min] ${tool} ${args.join(" ")}\n${out}${err}`);
   if (code !== 0) throw new Error(`${tool} ${args.join(" ")} failed: nothing was published`);
@@ -60,12 +64,23 @@ async function verify(cells: CellId[], built: CellId[]): Promise<void> {
 async function publish(): Promise<void> {
   const { cells } = (await Bun.file(`${FOLDER}/cells.json`).json()) as CellsFile;
   const built = (await Bun.file(`${FOLDER}/built.json`).json()) as CellId[];
-  await verify(cells.map((c) => c.id), built);
+  await verify(
+    cells.map((c) => c.id),
+    built,
+  );
   await run("far");
   const before = process.argv.find((a) => a.startsWith("--before="))?.slice(9);
-  if (before && new Date().toTimeString().slice(0, 5) >= before) throw new Error(`It is past ${before}: nothing was published`);
+  if (before && new Date().toTimeString().slice(0, 5) >= before)
+    throw new Error(`It is past ${before}: nothing was published`);
   await mkdir(`${PUBLISHED}/cells`, { recursive: true });
-  for (const name of [...built.map((id) => `cells/${id}`), "events.json", "addresses.json", "far.webp", "far.bin", "cells.json"]) {
+  for (const name of [
+    ...built.map((id) => `cells/${id}`),
+    "events.json",
+    "addresses.json",
+    "far.webp",
+    "far.bin",
+    "cells.json",
+  ]) {
     const [from, to] = [`${FOLDER}/${name}`, `${PUBLISHED}/${name}`];
     await cp(from, `${to}.new`, { recursive: true });
     await rm(to, { recursive: true, force: true });
@@ -73,7 +88,9 @@ async function publish(): Promise<void> {
   }
   const area = (cells.length * (2 * HALF) ** 2) / 1e6;
   const megabytes = cells.reduce((s, c) => s + c.bytes, 0) / 1e6;
-  console.log(`\npublished ${cells.length} cells, ${area} km², ${megabytes.toFixed(1)} MB in ${((performance.now() - started) / 60000).toFixed(1)} min`);
+  console.log(
+    `\npublished ${cells.length} cells, ${area} km², ${megabytes.toFixed(1)} MB in ${((performance.now() - started) / 60000).toFixed(1)} min`,
+  );
 }
 if (process.argv.includes("--publish")) {
   await publish();
@@ -94,7 +111,8 @@ if (!sameGround) {
 }
 // Looked up now: the lines above may have drawn cells that did not exist when this started.
 const cells: CellId[] = [];
-for (const id of CELLS) if ((!only || only.includes(id)) && (await Bun.file(`${cacheOf(id)}/drawing.json`).exists())) cells.push(id);
+for (const id of CELLS)
+  if ((!only || only.includes(id)) && (await Bun.file(`${cacheOf(id)}/drawing.json`).exists())) cells.push(id);
 const missing = CELLS.filter((id) => asked.includes(id) && !cells.includes(id));
 if (missing.length) throw new Error(`Not drawn yet: ${missing.join(", ")}`);
 /** These cells and those that share a side or a corner with them. */
@@ -122,7 +140,8 @@ const buildingsFrom = same?.split("=")[1] ?? PUBLISHED;
 const drawnAgain: CellId[] = [];
 for (const id of built) {
   const before = Bun.file(`${buildingsFrom}/cells/${id}/buildings.json`);
-  if (same && !asked.includes(id) && (await before.exists())) await Bun.write(`${FOLDER}/cells/${id}/buildings.json`, before);
+  if (same && !asked.includes(id) && (await before.exists()))
+    await Bun.write(`${FOLDER}/cells/${id}/buildings.json`, before);
   else drawnAgain.push(id);
 }
 await runEach("buildings", drawnAgain);
@@ -137,7 +156,10 @@ for (const id of built) await run("props", id);
 await run("take-out");
 // One plate or zebra that cannot stay stops no cell: it is taken out, and the log says which.
 await run("check-signs", "--mend");
-const sizes = cells.map((id) => ({ id, bytes: FILES.reduce((sum, name) => sum + Bun.file(`${FOLDER}/cells/${id}/${name}`).size, 0) }));
+const sizes = cells.map((id) => ({
+  id,
+  bytes: FILES.reduce((sum, name) => sum + Bun.file(`${FOLDER}/cells/${id}/${name}`).size, 0),
+}));
 await Bun.write(`${FOLDER}/cells.json`, JSON.stringify({ cells: sizes } satisfies CellsFile));
 for (const id of built) await run("check-walls", id, "--mend");
 await runEach("map", built);

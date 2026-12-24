@@ -79,21 +79,39 @@ export function drawBlueprint(layers: readonly Layer[], keep: Keep, width: numbe
       if (stuff !== "glass" && stuff !== "lamp" && stuff !== "lens") continue;
       const { min, max } = island;
       const front = max[0] - min[0] > width * 0.5 && min[2] + max[2] < 0;
-      zones.push({ kind: stuff === "glass" ? (front ? "windscreen" : "window") : stuff, min, max, bits: [bitsOf(island, index)] });
+      zones.push({
+        kind: stuff === "glass" ? (front ? "windscreen" : "window") : stuff,
+        min,
+        max,
+        bits: [bitsOf(island, index)],
+      });
     }
     const flags = new Uint8Array(position.length / 3);
     for (let v = 0; v < flags.length; v++) if (stuffOf(v) === "under") flags[v] = 1;
     return flags.includes(1) ? flags : null;
   });
   const parts = findParts(skins, others, width, length).map(({ kind, min, max, islands }) => ({
-    kind, min, max, bits: islands.map((island) => bitsOf(island, layers[island.mesh]!.geometry.index!.array)),
+    kind,
+    min,
+    max,
+    bits: islands.map((island) => bitsOf(island, layers[island.mesh]!.geometry.index!.array)),
   }));
-  return { keep, zones, parts, under, skins: layers.map(({ stuffOf }, mesh) => stuffOf !== null && skins.some((skin) => skin.mesh === mesh)) };
+  return {
+    keep,
+    zones,
+    parts,
+    under,
+    skins: layers.map(({ stuffOf }, mesh) => stuffOf !== null && skins.some((skin) => skin.mesh === mesh)),
+  };
 }
 
 /** Distance from a point to a box. */
 function away({ x, y, z }: { x: number; y: number; z: number }, min: readonly number[], max: readonly number[]) {
-  return Math.hypot(Math.max(min[0]! - x, 0, x - max[0]!), Math.max(min[1]! - y, 0, y - max[1]!), Math.max(min[2]! - z, 0, z - max[2]!));
+  return Math.hypot(
+    Math.max(min[0]! - x, 0, x - max[0]!),
+    Math.max(min[1]! - y, 0, y - max[1]!),
+    Math.max(min[2]! - z, 0, z - max[2]!),
+  );
 }
 
 /** A piece on its way to the ground, or lying there. */
@@ -134,7 +152,15 @@ export class Bodywork {
   private readonly pieces: Fallen[];
   private readonly blow: Blow = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 1, radius: 0, flatness: 1, depth: 0 };
   private readonly knocks: Knock[] = Array.from({ length: ROOM }, () => ({
-    x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, radius: 0, flatness: 1, speed: 0,
+    x: 0,
+    y: 0,
+    z: 0,
+    dx: 0,
+    dy: 0,
+    dz: 0,
+    radius: 0,
+    flatness: 1,
+    speed: 0,
   }));
   private waiting = 0;
   /** Next layer that the first knock in the queue has to bend. */
@@ -154,7 +180,16 @@ export class Bodywork {
       const normal = geometry.attributes.normal!.array as Float32Array;
       const hurt = new Uint8Array((position.length / 3) * 4);
       geometry.setAttribute("aHurt", new BufferAttribute(hurt, 4, true));
-      return { rest: position.slice(), restNormal: normal.slice(), position, normal, hurt, behind: null, from: Infinity, to: -1 };
+      return {
+        rest: position.slice(),
+        restNormal: normal.slice(),
+        position,
+        normal,
+        hurt,
+        behind: null,
+        from: Infinity,
+        to: -1,
+      };
     });
     this.pieces = blueprint.parts.flatMap(({ kind, bits }, part) => {
       if (kind === "bonnet") return [];
@@ -166,8 +201,18 @@ export class Bodywork {
         mesh.visible = false;
         this.fallen.add(mesh);
         return {
-          mesh, part, centre: new Vector3(), flat: new Vector3(), thin: 0, rate: 0, bounced: false, resting: true,
-          at: new Vector3(), turn: new Quaternion(), velocity: new Vector3(), axis: new Vector3(1, 0, 0),
+          mesh,
+          part,
+          centre: new Vector3(),
+          flat: new Vector3(),
+          thin: 0,
+          rate: 0,
+          bounced: false,
+          resting: true,
+          at: new Vector3(),
+          turn: new Quaternion(),
+          velocity: new Vector3(),
+          axis: new Vector3(1, 0, 0),
         };
       });
     });
@@ -349,7 +394,10 @@ export class Bodywork {
       const sheet = this.sheets[layer]!;
       seen.clear();
       for (const v of vertices)
-        for (const [array, about] of [[sheet.position, 1], [sheet.normal, 0]] as const) {
+        for (const [array, about] of [
+          [sheet.position, 1],
+          [sheet.normal, 0],
+        ] as const) {
           const a = array[v * 3 + first]! - hinge[first]! * about;
           const b = array[v * 3 + second]! - hinge[second]! * about;
           array[v * 3 + first] = a * cos - b * sin + hinge[first]! * about;
@@ -381,8 +429,14 @@ export class Bodywork {
       if (piece.part !== number) continue;
       piece.at.copy(piece.centre).applyMatrix4(pose);
       piece.turn.setFromRotationMatrix(pose);
-      piece.velocity.set(out * push, 1, away * push).applyQuaternion(piece.turn).addScaledVector(velocity, 0.6);
-      piece.axis.set(away || 0.6, 0, out).normalize().applyQuaternion(piece.turn);
+      piece.velocity
+        .set(out * push, 1, away * push)
+        .applyQuaternion(piece.turn)
+        .addScaledVector(velocity, 0.6);
+      piece.axis
+        .set(away || 0.6, 0, out)
+        .normalize()
+        .applyQuaternion(piece.turn);
       piece.rate = part.kind === "mirror" ? 9 : 2.4;
       piece.bounced = piece.resting = false;
       piece.mesh.visible = true;

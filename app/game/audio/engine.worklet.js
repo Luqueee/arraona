@@ -94,7 +94,7 @@ class EngineProcessor extends AudioWorkletProcessor {
       this.tone += (this.lowOut - this.tone) * openness;
 
       // Second-order shake of an inline four plus a trace of valve gear.
-      this.crank = (this.crank + (this.rpm / 60) / sampleRate) % 1;
+      this.crank = (this.crank + this.rpm / 60 / sampleRate) % 1;
       const shake = Math.sin(TWO_PI * 2 * this.crank) * 0.1 + Math.sin(TWO_PI * 11 * this.crank) * 0.008;
       channel[i] = Math.tanh((this.tone * 1.9 + shake) * (0.75 + 0.55 * this.load));
     }

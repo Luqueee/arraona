@@ -16,7 +16,9 @@ export function MainMenu({ onPlay, onStart }: MainMenuProps) {
       <h1>
         <Wordmark className="wordmark" />
       </h1>
-      <p className="tagline">{onTrack ? "Pista libre · Esc para cambiar de zona." : "Conduce por Sabadell, calle a calle."}</p>
+      <p className="tagline">
+        {onTrack ? "Pista libre · Esc para cambiar de zona." : "Conduce por Sabadell, calle a calle."}
+      </p>
       <nav aria-label="Menú principal">
         <Menu
           items={[

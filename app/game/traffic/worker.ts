@@ -2,9 +2,7 @@ import type { CellId } from "../contracts";
 import { NetworkBuilder, type RoadSource } from "./network";
 
 /** A cell has come, with all the cells of the map, or has gone. */
-export type Order =
-  | { add: CellId; source: RoadSource; known: readonly CellId[] }
-  | { remove: CellId };
+export type Order = { add: CellId; source: RoadSource; known: readonly CellId[] } | { remove: CellId };
 
 let known: ReadonlySet<CellId> = new Set();
 const builder = new NetworkBuilder((id) => known.has(id));

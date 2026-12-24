@@ -74,7 +74,13 @@ export function Wordmark({ className }: { className?: string }) {
         />
         <path d="M373 4C373 -8 368 -16 359 -21M373 4C373 -10 379 -17 389 -19" strokeWidth="5" strokeLinecap="round" />
       </g>
-      <path className="wordmark-thread" d={THREAD_PATH} stroke="var(--weld)" strokeWidth={THREAD} strokeLinecap="butt" />
+      <path
+        className="wordmark-thread"
+        d={THREAD_PATH}
+        stroke="var(--weld)"
+        strokeWidth={THREAD}
+        strokeLinecap="butt"
+      />
     </svg>
   );
 }

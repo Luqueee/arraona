@@ -53,7 +53,12 @@ export function PersonScreen() {
         ))}
       </fieldset>
       <figure className="person-stage">
-        <Canvas camera={{ position: [0, 1.15, 3.9], fov: 32 }} dpr={[1, 2]} aria-hidden="true" onCreated={({ camera }) => camera.lookAt(0, 0.93, 0)}>
+        <Canvas
+          camera={{ position: [0, 1.15, 3.9], fov: 32 }}
+          dpr={[1, 2]}
+          aria-hidden="true"
+          onCreated={({ camera }) => camera.lookAt(0, 0.93, 0)}
+        >
           <hemisphereLight args={["#dfe9f2", "#5b5148", 1.6]} />
           <directionalLight position={[2.5, 3.5, 3]} intensity={2.4} />
           <directionalLight position={[-3, 2.5, -2.5]} intensity={1.2} color="#bcd4ff" />

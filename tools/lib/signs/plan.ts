@@ -3,7 +3,23 @@ import { PLATES, PLATES_PER_POST } from "../../../app/game/signs/plates";
 import { type Approach, driverAt, type Junction, rankOf, type Rule, type Source, zebrasOn } from "./approaches";
 import type { CityData, Reserve } from "./city";
 import type { Seen } from "./evidence";
-import { type Arm, around, beside, type City, isPedestrian, kerbAt, keyOf, moved, mouthOf, pathLength, project, type Projection, type Station, stationAt, turnedBack } from "./map";
+import {
+  type Arm,
+  around,
+  beside,
+  type City,
+  isPedestrian,
+  kerbAt,
+  keyOf,
+  moved,
+  mouthOf,
+  pathLength,
+  project,
+  type Projection,
+  type Station,
+  stationAt,
+  turnedBack,
+} from "./map";
 import { PANEL_POSTS } from "./surveyed";
 
 /** A pole still to be placed: tools/props.ts looks for the exact spot beside this place of the street. */
@@ -31,7 +47,21 @@ export interface Relation {
 
 const RELIABLE: Source[] = ["photo", "osm", "city", "rule"];
 /** Order on a pole, from the top down; what is not here goes last. */
-const ORDER = [/^panel/, /^R-2$/, /^R-1$/, /^R-(10|5|6|203)/, /^P-/, /^S-(2|3)/, /^R-30[234]/, /^R-4/, /^R-301/, /^S-1[13]$/, /^R-30[78]/, /^S-/, /^\+/];
+const ORDER = [
+  /^panel/,
+  /^R-2$/,
+  /^R-1$/,
+  /^R-(10|5|6|203)/,
+  /^P-/,
+  /^S-(2|3)/,
+  /^R-30[234]/,
+  /^R-4/,
+  /^R-301/,
+  /^S-1[13]$/,
+  /^R-30[78]/,
+  /^S-/,
+  /^\+/,
+];
 const orderOf = (code: string): number => {
   const i = ORDER.findIndex((re) => re.test(code));
   return i < 0 ? ORDER.length : i;
@@ -84,7 +114,13 @@ export class Plan {
   ) {}
 
   /** Everything, in the order in which the sources are trusted. */
-  make(seen: Seen[], relations: Relation[], data: CityData, stops: { x: number; z: number; kind: Rule }[], buses: { x: number; z: number }[]): void {
+  make(
+    seen: Seen[],
+    relations: Relation[],
+    data: CityData,
+    stops: { x: number; z: number; kind: Rule }[],
+    buses: { x: number; z: number }[],
+  ): void {
     this.mappedRules(stops);
     this.photographs(seen);
     this.relations(relations);
@@ -101,7 +137,15 @@ export class Plan {
     for (const r of data.reserves) this.reserve(r);
     for (const b of buses) this.busStop(b);
     for (const { x, z, bearing, panel } of PANEL_POSTS)
-      this.free({ code: panel, x, z, fx: Math.sin(radians(bearing)), fz: -Math.cos(radians(bearing)), last: "", images: 0 });
+      this.free({
+        code: panel,
+        x,
+        z,
+        fx: Math.sin(radians(bearing)),
+        fz: -Math.cos(radians(bearing)),
+        last: "",
+        images: 0,
+      });
   }
 
   private note(a: Approach, code: string, source: Source): void {
@@ -116,7 +160,12 @@ export class Plan {
     const [x, z] = [Math.round(p.x * 100) / 100, Math.round(p.z * 100) / 100];
     if (!wall) {
       const near = this.posts.find(
-        (o) => !o.wall && o.side === side && Math.hypot(o.x - x, o.z - z) < SHARED && o.dx * p.dx + o.dz * p.dz > 0.9 && new Set([...o.plates, ...plates]).size <= PLATES_PER_POST,
+        (o) =>
+          !o.wall &&
+          o.side === side &&
+          Math.hypot(o.x - x, o.z - z) < SHARED &&
+          o.dx * p.dx + o.dz * p.dz > 0.9 &&
+          new Set([...o.plates, ...plates]).size <= PLATES_PER_POST,
       );
       // A plate and what is written under it stay together, so only simple ones share a pole.
       if (near && ![...near.plates, ...plates].some((c) => /^(\+|panel|S-17|S-19|chevron|R-101)/.test(c))) {
@@ -126,7 +175,16 @@ export class Plan {
       }
     }
     for (let i = 0; i < plates.length; i += PLATES_PER_POST)
-      this.posts.push({ x, z, dx: p.dx, dz: p.dz, side, plates: plates.slice(i, i + PLATES_PER_POST), source, ...(wall && { wall }) });
+      this.posts.push({
+        x,
+        z,
+        dx: p.dx,
+        dz: p.dz,
+        side,
+        plates: plates.slice(i, i + PLATES_PER_POST),
+        source,
+        ...(wall && { wall }),
+      });
   }
 
   /** Stops and give ways of OpenStreetMap. */
@@ -172,7 +230,8 @@ export class Plan {
       const { a } = best;
       if (s.code === "R-1" || s.code === "R-2") {
         // Both hang under some lights, for when these are out.
-        if (!a.signal && a.rule?.source !== "photo") a.rule = { kind: s.code === "R-2" ? "stop" : "yield", source: "photo" };
+        if (!a.signal && a.rule?.source !== "photo")
+          a.rule = { kind: s.code === "R-2" ? "stop" : "yield", source: "photo" };
         const plates = this.ahead.get(a);
         if (plates?.has(s.code === "R-2" ? "R-1" : "R-2")) {
           if (plates.get(s.code === "R-2" ? "R-1" : "R-2") === "photo") continue;
@@ -199,11 +258,13 @@ export class Plan {
     const [f, t] = [from.edge.way.id, to.edge.way.id];
     // Two arms of one way cannot be told apart by its id: then only the plate says it.
     if (f === t || !this.unique(j, f, t)) return;
-    if (!this.turns.some((o) => o.from === f && o.to === t && o.x === j.x && o.z === j.z)) this.turns.push({ from: f, to: t, x: j.x, z: j.z });
+    if (!this.turns.some((o) => o.from === f && o.to === t && o.x === j.x && o.z === j.z))
+      this.turns.push({ from: f, to: t, x: j.x, z: j.z });
   }
 
   private unique(j: Junction, from: number, to: number): boolean {
-    const ways = (id: number, able: (a: Arm) => boolean) => j.arms.filter((a) => a.edge.way.id === id && able(a)).length;
+    const ways = (id: number, able: (a: Arm) => boolean) =>
+      j.arms.filter((a) => a.edge.way.id === id && able(a)).length;
     return ways(from, (a) => a.arrives) === 1 && ways(to, (a) => a.leaves) <= 1;
   }
 
@@ -218,11 +279,16 @@ export class Plan {
       const a = j?.approaches.find((o) => o.arm.edge.way.id === r.from);
       const to = j?.arms.find((o) => o.edge.way.id === r.to);
       if (!j || !a || !to) {
-        this.notes.push(`turn ${r.restriction} from ${r.from} to ${r.to} at ${r.x.toFixed(0)}, ${r.z.toFixed(0)}: no such junction in the streets`);
+        this.notes.push(
+          `turn ${r.restriction} from ${r.from} to ${r.to} at ${r.x.toFixed(0)}, ${r.z.toFixed(0)}: no such junction in the streets`,
+        );
         continue;
       }
       const only = r.restriction.startsWith("only");
-      if (this.unique(j, r.from, r.to) && !this.turns.some((t) => t.from === r.from && t.to === r.to && t.x === j.x && t.z === j.z))
+      if (
+        this.unique(j, r.from, r.to) &&
+        !this.turns.some((t) => t.from === r.from && t.to === r.to && t.x === j.x && t.z === j.z)
+      )
         this.turns.push({ from: r.from, to: r.to, x: j.x, z: j.z, ...(only && { only: true as const }) });
       if (!to.leaves) continue;
       const way = wayOf(turnBetween(a.arm, to));
@@ -231,7 +297,8 @@ export class Plan {
         : { through: null, left: "R-303", right: "R-302", back: "R-304" }[way];
       const plates = this.ahead.get(a);
       // An arrow that is there already says the same.
-      if (code && ![...(plates?.keys() ?? [])].some((c) => OPEN[c] && !OPEN[c]!.includes(way))) this.note(a, code, "osm");
+      if (code && ![...(plates?.keys() ?? [])].some((c) => OPEN[c] && !OPEN[c]!.includes(way)))
+        this.note(a, code, "osm");
     }
   }
 
@@ -260,12 +327,16 @@ export class Plan {
       const arriving = j.approaches.filter((a) => !a.inner);
       if (j.round || arriving.length < 2 || !arriving.every((a) => a.rule)) continue;
       // Somebody has to go first: the best street, or the plate known least.
-      const first = arriving.toSorted((a, b) => rankOf(b.arm) - rankOf(a.arm) || RELIABLE.indexOf(b.rule!.source) - RELIABLE.indexOf(a.rule!.source))[0]!;
+      const first = arriving.toSorted(
+        (a, b) => rankOf(b.arm) - rankOf(a.arm) || RELIABLE.indexOf(b.rule!.source) - RELIABLE.indexOf(a.rule!.source),
+      )[0]!;
       first.rule = null;
       this.ahead.get(first)?.delete("R-1");
       this.ahead.get(first)?.delete("R-2");
       if (!this.ahead.get(first)?.size) this.ahead.delete(first);
-      this.notes.push(`${first.arm.edge.way.name} at ${j.x.toFixed(0)}, ${j.z.toFixed(0)}: everybody gave way, so it goes first`);
+      this.notes.push(
+        `${first.arm.edge.way.name} at ${j.x.toFixed(0)}, ${j.z.toFixed(0)}: everybody gave way, so it goes first`,
+      );
     }
   }
 
@@ -299,11 +370,16 @@ export class Plan {
           const same = before.some((o) => o.edge.way.maxspeed === way.maxspeed);
           const p = stationAt(arm.path, s);
           if (living && before.some((o) => o.edge.way.highway !== "living_street")) this.put(p, 1, ["S-28"], "osm");
-          else if (way.maxspeed >= 40 && !same && PLATES[`R-301-${way.maxspeed}`]) this.put(p, 1, [`R-301-${way.maxspeed}`], "osm");
+          else if (way.maxspeed >= 40 && !same && PLATES[`R-301-${way.maxspeed}`])
+            this.put(p, 1, [`R-301-${way.maxspeed}`], "osm");
           else if (way.maxspeed === 30 && fastest >= 40) this.put(p, 1, ["S-30"], "osm");
           else if (way.maxspeed === 20 && !living && !same) this.put(p, 1, ["R-301-20"], "osm");
         }
-        if (living && arm.arrives && j.arms.some((o) => o.leaves && o !== arm && o.edge.way.highway !== "living_street"))
+        if (
+          living &&
+          arm.arrives &&
+          j.arms.some((o) => o.leaves && o !== arm && o.edge.way.highway !== "living_street")
+        )
           this.put(turnedBack(stationAt(arm.path, s)), 1, ["S-29"], "osm");
       }
   }
@@ -330,7 +406,9 @@ export class Plan {
         if (way.highway !== "pedestrian" || !way.name || way.width < 3) continue;
         const path = moved(way.path, x, z);
         if (pathLength(path) < 15) continue;
-        for (const line of [path, path.reduceRight<number[]>((out, _, i) => (i % 2 ? out : [...out, path[i]!, path[i + 1]!]), [])]) {
+        const reversed: number[] = [];
+        for (let i = path.length - 2; i >= 0; i -= 2) reversed.push(path[i]!, path[i + 1]!);
+        for (const line of [path, reversed]) {
           const key = keyOf(line[0]!, line[1]!);
           const node = this.city.at.get(key);
           if (!node || done.has(`${key} ${way.name}`)) continue;
@@ -355,7 +433,12 @@ export class Plan {
       const p = project(edge.path, s.x, s.z);
       if (p.d > REACH) continue;
       // A no entry is for those who would come against the traffic: anywhere else it has been taken away since.
-      const readers = s.code !== "R-101" ? [p.station, turnedBack(p.station)].slice(0, edge.way.oneway ? 1 : 2) : edge.way.oneway ? [turnedBack(p.station)] : [];
+      const readers =
+        s.code !== "R-101"
+          ? [p.station, turnedBack(p.station)].slice(0, edge.way.oneway ? 1 : 2)
+          : edge.way.oneway
+            ? [turnedBack(p.station)]
+            : [];
       for (const way of readers) {
         const against = -(way.dx * s.fx + way.dz * s.fz);
         const score = p.d + (1 - against) * 14;
@@ -387,8 +470,12 @@ export class Plan {
       driveway: ["gual"],
     };
     if (r.kind === "raised" || r.kind === "cushion") {
-      const edge = [...this.city.near(station.x, station.z, 1)].find((e) => project(e.path, station.x, station.z).d < 0.5);
-      const zebra = edge && zebrasOn(this.city, edge.path, Infinity).find((c) => Math.hypot(c.crossing.x - r.x, c.crossing.z - r.z) < 9);
+      const edge = [...this.city.near(station.x, station.z, 1)].find(
+        (e) => project(e.path, station.x, station.z).d < 0.5,
+      );
+      const zebra =
+        edge &&
+        zebrasOn(this.city, edge.path, Infinity).find((c) => Math.hypot(c.crossing.x - r.x, c.crossing.z - r.z) < 9);
       const codes = r.kind === "raised" ? ["P-15a", "S-13"] : ["P-15a"];
       const back = zebra ? zebra.crossing.width / 2 + 1.5 : 3;
       const at = zebra ? { ...station, x: zebra.crossing.x, z: zebra.crossing.z } : station;
@@ -414,7 +501,13 @@ export class Plan {
     // Buses open their doors on the right.
     const way = best.oneway || best.p.side >= 0 ? best.p.station : turnedBack(best.p.station);
     // The map and the city's list may both have it, or two lines share it.
-    if (this.posts.some((o) => o.plates.includes("S-19") && Math.hypot(o.x - way.x, o.z - way.z) < 12 && o.dx * way.dx + o.dz * way.dz > 0.7)) return;
+    if (
+      this.posts.some(
+        (o) =>
+          o.plates.includes("S-19") && Math.hypot(o.x - way.x, o.z - way.z) < 12 && o.dx * way.dx + o.dz * way.dz > 0.7,
+      )
+    )
+      return;
     this.put(way, best.oneway && best.p.side < 0 ? -1 : 1, ["S-19"], "osm");
   }
 }

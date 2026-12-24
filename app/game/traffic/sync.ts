@@ -23,7 +23,7 @@ export function syncTraffic(cars: TrafficCar[], simulation: Simulation) {
     if (Math.hypot(frame.x - x, frame.z - z) > RANGE + 20) return;
     peers.set(frame.id, { frame, received: performance.now() });
   });
-  const stopImpacts = listen("traffic:impact", impact => {
+  const stopImpacts = listen("traffic:impact", (impact) => {
     if (impact.leader === id && leader === id) simulation.remoteImpact(impact.slot, impact.car, impact.knock);
   });
 
@@ -34,7 +34,10 @@ export function syncTraffic(cars: TrafficCar[], simulation: Simulation) {
       leader = id;
       if (worldConnected()) {
         for (const [other, peer] of peers) {
-          if (now - peer.received > EXPIRE) { peers.delete(other); continue; }
+          if (now - peer.received > EXPIRE) {
+            peers.delete(other);
+            continue;
+          }
           if (other < leader && Math.hypot(peer.frame.x - x, peer.frame.z - z) <= RANGE) leader = other;
         }
       } else peers.clear();
@@ -61,6 +64,9 @@ export function syncTraffic(cars: TrafficCar[], simulation: Simulation) {
       const [x, , z] = whereabouts();
       sendEvent("traffic:impact", { leader, slot, car, knock, x, z });
     },
-    dispose() { stopFrames(); stopImpacts(); },
+    dispose() {
+      stopFrames();
+      stopImpacts();
+    },
   };
 }

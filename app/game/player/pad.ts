@@ -3,8 +3,24 @@ import { useGame } from "../state";
 
 /** In the order of the standard mapping. Named after the PlayStation pad; other pads have the same places. */
 export const PAD_BUTTONS = [
-  "cross", "circle", "square", "triangle", "l1", "r1", "l2", "r2", "share", "options", "l3", "r3", "up", "down",
-  "left", "right", "ps", "touchpad",
+  "cross",
+  "circle",
+  "square",
+  "triangle",
+  "l1",
+  "r1",
+  "l2",
+  "r2",
+  "share",
+  "options",
+  "l3",
+  "r3",
+  "up",
+  "down",
+  "left",
+  "right",
+  "ps",
+  "touchpad",
 ] as const;
 export type PadButton = (typeof PAD_BUTTONS)[number];
 
@@ -89,7 +105,8 @@ class Reading {
       this.down[i] = down;
       if (!down) this.spent[i] = false;
     }
-    const stickUsed = Math.hypot(this.leftX, this.leftY) > STICK_USED || Math.hypot(this.rightX, this.rightY) > STICK_USED;
+    const stickUsed =
+      Math.hypot(this.leftX, this.leftY) > STICK_USED || Math.hypot(this.rightX, this.rightY) > STICK_USED;
     used ||= stickUsed && !this.stickUsed;
     this.stickUsed = stickUsed;
     return used;

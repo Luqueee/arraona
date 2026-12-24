@@ -35,7 +35,12 @@ async function fetchBitmap(file: string, signal: AbortSignal, flip: boolean): Pr
 }
 
 /** Decodes and uploads one layer per task: the whole array at once would stall a frame for hundreds of milliseconds. */
-async function loadArray(gl: WebGLRenderer, suffix: string, srgb: boolean, signal: AbortSignal): Promise<DataArrayTexture> {
+async function loadArray(
+  gl: WebGLRenderer,
+  suffix: string,
+  srgb: boolean,
+  signal: AbortSignal,
+): Promise<DataArrayTexture> {
   const bitmaps = await Promise.all(LAYERS.map((name) => fetchBitmap(name + suffix, signal, true)));
   const canvas = new OffscreenCanvas(SIZE, SIZE);
   const context = canvas.getContext("2d", { willReadFrequently: true });

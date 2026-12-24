@@ -2,24 +2,24 @@ import type RapierModule from "@dimforge/rapier3d-compat";
 import { PERSON } from "../contracts";
 import type { CellId, DrivingEvent, EventRun, Runtime, TrafficCar } from "../contracts";
 import type { CarSpec } from "./carSpecs";
-import type { CellPhysics } from "./cellPhysics";
+import type { CellPhysics } from "./physics/cellPhysics";
 import { Street } from "../destruction/street";
 import type { Striker } from "../destruction/street";
-import { Contacts } from "./contacts";
-import { GROUPS, headingQuaternion } from "./colliders";
-import type { GroundHeight, Rapier } from "./colliders";
+import { Contacts } from "./physics/contacts";
+import { GROUPS, headingQuaternion } from "./physics/colliders";
+import type { GroundHeight, Rapier } from "./physics/colliders";
 import type { Focus } from "./flight";
 import { EventRunner } from "./eventRunner";
 import type { EventSignal } from "./eventRunner";
-import { ParkedBodies } from "./parkedBodies";
+import { ParkedBodies } from "./physics/parkedBodies";
 import type { EventRecord } from "./records";
-import { StaticWorld } from "./staticWorld";
-import type { MapCell } from "./staticWorld";
+import { StaticWorld } from "./physics/staticWorld";
+import type { MapCell } from "./physics/staticWorld";
 import type { WaterLevel } from "./wading";
 import { StreetIndex } from "./streetIndex";
 import { SurfaceMap } from "./surfaceMap";
-import { TrafficBodies } from "./trafficBodies";
-import type { TrafficControl } from "./trafficBodies";
+import { TrafficBodies } from "./physics/trafficBodies";
+import type { TrafficControl } from "./physics/trafficBodies";
 import { Vehicle } from "./vehicle";
 import { profile, record } from "../profile";
 import type { DriveControls } from "./vehicle";
@@ -52,7 +52,9 @@ const LANDINGS = [0, 3, -3, 6, -6, 9, -9] as const;
 const LANDING_REACH = 12;
 /** Offsets [right, forward] to try when another car does not fit where the last one stood, nearest first, metres. */
 const SWAP_SPOTS = [0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2, 2, -2, 3, -3, 4, -4]
-  .flatMap((right) => [0, 0.3, -0.3, 0.6, -0.6, 1, -1, 1.6, -1.6, 2.5, -2.5, 4, -4].map((ahead) => [right, ahead] as const))
+  .flatMap((right) =>
+    [0, 0.3, -0.3, 0.6, -0.6, 1, -1, 1.6, -1.6, 2.5, -2.5, 4, -4].map((ahead) => [right, ahead] as const),
+  )
   .sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 
 /** One step in so many may hand over a piece of the static world: one per frame, or a few when frames are long. */
@@ -137,8 +139,17 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
  */
 function advanceWorld(w: RapierModule.World) {
   w.physicsPipeline.step(
-    w.gravity, w.integrationParameters, w.islands, w.broadPhase, w.narrowPhase, w.bodies, w.colliders, w.softBodies,
-    w.impulseJoints, w.multibodyJoints, w.ccdSolver,
+    w.gravity,
+    w.integrationParameters,
+    w.islands,
+    w.broadPhase,
+    w.narrowPhase,
+    w.bodies,
+    w.colliders,
+    w.softBodies,
+    w.impulseJoints,
+    w.multibodyJoints,
+    w.ccdSolver,
   );
 }
 
@@ -479,7 +490,13 @@ export class Simulation {
     if (this.ground.isShutIn(x, z) || this.waterLevel(x, z) > height + FORD) return false;
     // Low enough for a bench, high enough for the ground of a steep street.
     const at = { x, y: height + 0.8, z };
-    return !this.physics.intersectionWithShape(at, headingQuaternion(heading), this.footprint, undefined, GROUPS.footprint);
+    return !this.physics.intersectionWithShape(
+      at,
+      headingQuaternion(heading),
+      this.footprint,
+      undefined,
+      GROUPS.footprint,
+    );
   }
 
   /**
@@ -568,14 +585,20 @@ export class Simulation {
       // Nothing may stand between the seat and the spot...
       const inside = { x: car.x + forward.x * along * 0.5, y: car.y + 1, z: car.z + forward.z * along * 0.5 };
       const reach = { x: car.x + dx - inside.x, y: 0, z: car.z + dz - inside.z };
-      const wall = physics.castShape(
-        inside, upright, reach, this.ball, 0, 1, true, undefined, GROUPS.person,
-      );
+      const wall = physics.castShape(inside, upright, reach, this.ball, 0, 1, true, undefined, GROUPS.person);
       if (wall) continue;
       // ...and a person dropped onto it has to land near the car's own level.
       const from = { x: car.x + dx, y: car.y + 0.7 + centreHeight, z: car.z + dz };
       const fall = physics.castShape(
-        from, upright, { x: 0, y: -1, z: 0 }, this.capsule, 0, 2.5, true, undefined, GROUPS.person,
+        from,
+        upright,
+        { x: 0, y: -1, z: 0 },
+        this.capsule,
+        0,
+        2.5,
+        true,
+        undefined,
+        GROUPS.person,
       );
       if (!fall || fall.time_of_impact < 0.3) continue;
       const outward = door === 0 ? vehicle.heading + Math.PI : vehicle.heading - door * (Math.PI / 2);
@@ -660,7 +683,14 @@ export class Simulation {
   private asStriker({ body, size, mass, spec, heading }: Vehicle): Striker {
     if (this.striker?.rigid !== body) {
       this.striker = {
-        body: "player", index: -1, rigid: body, heading, halfWidth: size.width / 2, halfLength: size.length / 2, mass, inertia: spec.inertia.y,
+        body: "player",
+        index: -1,
+        rigid: body,
+        heading,
+        halfWidth: size.width / 2,
+        halfLength: size.length / 2,
+        mass,
+        inertia: spec.inertia.y,
       };
     }
     this.striker.heading = heading;

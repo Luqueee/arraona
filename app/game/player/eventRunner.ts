@@ -97,9 +97,10 @@ export class EventRunner {
     this.splits.push(crossedAt);
     this.level = to.y;
     const reference = this.best?.splits[this.splits.length - 1];
-    run.delta = this.best?.splits.length === event.laps * event.checkpoints.length && reference !== undefined
-      ? crossedAt - reference
-      : null;
+    run.delta =
+      this.best?.splits.length === event.laps * event.checkpoints.length && reference !== undefined
+        ? crossedAt - reference
+        : null;
     const lapDone = run.next === event.checkpoints.length - 1;
     if (lapDone && run.lap >= event.laps) {
       run.time = crossedAt;

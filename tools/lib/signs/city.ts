@@ -7,7 +7,17 @@ import { ORIGIN } from "../../../app/game/contracts";
 type Box = [e0: number, n0: number, e1: number, n1: number];
 
 export type ReserveKind =
-  | "loading" | "disabled" | "blue" | "bus" | "motorbike" | "taxi" | "ambulance" | "driveway" | "dropoff" | "raised" | "cushion";
+  | "loading"
+  | "disabled"
+  | "blue"
+  | "bus"
+  | "motorbike"
+  | "taxi"
+  | "ambulance"
+  | "driveway"
+  | "dropoff"
+  | "raised"
+  | "cushion";
 
 export interface Reserve {
   kind: ReserveKind;

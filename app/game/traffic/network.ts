@@ -1,4 +1,16 @@
-import { CAR, CELL, type CellId, cellAt, cellCentre, type Deck, HALF, type Placed, type Ring, type StreetWay, type Turn } from "../contracts";
+import {
+  CAR,
+  CELL,
+  type CellId,
+  cellAt,
+  cellCentre,
+  type Deck,
+  HALF,
+  type Placed,
+  type Ring,
+  type StreetWay,
+  type Turn,
+} from "../contracts";
 import { RoadMask } from "./raster";
 import type { TrafficSource } from "./source";
 import {

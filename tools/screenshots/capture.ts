@@ -40,9 +40,7 @@ export async function capture(views: View[]) {
       page.on("pageerror", (error) => console.error(error.message));
       await page.goto(address);
       await page.getByText("Conducir", { exact: true }).first().click();
-      await page.waitForFunction(
-        () => window.__arraona?.state().phase === "playing",
-      );
+      await page.waitForFunction(() => window.__arraona?.state().phase === "playing");
       for (const { name, aerial, ...overview } of views) {
         const folder = resolve(root, "assets/buildings", name, "screenshots/game");
         await mkdir(folder, { recursive: true });

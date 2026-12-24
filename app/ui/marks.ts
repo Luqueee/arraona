@@ -1,6 +1,6 @@
 import { CAR, type DrivingEvent, type Ring } from "../game/contracts";
 import { runtime } from "../game/state";
-import { type MapTheme, PLAYER, ROUTE } from "./mapTheme";
+import { type MapTheme, PLAYER, ROUTE } from "./map/mapTheme";
 
 export interface Route {
   event: DrivingEvent;
@@ -55,7 +55,12 @@ export function buildMarks(): Marks {
   // The arms, a cross of 10 by 2.6 turned by an eighth, end where the rotors begin.
   const cross = new Path2D("M-1.3 -5H1.3V-1.3H5V1.3H1.3V5H-1.3V1.3H-5V-1.3H-1.3Z");
   drone.addPath(cross, new DOMMatrix().rotate(45));
-  for (const [x, y] of [[-6, -6], [6, -6], [-6, 6], [6, 6]] as const) {
+  for (const [x, y] of [
+    [-6, -6],
+    [6, -6],
+    [-6, 6],
+    [6, 6],
+  ] as const) {
     drone.moveTo(x + 3.5, y);
     drone.arc(x, y, 3.5, 0, 2 * Math.PI);
   }

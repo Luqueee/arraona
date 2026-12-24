@@ -27,17 +27,32 @@ for (const [file, halfTrack, halfWheelbase, radius, boost] of [
         assert.notEqual(primitive.attributes[attr], undefined, `${file}: ${name} has no ${attr}`);
     }
   }
-  for (const name of ["gear_boot", "gear_knob", "gear_lever", "pedal_clutch", "pedal_clutch_face",
-    "pedal_brake", "pedal_brake_face", "pedal_throttle", "pedal_throttle_face", "needle_speed", "needle_rpm"])
+  for (const name of [
+    "gear_boot",
+    "gear_knob",
+    "gear_lever",
+    "pedal_clutch",
+    "pedal_clutch_face",
+    "pedal_brake",
+    "pedal_brake_face",
+    "pedal_throttle",
+    "pedal_throttle_face",
+    "needle_speed",
+    "needle_rpm",
+  ])
     node(name);
   if (boost) node("needle_boost");
   for (const [corner, x, z] of [
-    ["FL", -halfTrack, -halfWheelbase], ["FR", halfTrack, -halfWheelbase],
-    ["RL", -halfTrack, halfWheelbase], ["RR", halfTrack, halfWheelbase],
+    ["FL", -halfTrack, -halfWheelbase],
+    ["FR", halfTrack, -halfWheelbase],
+    ["RL", -halfTrack, halfWheelbase],
+    ["RR", halfTrack, halfWheelbase],
   ]) {
     const position = node(`wheel_${corner}`).translation;
-    assert(position && [x, radius, z].every((v, i) => Math.abs(v - position[i]) < 0.001),
-      `${file}: incorrect ${corner} wheel position`);
+    assert(
+      position && [x, radius, z].every((v, i) => Math.abs(v - position[i]) < 0.001),
+      `${file}: incorrect ${corner} wheel position`,
+    );
   }
   const materials = (name) => mesh(name).primitives.map((p) => gltf.materials[p.material].name);
   for (const name of ["paint", "lamp_brake"]) assert(materials("body").includes(name), `${file}: missing ${name}`);

@@ -1,5 +1,6 @@
 import { createReadStream, existsSync } from "node:fs";
 import { reactRouter } from "@react-router/dev/vite";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, type Plugin } from "vite";
 
 /** Serves cars added on this machine, as tools/play.ts does. They stay out of every build. */
@@ -20,7 +21,7 @@ const mods: Plugin = {
 };
 
 export default defineConfig({
-  plugins: [mods, reactRouter()],
+  plugins: [mods, tailwindcss(), reactRouter()],
   resolve: { tsconfigPaths: true },
   // One three instance: postprocessing, n8ao and fiber must share the patched ShaderChunk.
   optimizeDeps: { include: ["three", "@react-three/fiber", "postprocessing", "n8ao"] },

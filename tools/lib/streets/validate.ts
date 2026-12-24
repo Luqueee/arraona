@@ -28,7 +28,8 @@ export function kerbDeviations(file: Pick<StreetsFile, "surfaces" | "ways">, dri
   const hit = (x: number, z: number, dx: number, dz: number): number => {
     let best = Infinity;
     const near = new Set<number>();
-    for (let gx = -1; gx <= 1; gx++) for (let gz = -1; gz <= 1; gz++) for (const id of grid.get(key(x + gx * 10, z + gz * 10)) ?? []) near.add(id);
+    for (let gx = -1; gx <= 1; gx++)
+      for (let gz = -1; gz <= 1; gz++) for (const id of grid.get(key(x + gx * 10, z + gz * 10)) ?? []) near.add(id);
     for (const id of near) {
       const [ax, az, bx, bz] = segments[id]!;
       const ex = bx - ax;
@@ -75,7 +76,10 @@ export interface Conflict {
 }
 
 /** Spots between junctions where a lane at full width would mount a kerb or meet a parked car. */
-export function laneConflicts(file: Pick<StreetsFile, "surfaces" | "ways" | "parking" | "decks">, drivable: RegExp): Conflict[] {
+export function laneConflicts(
+  file: Pick<StreetsFile, "surfaces" | "ways" | "parking" | "decks">,
+  drivable: RegExp,
+): Conflict[] {
   const free = new Uint8Array(GRID * GRID);
   for (const s of file.surfaces) if (s.kind === "road") fillRings([s.ring, ...s.holes], (i) => (free[i] = 1));
   const carriageways = (file.decks ?? []).filter((d) => !d.foot).map(carriagewayOf);
@@ -104,7 +108,8 @@ export function laneConflicts(file: Pick<StreetsFile, "surfaces" | "ways" | "par
     const half = Math.min(w.width, w.lanes * 3.2) / 2 - 0.1;
     let last = -Infinity;
     let total = 0;
-    for (let i = 0; i + 3 < w.path.length; i += 2) total += Math.hypot(w.path[i + 2]! - w.path[i]!, w.path[i + 3]! - w.path[i + 1]!);
+    for (let i = 0; i + 3 < w.path.length; i += 2)
+      total += Math.hypot(w.path[i + 2]! - w.path[i]!, w.path[i + 3]! - w.path[i + 1]!);
     let travelled = 0;
     for (let i = 0; i + 3 < w.path.length; i += 2) {
       const [ax, az, bx, bz] = w.path.slice(i, i + 4) as [number, number, number, number];
@@ -133,7 +138,11 @@ export function laneConflicts(file: Pick<StreetsFile, "surfaces" | "ways" | "par
 
 const TOTAL = (2 * HALF) ** 2;
 
-export function validate(file: StreetsFile, buildings: Region, drivable: RegExp): { errors: string[]; summary: string } {
+export function validate(
+  file: StreetsFile,
+  buildings: Region,
+  drivable: RegExp,
+): { errors: string[]; summary: string } {
   const errors: string[] = [];
   const { surfaces } = file;
 
@@ -198,8 +207,10 @@ export function validate(file: StreetsFile, buildings: Region, drivable: RegExp)
   }
   // Those of a neighbour that reach into the cell are checked there.
   for (const c of file.crossings)
-    if (Math.max(Math.abs(c.x), Math.abs(c.z)) < HALF && !onRoad(c.x, c.z)) errors.push(`crossing off the road at ${c.x}, ${c.z}`);
-  for (const p of file.parking) if (Math.abs(p.x) > HALF || Math.abs(p.z) > HALF) errors.push("parking outside the square");
+    if (Math.max(Math.abs(c.x), Math.abs(c.z)) < HALF && !onRoad(c.x, c.z))
+      errors.push(`crossing off the road at ${c.x}, ${c.z}`);
+  for (const p of file.parking)
+    if (Math.abs(p.x) > HALF || Math.abs(p.z) > HALF) errors.push("parking outside the square");
 
   const wobble = kerbDeviations(file, drivable);
   const p95 = wobble[Math.floor(wobble.length * 0.95)] ?? 0;
@@ -218,7 +229,12 @@ export function validate(file: StreetsFile, buildings: Region, drivable: RegExp)
     return roads.some((s) => [s.ring, ...s.holes].some((r) => ringDistance(r, x, z) < 0.5));
   });
   if (painted.length)
-    errors.push(`${painted.length} lines painted on a kerb, at ${painted.map((m) => `(${m.path.join(", ")})`).slice(0, 4).join("; ")}`);
+    errors.push(
+      `${painted.length} lines painted on a kerb, at ${painted
+        .map((m) => `(${m.path.join(", ")})`)
+        .slice(0, 4)
+        .join("; ")}`,
+    );
 
   const kinds = new Map<SurfaceKind, { n: number; a: number }>();
   surfaces.forEach((s: Surface, i) => {

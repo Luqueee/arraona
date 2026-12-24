@@ -3,15 +3,15 @@ import { onTrack } from "~/game/mode";
 import { useCells } from "~/game/world/cells";
 import { useGame } from "~/game/state";
 import { closeMap, follow, openMap } from "~/game/world/stream";
-import { Hud } from "~/ui/Hud";
-import { LoadingScreen } from "~/ui/LoadingScreen";
+import { Hud } from "~/ui/hud/Hud";
+import { LoadingScreen } from "~/ui/hud/LoadingScreen";
 import { MainMenu } from "~/ui/MainMenu";
-import { Minimap } from "~/ui/Minimap";
-import { Navigation } from "~/ui/Navigation";
-import { PadLayer } from "~/ui/PadLayer";
+import { Minimap } from "~/ui/map/Minimap";
+import { Navigation } from "~/ui/map/Navigation";
+import { PadLayer } from "~/ui/pad/PadLayer";
 import { PauseMenu } from "~/ui/PauseMenu";
-import { Radio } from "~/ui/Radio";
-import { Results } from "~/ui/Results";
+import { Radio } from "~/ui/hud/Radio";
+import { Results } from "~/ui/hud/Results";
 import { startEvent } from "~/ui/events";
 
 const GameCanvas = lazy(() => import("~/game/GameCanvas"));
@@ -54,7 +54,7 @@ export default function Play() {
       </>
     );
   return (
-    <main className="stage">
+    <main className="fixed inset-0">
       <Suspense fallback={<LoadingScreen />}>
         <GameCanvas />
       </Suspense>
@@ -65,9 +65,7 @@ export default function Play() {
       <Radio />
       {!onTrack && <Results />}
       {phase === "loading" && <LoadingScreen />}
-      {phase === "menu" && (
-        <MainMenu onPlay={() => useGame.setState({ phase: "playing" })} onStart={startEvent} />
-      )}
+      {phase === "menu" && <MainMenu onPlay={() => useGame.setState({ phase: "playing" })} onStart={startEvent} />}
       {phase === "paused" && (
         <PauseMenu
           onResume={() => useGame.setState({ phase: "playing" })}

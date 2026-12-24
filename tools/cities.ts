@@ -59,6 +59,19 @@ const cities = places
 
 const json = JSON.stringify(cities);
 await Bun.write("public/world/cities.json", json);
-console.log(`${cities.length} cities, ${Math.round(json.length / 1000)} kB, ${Math.round(Bun.gzipSync(json).length / 1000)} kB compressed`);
-for (const name of ["Londres", "Múnich", "München", "Lyon", "Tokio", "Sabadell", "Sevilla", "Nueva York", "París", "Roma"])
+console.log(
+  `${cities.length} cities, ${Math.round(json.length / 1000)} kB, ${Math.round(Bun.gzipSync(json).length / 1000)} kB compressed`,
+);
+for (const name of [
+  "Londres",
+  "Múnich",
+  "München",
+  "Lyon",
+  "Tokio",
+  "Sabadell",
+  "Sevilla",
+  "Nueva York",
+  "París",
+  "Roma",
+])
   console.log(name, JSON.stringify(cities.find((city) => city.includes(name))));

@@ -56,7 +56,13 @@ function roadsOf(streets: StreetsFile): Roads {
   return roads;
 }
 
-export function checkEvent(event: DrivingEvent, line: Line, streets: StreetsFile, around: Surroundings, spread: number): string[] {
+export function checkEvent(
+  event: DrivingEvent,
+  line: Line,
+  streets: StreetsFile,
+  around: Surroundings,
+  spread: number,
+): string[] {
   const errors: string[] = [];
   const roads = roadsOf(streets);
   const { path } = event;
@@ -76,8 +82,12 @@ export function checkEvent(event: DrivingEvent, line: Line, streets: StreetsFile
     const [tx, tz] = [(bx - ax) / l, (bz - az) / l];
     for (const t of [0, 0.5]) {
       // The path has a point every two metres of a smooth line: between them it follows the bend, not the chord.
-      const [h, k] = [line.closed ? (i - 1 + count) % count : Math.max(0, i - 1), line.closed ? (i + 2) % count : Math.min(count - 1, i + 2)];
-      const between = (a: number, b: number, o: 0 | 1) => (t ? (9 * (a + b) - path[2 * h + o]! - path[2 * k + o]!) / 16 : a);
+      const [h, k] = [
+        line.closed ? (i - 1 + count) % count : Math.max(0, i - 1),
+        line.closed ? (i + 2) % count : Math.min(count - 1, i + 2),
+      ];
+      const between = (a: number, b: number, o: 0 | 1) =>
+        t ? (9 * (a + b) - path[2 * h + o]! - path[2 * k + o]!) / 16 : a;
       const [x, z] = [between(ax, bx, 0), between(az, bz, 1)];
       if (!roads.polygons.some((p) => inPolygon(p, x, z))) offRoad++;
       for (const e of roads.edges.query({ x0: x - 2, z0: z - 2, x1: x + 2, z1: z + 2 })) {
@@ -94,7 +104,11 @@ export function checkEvent(event: DrivingEvent, line: Line, streets: StreetsFile
     const near = [...roads.ways.query({ x0: ax - 9, z0: az - 9, x1: ax + 9, z1: az + 9 })]
       .map((w) => {
         const wl = Math.hypot(w.bx - w.ax, w.bz - w.az);
-        return { w, d: segmentDistance(ax, az, w.ax, w.az, w.bx, w.bz), along: ((w.bx - w.ax) * tx + (w.bz - w.az) * tz) / wl };
+        return {
+          w,
+          d: segmentDistance(ax, az, w.ax, w.az, w.bx, w.bz),
+          along: ((w.bx - w.ax) * tx + (w.bz - w.az) * tz) / wl,
+        };
       })
       .filter((c) => c.d < 8)
       .sort((a, b) => a.d - b.d);
@@ -123,22 +137,26 @@ export function checkEvent(event: DrivingEvent, line: Line, streets: StreetsFile
   const { start, checkpoints } = event;
   if (!around.standing(start)) errors.push("the start is not clear");
   const first = path.slice(0, 2) as [number, number];
-  if (Math.abs(Math.hypot(start.x - first[0], start.z - first[1]) - 8) > 0.6) errors.push("the start is not 8 m before the first line");
+  if (Math.abs(Math.hypot(start.x - first[0], start.z - first[1]) - 8) > 0.6)
+    errors.push("the start is not 8 m before the first line");
   let at = 0;
   let previous = 0;
   for (const [k, c] of checkpoints.entries()) {
     const half = c.width / 2 + 0.2;
     const [rx, rz] = [Math.cos(c.heading), -Math.sin(c.heading)];
     const ends = [c.x + rx * half, c.z + rz * half, c.x - rx * half, c.z - rz * half] as const;
-    if (around.inBuilding(ends[0], ends[1]) || around.inBuilding(ends[2], ends[3])) errors.push(`gate ${k} touches a building`);
+    if (around.inBuilding(ends[0], ends[1]) || around.inBuilding(ends[2], ends[3]))
+      errors.push(`gate ${k} touches a building`);
     if (around.propGap(...ends) < 0.2) errors.push(`gate ${k} touches a prop`);
     // The path has to cross the gates in order, inside their width.
     let found = false;
     for (let i = at; i < count && !found; i++) {
       const j = line.closed ? (i + 1) % count : Math.min(count - 1, i + 1);
-      const forward = (p: number) => (path[2 * p]! - c.x) * -Math.sin(c.heading) + (path[2 * p + 1]! - c.z) * -Math.cos(c.heading);
+      const forward = (p: number) =>
+        (path[2 * p]! - c.x) * -Math.sin(c.heading) + (path[2 * p + 1]! - c.z) * -Math.cos(c.heading);
       const aside = (path[2 * i]! - c.x) * rx + (path[2 * i + 1]! - c.z) * rz;
-      if (Math.abs(aside) > c.width / 2 || forward(i) > 0.05 || forward(j) < -0.05 || Math.abs(forward(i)) > 3) continue;
+      if (Math.abs(aside) > c.width / 2 || forward(i) > 0.05 || forward(j) < -0.05 || Math.abs(forward(i)) > 3)
+        continue;
       found = true;
       const gap = (i - previous) * 2;
       if (event.kind !== "delivery" && gap > spread + 6) errors.push(`${gap} m without a gate before gate ${k}`);
@@ -147,6 +165,7 @@ export function checkEvent(event: DrivingEvent, line: Line, streets: StreetsFile
     }
     if (!found) errors.push(`the path does not cross gate ${k}`);
   }
-  if (event.kind === "delivery" && (checkpoints.length < 3 || checkpoints.length > 5)) errors.push(`${checkpoints.length} stops`);
+  if (event.kind === "delivery" && (checkpoints.length < 3 || checkpoints.length > 5))
+    errors.push(`${checkpoints.length} stops`);
   return errors;
 }

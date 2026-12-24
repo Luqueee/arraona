@@ -52,7 +52,9 @@ export function createVolumeMaterial(night: IUniform<number>): MeshStandardMater
     shader.vertexShader = unmoved(shader.vertexShader)
       .replace("#include <common>", VERTEX_PARS)
       .replace("#include <project_vertex>", VERTEX);
-    shader.fragmentShader = shader.fragmentShader.replace("#include <common>", FRAGMENT_PARS).replace("#include <map_fragment>", COLOR);
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", FRAGMENT_PARS)
+      .replace("#include <map_fragment>", COLOR);
   };
   material.customProgramCacheKey = () => "far-volumes";
   return material;

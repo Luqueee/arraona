@@ -151,7 +151,8 @@ class Edges {
 
 function ringArea(ring: Ring): number {
   let area = 0;
-  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) area += ring[j + 1]! * ring[i]! - ring[j]! * ring[i + 1]!;
+  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2)
+    area += ring[j + 1]! * ring[i]! - ring[j]! * ring[i + 1]!;
   return area / 2;
 }
 
@@ -433,7 +434,7 @@ function compact(classes: GroundClass[], points: PairIds, edges: Edges): Arrange
   const x = new Float64Array(points.size);
   const n = new Float64Array(points.size);
   let vertexCount = 0;
-  const use = (v: number) => {
+  const remapVertex = (v: number) => {
     if (remap[v]! < 0) {
       x[vertexCount] = points.p[v]!;
       n[vertexCount] = points.q[v]!;
@@ -446,8 +447,8 @@ function compact(classes: GroundClass[], points: PairIds, edges: Edges): Arrange
     left[kept] = merged.side(e, 1);
     right[kept] = merged.side(e, -1);
     if (left[kept] === right[kept]) continue;
-    a[kept] = use(merged.ids.p[e]!);
-    b[kept] = use(merged.ids.q[e]!);
+    a[kept] = remapVertex(merged.ids.p[e]!);
+    b[kept] = remapVertex(merged.ids.q[e]!);
     kept++;
   }
   return { classes, vertexCount, x, n, edgeCount: kept, a, b, left, right };

@@ -45,7 +45,11 @@ export function buildWater(water: readonly Water[], terrain: Terrain, east: numb
         split(p, middle, r);
         split(middle, q, r);
       };
-      for (const [i, j, k] of ShapeUtils.triangulateShape(outline[0]!, outline.slice(1)) as [number, number, number][]) {
+      for (const [i, j, k] of ShapeUtils.triangulateShape(outline[0]!, outline.slice(1)) as [
+        number,
+        number,
+        number,
+      ][]) {
         const [a, b, c] = [corners[i]!, corners[j]!, corners[k]!];
         const turn = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
         if (turn > 0) split(a, b, c);

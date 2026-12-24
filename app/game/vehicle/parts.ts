@@ -60,7 +60,13 @@ export function findIslands({ position, index }: PartSource, mesh: number): Isla
     const key = root(index[i]!);
     let island = islands.get(key);
     if (!island) {
-      island = { mesh, triangles: [], vertex: index[i]!, min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
+      island = {
+        mesh,
+        triangles: [],
+        vertex: index[i]!,
+        min: [Infinity, Infinity, Infinity],
+        max: [-Infinity, -Infinity, -Infinity],
+      };
       islands.set(key, island);
     }
     island.triangles.push(i);
@@ -94,7 +100,12 @@ function kindOf({ min, max }: Island, width: number, length: number): PartKind |
  * @param skins islands of the painted panels.
  * @param others everything else that may be fixed to one of them.
  */
-export function findParts(skins: readonly Island[], others: readonly Island[], width: number, length: number): LoosePart[] {
+export function findParts(
+  skins: readonly Island[],
+  others: readonly Island[],
+  width: number,
+  length: number,
+): LoosePart[] {
   const parts: LoosePart[] = [];
   for (const skin of skins) {
     const kind = kindOf(skin, width, length);

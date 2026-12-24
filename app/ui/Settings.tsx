@@ -3,7 +3,7 @@ import { useNav } from "../game/nav/store";
 import { voice as guideVoice } from "../game/nav/voice";
 import { type GameState, type Quality, useGame } from "../game/state";
 import { formatClock } from "./events";
-import { Prompt } from "./PadGlyph";
+import { Prompt } from "./pad/PadGlyph";
 import { HANDLINGS, QUALITIES, TRANSMISSIONS } from "./preferences";
 
 interface OptionCopy {

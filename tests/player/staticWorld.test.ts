@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import RAPIER from "@dimforge/rapier3d-compat";
-import type { CellPhysics, Tile } from "../../app/game/player/cellPhysics";
-import { StaticWorld } from "../../app/game/player/staticWorld";
+import type { CellPhysics, Tile } from "../../app/game/player/physics/cellPhysics";
+import { StaticWorld } from "../../app/game/player/physics/staticWorld";
 import { packStreets } from "../../app/game/player/streetIndex";
 
 await RAPIER.init();
@@ -15,9 +15,17 @@ test("nearby colliders return after a tile and its cell are unloaded", () => {
       const z = Math.floor(i / 16) * 62.5 - 500;
       return { bounds: [x, x + 62.5, z, z + 62.5], ground: null, walls: null, shapes: new Float32Array() };
     });
-    tiles[136]!.ground = { positions: new Float32Array([0, 0, 0, 62.5, 0, 0, 0, 0, 62.5]), indices: new Uint32Array([0, 2, 1]) };
+    tiles[136]!.ground = {
+      positions: new Float32Array([0, 0, 0, 62.5, 0, 0, 0, 0, 62.5]),
+      indices: new Uint32Array([0, 2, 1]),
+    };
     const physics: CellPhysics = {
-      tiles, parked: [], start: null, lowest: 0, streets: packStreets([]), surfaces: new Uint8Array(),
+      tiles,
+      parked: [],
+      start: null,
+      lowest: 0,
+      streets: packStreets([]),
+      surfaces: new Uint8Array(),
       props: { kinds: new Uint8Array(), places: new Float32Array(), variants: new Uint8Array() },
     };
     const cell = { id: "0_0" as const, x: 0, z: 0, physics };

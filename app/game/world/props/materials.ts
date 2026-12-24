@@ -7,14 +7,7 @@ import {
   type Material,
   type WebGLProgramParametersWithUniforms,
 } from "three";
-import {
-  ATLAS,
-  FABRIC_LAYER,
-  LEAF_LAYER,
-  PRINT_LAYER,
-  SHRUB_LAYER,
-  type Surfaces,
-} from "./textures";
+import { ATLAS, FABRIC_LAYER, LEAF_LAYER, PRINT_LAYER, SHRUB_LAYER, type Surfaces } from "./textures";
 
 /** Shared by every prop material; Props writes the values once per frame. */
 export interface PropUniforms {
@@ -298,10 +291,16 @@ vec3 nonPerturbedNormal = normal;`,
       ],
     ],
   );
-  const depth = patched(new MeshDepthMaterial({ side: DoubleSide }), "props-billboard-depth", uniforms, BILLBOARD_VERTEX, [
-    ["common", BILLBOARD_PARS],
-    ["map_fragment", `crossFade();\n${BILLBOARD_CUTOUT}`],
-  ]);
+  const depth = patched(
+    new MeshDepthMaterial({ side: DoubleSide }),
+    "props-billboard-depth",
+    uniforms,
+    BILLBOARD_VERTEX,
+    [
+      ["common", BILLBOARD_PARS],
+      ["map_fragment", `crossFade();\n${BILLBOARD_CUTOUT}`],
+    ],
+  );
   return { lit, depth };
 }
 
@@ -364,17 +363,12 @@ export function createFurnitureMaterials(surfaces: Surfaces, shared: PropUniform
     uColor: { value: surfaces.color },
     uNormal: { value: surfaces.normal },
   };
-  const lit = patched(
-    new MeshStandardMaterial({ side: DoubleSide }),
-    "props-furniture",
-    uniforms,
-    FURNITURE_VERTEX,
+  const lit = patched(new MeshStandardMaterial({ side: DoubleSide }), "props-furniture", uniforms, FURNITURE_VERTEX, [
+    ["common", FURNITURE_PARS + FRAME_FRAGMENT],
+    ["lights_physical_pars_fragment", TRANSMISSION_FRAGMENT],
     [
-      ["common", FURNITURE_PARS + FRAME_FRAGMENT],
-      ["lights_physical_pars_fragment", TRANSMISSION_FRAGMENT],
-      [
-        "map_fragment",
-        /* glsl */ `
+      "map_fragment",
+      /* glsl */ `
 crossFade();
 ${FURNITURE_CUTOUT}
 vec3 paint = mix( pow( vPaint.rgb, vec3( 2.2 ) ), vTint, vPaint.a );
@@ -384,22 +378,25 @@ if ( shrub ) {
   transmitted = diffuseColor.rgb * vec3( 0.52, 0.56, 0.26 ) * mix( 0.7, 1.0, texel.g );
 }
 if ( layer == ${FABRIC_LAYER}.0 ) transmitted = diffuseColor.rgb * vPaint.a * 0.8;`,
-      ],
-      // The detail texture darkens dirt and wear; those spots are also less smooth.
-      ["roughnessmap_fragment", "float roughnessFactor = clamp( vResponse.x + ( 0.75 - texel.g ) * 0.35, shrub ? 0.7 : 0.05, 1.0 );"],
-      ["metalnessmap_fragment", "float metalnessFactor = vResponse.y;"],
-      [
-        "normal_fragment_begin",
-        /* glsl */ `
+    ],
+    // The detail texture darkens dirt and wear; those spots are also less smooth.
+    [
+      "roughnessmap_fragment",
+      "float roughnessFactor = clamp( vResponse.x + ( 0.75 - texel.g ) * 0.35, shrub ? 0.7 : 0.05, 1.0 );",
+    ],
+    ["metalnessmap_fragment", "float metalnessFactor = vResponse.y;"],
+    [
+      "normal_fragment_begin",
+      /* glsl */ `
 vec3 normal = normalize( vNormal );
 if ( ! shrub && ! gl_FrontFacing ) normal = - normal;
 vec3 relief = texture( uNormal, vec3( vSurface.xy, layer ) ).xyz * 2.0 - 1.0;
 normal = perturb( - vViewPosition, normal, vSurface.xy, relief );
 vec3 nonPerturbedNormal = normal;`,
-      ],
-      [
-        "emissivemap_fragment",
-        /* glsl */ `
+    ],
+    [
+      "emissivemap_fragment",
+      /* glsl */ `
 if ( vGlow.x > 0.5 ) {
   // Exposure opens up after dark; undimmed, a red lamp would burn out to white.
   float lamp = vGlow.y * mix( 1.0, 0.13, uNight );
@@ -411,13 +408,18 @@ if ( vGlow.x > 0.5 ) {
   else if ( vGlow.x > 5.5 ) totalEmissiveRadiance += vec3( 1.0, 0.04, 0.015 ) * 2.4 * lamp;
   else if ( layer == ${PRINT_LAYER}.0 ) totalEmissiveRadiance += texel.rgb * 0.45 * uNight;
 }`,
-      ],
+    ],
+  ]);
+  const depth = patched(
+    new MeshDepthMaterial({ side: DoubleSide }),
+    "props-furniture-depth",
+    uniforms,
+    FURNITURE_VERTEX,
+    [
+      ["common", FURNITURE_PARS],
+      ["map_fragment", `crossFade();\n${FURNITURE_CUTOUT}`],
     ],
   );
-  const depth = patched(new MeshDepthMaterial({ side: DoubleSide }), "props-furniture-depth", uniforms, FURNITURE_VERTEX, [
-    ["common", FURNITURE_PARS],
-    ["map_fragment", `crossFade();\n${FURNITURE_CUTOUT}`],
-  ]);
   return { lit, depth };
 }
 
@@ -433,14 +435,24 @@ export function createGlassMaterial(): MeshStandardMaterial {
   });
   // Frosted canopy and clear vertical panes share the same breakable instance.
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = "varying float vRoof;\n" + shader.vertexShader.replace(
-      "#include <begin_vertex>", "#include <begin_vertex>\nvRoof = step(2.25, position.y);",
-    );
-    shader.fragmentShader = "varying float vRoof;\n" + shader.fragmentShader.replace(
-      "#include <color_fragment>",
-      `#include <color_fragment>
+    shader.vertexShader =
+      "varying float vRoof;\n" +
+      shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nvRoof = step(2.25, position.y);",
+      );
+    shader.fragmentShader =
+      "varying float vRoof;\n" +
+      shader.fragmentShader
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
        diffuseColor = mix(diffuseColor, vec4(.66, .86, .77, .68), vRoof);`,
-    ).replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor += .34 * vRoof;");
+        )
+        .replace(
+          "#include <roughnessmap_fragment>",
+          "#include <roughnessmap_fragment>\nroughnessFactor += .34 * vRoof;",
+        );
   };
   return material;
 }

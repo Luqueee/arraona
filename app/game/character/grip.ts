@@ -217,7 +217,10 @@ export class HandModel {
     };
     FINGERS.slice(0, THUMB).forEach((name, f) => this.pads.set(name as PadName, near(heads[f]!, 0.0085, 0.4)));
     this.pads.set("heel", near(pinky.clone().addScaledVector(this.ahead, -0.024), 0.011, 0.4));
-    this.pads.set("centre", near(heads[1]!.clone().add(heads[2]!).multiplyScalar(0.5).addScaledVector(this.ahead, -0.03), 0.012, 0.4));
+    this.pads.set(
+      "centre",
+      near(heads[1]!.clone().add(heads[2]!).multiplyScalar(0.5).addScaledVector(this.ahead, -0.03), 0.012, 0.4),
+    );
     const web = heads[0]!.clone().lerp(this.heads[boneOf(THUMB, 1)]!, 0.45);
     const order = Array.from({ length: this.count }, (_, v) => v).sort(
       (a, b) => this.restPoint(a).distanceToSquared(web) - this.restPoint(b).distanceToSquared(web),
@@ -237,7 +240,8 @@ export class HandModel {
       }
     }
     const roots = new Set([HAND, 0, 1, 2, 3].map((k, i) => (i === 0 ? k : boneOf(k, 0))));
-    for (const bone of roots) for (const v of this.groups[bone]!) if (normals[v]!.dot(this.palm) > 0.1) this.sole.push(v);
+    for (const bone of roots)
+      for (const v of this.groups[bone]!) if (normals[v]!.dot(this.palm) > 0.1) this.sole.push(v);
   }
 
   /** Smallest distance from any of these vertices to the surface. */
@@ -282,8 +286,7 @@ export class HandModel {
   private bend(bone: number, parent: number, rotation: Quaternion) {
     const head = this.heads[bone]!;
     spin.makeRotationFromQuaternion(rotation);
-    this.moved[bone]!
-      .copy(this.moved[parent]!)
+    this.moved[bone]!.copy(this.moved[parent]!)
       .multiply(shift.makeTranslation(head.x, head.y, head.z))
       .multiply(spin)
       .multiply(shift.makeTranslation(-head.x, -head.y, -head.z));
@@ -318,7 +321,9 @@ export class HandModel {
     /** Turns the hand in the plane of the palm and about its length, and lowers it until it rests. */
     const lay = (depth: number, skew: number, tip: number) => {
       facing
-        .makeRotationFromQuaternion(turn.setFromAxisAngle(approach.palm, skew).multiply(aside.setFromAxisAngle(approach.ahead, tip)))
+        .makeRotationFromQuaternion(
+          turn.setFromAxisAngle(approach.palm, skew).multiply(aside.setFromAxisAngle(approach.ahead, tip)),
+        )
         .multiply(base);
       const contact = point.copy(this.heads[HAND]!).addScaledVector(this.ahead, this.reach * depth);
       at.copy(approach.through).sub(contact.applyMatrix4(facing));
@@ -451,12 +456,18 @@ export class HandModel {
       const e = 0.0005;
       const d = surface(base.x, base.y, base.z);
       direction
-        .set(surface(base.x + e, base.y, base.z) - d, surface(base.x, base.y + e, base.z) - d, surface(base.x, base.y, base.z + e) - d)
+        .set(
+          surface(base.x + e, base.y, base.z) - d,
+          surface(base.x, base.y + e, base.z) - d,
+          surface(base.x, base.y, base.z + e) - d,
+        )
         .normalize();
       const facing = direction.dot(approach.thumbSide);
       return (
         inside * inside * 30 +
-        (approach.pads.includes("web") ? Math.max(0, this.nearest(surface, this.pads.get("web")!) * 1000 - 1) ** 2 * 0.5 : 0) +
+        (approach.pads.includes("web")
+          ? Math.max(0, this.nearest(surface, this.pads.get("web")!) * 1000 - 1) ** 2 * 0.5
+          : 0) +
         gaps[2]! ** 2 * 2 +
         Math.max(0, gaps[1]!) * 0.4 +
         (1 - along) * 70 +
@@ -486,11 +497,14 @@ export class HandModel {
 
   /** The pose this hand takes for a shape found with the right one; the left hand mirrors it. */
   pose(shape: Shape): HandPose {
-    const mine = this.side === "r" ? shape : shape.map((m) => new Matrix4().multiplyMatrices(MIRROR, m).multiply(MIRROR));
+    const mine =
+      this.side === "r" ? shape : shape.map((m) => new Matrix4().multiplyMatrices(MIRROR, m).multiply(MIRROR));
     const world = mine.map((m, i) => new Quaternion().setFromRotationMatrix(m).multiply(this.rest[i]!));
     const fingers = this.fingerBones.map((_, i) => {
       const parent = i % PHALANGES === 0 ? HAND : i;
-      return world[parent]!.clone().invert().multiply(world[i + 1]!);
+      return world[parent]!.clone()
+        .invert()
+        .multiply(world[i + 1]!);
     });
     return { position: this.heads[HAND]!.clone().applyMatrix4(mine[HAND]!), rotation: world[HAND]!, fingers };
   }

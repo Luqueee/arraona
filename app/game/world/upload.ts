@@ -44,14 +44,21 @@ export class Uploader {
     };
     const attribute = (data: Data, type: number, size: number) =>
       // The renderer takes these anywhere; the types of three only know the usual ones.
-      new GLBufferAttribute(send(data), type, size, data.BYTES_PER_ELEMENT as 1 | 2 | 4, data.length / size) as unknown as BufferAttribute;
+      new GLBufferAttribute(
+        send(data),
+        type,
+        size,
+        data.BYTES_PER_ELEMENT as 1 | 2 | 4,
+        data.length / size,
+      ) as unknown as BufferAttribute;
     for (const { name, array, size, normalized } of attributes) {
       geometry.setAttribute(name, attribute(array, typeOf(gl, array), size));
       geometry.getAttribute(name).normalized = normalized;
     }
     geometry.setIndex(attribute(index, gl.UNSIGNED_INT, 1));
     return () => {
-      for (let i = this.jobs.length - 1; i >= 0; i--) if (buffers.includes(this.jobs[i]!.buffer)) this.jobs.splice(i, 1);
+      for (let i = this.jobs.length - 1; i >= 0; i--)
+        if (buffers.includes(this.jobs[i]!.buffer)) this.jobs.splice(i, 1);
       if (left > 0) for (const buffer of buffers) gl.deleteBuffer(buffer);
     };
   }
@@ -67,7 +74,7 @@ export class Uploader {
       const job = jobs[0]!;
       const { data } = job;
       // Slices of a large buffer stay bound until the next job.
-      if (bound !== job.buffer) gl.bindBuffer(gl.COPY_WRITE_BUFFER, bound = job.buffer);
+      if (bound !== job.buffer) gl.bindBuffer(gl.COPY_WRITE_BUFFER, (bound = job.buffer));
       if (job.sent === 0) gl.bufferData(gl.COPY_WRITE_BUFFER, data.byteLength, gl.STATIC_DRAW);
       const count = Math.min(data.length - job.sent, SLICE / data.BYTES_PER_ELEMENT);
       gl.bufferSubData(gl.COPY_WRITE_BUFFER, job.sent * data.BYTES_PER_ELEMENT, data, job.sent, count);

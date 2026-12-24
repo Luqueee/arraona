@@ -51,7 +51,12 @@ export function buildApron(terrain: Terrain, joined: Joined): Apron {
   const last = RINGS.length - 1;
   const out = (ring: number) => (ring === 0 ? EDGE : HALF + RINGS[ring]!);
 
-  for (const [side, away] of [["west", -1], ["east", 1], ["north", -1], ["south", 1]] as const) {
+  for (const [side, away] of [
+    ["west", -1],
+    ["east", 1],
+    ["north", -1],
+    ["south", 1],
+  ] as const) {
     if (joined[side]) {
       let before = -1;
       for (let s = 0; s <= SIDE; s += STEP / 2) {
@@ -79,13 +84,23 @@ export function buildApron(terrain: Terrain, joined: Joined): Apron {
     }
     grid(rows);
   }
-  for (const [ns, dz] of [["north", -1], ["south", 1]] as const) {
-    for (const [ew, dx] of [["west", -1], ["east", 1]] as const) {
+  for (const [ns, dz] of [
+    ["north", -1],
+    ["south", 1],
+  ] as const) {
+    for (const [ew, dx] of [
+      ["west", -1],
+      ["east", 1],
+    ] as const) {
       if (joined[ns] || joined[ew]) continue;
       grid(RINGS.map((_, r) => RINGS.map((_, k) => point(dx * out(k), dz * out(r), r === last || k === last))));
     }
   }
-  return { positions: Float32Array.from(positions), indices: Uint32Array.from(indices), skirt: Uint32Array.from(skirt) };
+  return {
+    positions: Float32Array.from(positions),
+    indices: Uint32Array.from(indices),
+    skirt: Uint32Array.from(skirt),
+  };
 }
 
 /** How far from the square the apron answers for the height of the ground, metres. Beyond, the far view does. */
@@ -98,7 +113,11 @@ export function rimOf(terrain: Terrain): Float32Array {
   const rim = new Float32Array(RIM_N * RIM_N);
   for (let row = 0; row < RIM_N; row++) {
     for (let column = 0; column < RIM_N; column++) {
-      rim[row * RIM_N + column] = sampleTerrain(terrain, column * RIM_STEP - HALF - APRON, row * RIM_STEP - HALF - APRON);
+      rim[row * RIM_N + column] = sampleTerrain(
+        terrain,
+        column * RIM_STEP - HALF - APRON,
+        row * RIM_STEP - HALF - APRON,
+      );
     }
   }
   return rim;
@@ -110,5 +129,7 @@ export function rimHeight(rim: Float32Array, x: number, z: number): number {
   const i = Math.floor(v) * RIM_N + Math.floor(u);
   const fu = u % 1;
   const fv = v % 1;
-  return (rim[i]! * (1 - fu) + rim[i + 1]! * fu) * (1 - fv) + (rim[i + RIM_N]! * (1 - fu) + rim[i + RIM_N + 1]! * fu) * fv;
+  return (
+    (rim[i]! * (1 - fu) + rim[i + 1]! * fu) * (1 - fv) + (rim[i + RIM_N]! * (1 - fu) + rim[i + RIM_N + 1]! * fu) * fv
+  );
 }

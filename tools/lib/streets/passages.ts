@@ -17,7 +17,16 @@ export function passageRoads(ways: OsmWay[], buildings: Polygon[]): Region {
       const length = Math.hypot(bx - ax, bz - az);
       if (!length) continue;
       const [ux, uz] = [(bx - ax) / length, (bz - az) / length];
-      const ring: Ring = [ax - ux * r - uz * r, az - uz * r + ux * r, ax - ux * r + uz * r, az - uz * r - ux * r, bx + ux * r + uz * r, bz + uz * r - ux * r, bx + ux * r - uz * r, bz + uz * r + ux * r];
+      const ring: Ring = [
+        ax - ux * r - uz * r,
+        az - uz * r + ux * r,
+        ax - ux * r + uz * r,
+        az - uz * r - ux * r,
+        bx + ux * r + uz * r,
+        bz + uz * r - ux * r,
+        bx + ux * r - uz * r,
+        bz + uz * r + ux * r,
+      ];
       ribbons.push({ ring, holes: [] });
     }
   }

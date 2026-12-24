@@ -1,4 +1,10 @@
-import { type IUniform, MeshStandardMaterial, type Texture, type Vector4, type WebGLProgramParametersWithUniforms } from "three";
+import {
+  type IUniform,
+  MeshStandardMaterial,
+  type Texture,
+  type Vector4,
+  type WebGLProgramParametersWithUniforms,
+} from "three";
 import type { SurfaceMaterial } from "../../contracts";
 import { unmoved } from "../chunkMesh";
 
@@ -30,9 +36,30 @@ export const TEXTURE_NAMES = Object.keys(TEXTURES) as (keyof typeof TEXTURES)[];
 export type TextureSet = Record<keyof typeof TEXTURES | "symbols", Texture>;
 
 export const LAYERS = [
-  "asphalt", "panot", "stone", "cobble", "concrete", "soil", "grass", "kerb", "apron", "marking", "cover",
-  "parkPlaza", "parkWall", "parkBlue",
-] as const satisfies readonly (SurfaceMaterial | "kerb" | "apron" | "marking" | "cover" | "parkPlaza" | "parkWall" | "parkBlue")[];
+  "asphalt",
+  "panot",
+  "stone",
+  "cobble",
+  "concrete",
+  "soil",
+  "grass",
+  "kerb",
+  "apron",
+  "marking",
+  "cover",
+  "parkPlaza",
+  "parkWall",
+  "parkBlue",
+] as const satisfies readonly (
+  | SurfaceMaterial
+  | "kerb"
+  | "apron"
+  | "marking"
+  | "cover"
+  | "parkPlaza"
+  | "parkWall"
+  | "parkBlue"
+)[];
 export type Layer = (typeof LAYERS)[number];
 
 const COMMON = /* glsl */ `
@@ -340,8 +367,16 @@ function patch(layer: Layer, textures: TextureSet, photo: Photo) {
 }
 
 export function createMaterial(layer: Layer, textures: TextureSet, photo: Photo): MeshStandardMaterial {
-  const image = layer === "marking" ? "asphalt" : layer === "cover" ? "covers" : layer === "apron" ? "soil"
-    : layer === "parkPlaza" || layer === "parkWall" || layer === "parkBlue" ? "stone" : layer;
+  const image =
+    layer === "marking"
+      ? "asphalt"
+      : layer === "cover"
+        ? "covers"
+        : layer === "apron"
+          ? "soil"
+          : layer === "parkPlaza" || layer === "parkWall" || layer === "parkBlue"
+            ? "stone"
+            : layer;
   const decal = layer === "marking" || layer === "cover";
   const material = new MeshStandardMaterial({
     map: textures[`${image}_c`],

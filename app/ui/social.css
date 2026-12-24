@@ -1,44 +1,137 @@
+@reference "tailwindcss";
+
 .social {
-  position: absolute; top: 4rem; right: 1.25rem; z-index: 20;
-  width: min(292px, calc(100vw - 2.5rem)); max-height: calc(100dvh - 5rem);
-  display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
-  pointer-events: none; font: 500 13px/1.4 system-ui, sans-serif; color: #f7fafc;
-  text-shadow: none; text-align: left; --mint: #78ebc6;
+  @apply absolute top-16 right-5 z-20 flex flex-col items-end gap-[7px] pointer-events-none text-left text-[#f7fafc];
+  @apply [width:min(318px,_calc(100vw_-_2.5rem))];
+  @apply [max-height:max(215px,_calc(100dvh_-_5rem_-_28vh))];
+  @apply [font:500_13px/1.4_system-ui,_sans-serif];
+  @apply [text-shadow:none];
+  --mint: #78ebc6;
 }
 .social > * {
-  box-sizing: border-box; width: 100%; margin: 0; padding: 11px 14px; pointer-events: auto;
-  background: rgb(16 24 33 / 95%); border: 1px solid #ffffff24; border-radius: 16px;
-  box-shadow: 0 5px 20px #0003; overflow-wrap: anywhere;
+  @apply box-border w-full m-0 px-[14px] py-[11px] pointer-events-auto rounded-2xl border border-solid border-[#ffffff24] bg-[rgb(16_24_33_/_95%)] shadow-[0_5px_20px_#0003];
+  @apply wrap-anywhere;
 }
-.social button { font: 600 12px system-ui; cursor: pointer; color: var(--mint); background: #75f9cc15; border: 0; border-radius: 8px; padding: 5px 9px; }
-.social button:hover { background: #31534f; }
-.social button:disabled { opacity: .5; cursor: default; }
-.social svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
-.social .social-toggle { display: flex; gap: 9px; align-items: center; width: auto; border-radius: 22px; background: #111b26ed; color: white; padding: 9px 14px; font-size: 13px; }
-.social-toggle span { display: flex; align-items: center; gap: 6px; color: var(--mint); font-size: 12px; }
-.social-toggle span::before, .social-players span::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--mint); }
-.social-toggle kbd { padding: 1px 5px; border: 1px solid #ffffff42; border-radius: 5px; color: #e2eaf2; font: 600 11px/1.4 system-ui; }
-.social-panel { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; padding: 13px; }
-.social header, .social li, .social form, .social-invite { display: flex; align-items: center; gap: 9px; }
-.social header strong, .social li span, .social-invite span { flex: 1; min-width: 0; }
-.social header i { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--mint); color: #142329; font-style: normal; font-weight: 800; text-transform: uppercase; }
-.social header button { background: transparent; color: #bdcbd8; }
-.social h2 { margin: 12px 0 6px; padding-top: 10px; border-top: 1px solid #ffffff1a; color: #a4b5c5; font: 700 10px/1.4 system-ui; letter-spacing: 1.3px; text-transform: uppercase; }
-.social-players, .social-messages { overflow-y: auto; scrollbar-width: thin; scrollbar-color: #506070 transparent; overscroll-behavior: contain; }
-.social-players { margin: 0; padding: 0; max-height: 94px; min-height: 30px; list-style: none; }
-.social li { min-height: 31px; }
-.social-players span::before { margin: 0 10px 2px 3px; }
-.social-messages { height: clamp(62px, 14vh, 132px); min-height: 45px; margin-bottom: 10px; user-select: text; }
-.social-messages p { margin: 0; padding: 3px 0; line-height: 1.45; }
-.social-messages b { margin-right: 5px; color: #a6caff; }
-.social-messages [data-own=true] b, .social-challenge strong { color: var(--mint); }
-.social-messages small { color: #bbc8d5; font-size: 12px; }
-.social form { background: #ffffff0e; border: 1px solid #ffffff1c; border-radius: 11px; padding: 4px; }
-.social form:focus-within { border-color: var(--mint); }
-.social input { min-width: 0; flex: 1; padding: 4px 6px; border: none; background: transparent; color: white; font: inherit; outline: none; }
-.social input::placeholder { color: #b6c4d2; }
-.social form button { display: grid; place-items: center; background: var(--mint); color: #142329; min-height: 29px; }
-.social form button:hover { background: #acffdb; }
-.social-challenge div { display: flex; justify-content: space-between; gap: 6px; margin-top: 4px; }
-.social-challenge progress { display: block; width: 100%; height: 5px; margin-top: 7px; accent-color: var(--mint); }
-.social-notice { font-size: 12px; }
+.social button {
+  @apply cursor-pointer text-(--mint) bg-[#75f9cc15] border-0 rounded-lg px-[9px] py-[5px] hover:bg-[#31534f] disabled:opacity-50 disabled:cursor-default;
+  @apply [font:600_12px_system-ui];
+}
+.social svg {
+  @apply size-[17px] fill-none stroke-current;
+  @apply [stroke-width:1.7];
+  @apply [stroke-linejoin:round];
+  @apply [stroke-linecap:round];
+}
+.social .social-toggle {
+  @apply flex items-center gap-[9px] w-auto rounded-[22px] bg-[#111b26ed] text-white px-[14px] py-[9px] text-[13px];
+}
+.social-toggle span {
+  @apply flex items-center gap-[6px] text-(--mint) text-[12px];
+}
+.social-toggle span::before,
+.social-players span::before {
+  @apply inline-block size-[6px] rounded-full bg-(--mint);
+  content: "";
+}
+.social-toggle kbd {
+  @apply px-[5px] py-px border border-solid border-[#ffffff42] rounded-[5px] text-[#e2eaf2];
+  @apply [font:600_11px/1.4_system-ui];
+}
+.social-panel {
+  @apply flex flex-col min-h-0 overflow-y-auto p-[13px];
+}
+.sprint-control {
+  @apply flex items-center justify-between gap-2 pt-[10px];
+}
+.sprint-control button {
+  @apply shrink-0;
+}
+.sprint-board {
+  @apply tabular-nums;
+}
+.sprint-board b {
+  @apply overflow-hidden whitespace-nowrap text-ellipsis;
+}
+.sprint-board span {
+  @apply shrink-0;
+}
+.social header,
+.social li,
+.social form,
+.social-invite {
+  @apply flex items-center gap-[9px];
+}
+.social header strong,
+.social li span,
+.social-invite span {
+  @apply flex-1 min-w-0;
+}
+.social header i {
+  @apply grid place-items-center size-[30px] rounded-full bg-(--mint) text-[#142329] not-italic font-extrabold uppercase;
+}
+.social header button {
+  @apply bg-transparent text-[#bdcbd8];
+}
+.social h2 {
+  @apply mt-3 mb-[6px] mx-0 pt-[10px] [border-top:1px_solid_#ffffff1a] text-[#a4b5c5] tracking-[1.3px] uppercase;
+  @apply [font:700_10px/1.4_system-ui];
+}
+.social-players,
+.social-messages {
+  @apply overflow-y-auto overscroll-contain;
+  @apply scrollbar-thin;
+  @apply [scrollbar-color:#506070_transparent];
+}
+.social-players {
+  @apply m-0 p-0 max-h-[94px] min-h-[30px] list-none;
+}
+.social li {
+  @apply min-h-[31px];
+}
+.social-players span::before {
+  @apply mt-0 mr-[10px] mb-[2px] ml-[3px];
+}
+.social-messages {
+  @apply h-[clamp(62px,14vh,132px)] min-h-[45px] mb-[10px] select-text;
+}
+.social-messages p {
+  @apply m-0 px-0 py-[3px] leading-[1.45];
+}
+.social-messages b {
+  @apply mr-[5px] text-[#a6caff];
+}
+.social-messages [data-own="true"] b,
+.social-challenge strong {
+  @apply text-(--mint);
+}
+.social-messages small {
+  @apply text-[#bbc8d5] text-[12px];
+}
+.social form {
+  @apply bg-[#ffffff0e] border border-solid border-[#ffffff1c] rounded-[11px] p-1 focus-within:border-(--mint);
+}
+.social input {
+  @apply min-w-0 flex-1 px-[6px] py-1 border-0 bg-transparent text-white outline-none placeholder:text-[#b6c4d2];
+  @apply [font:inherit];
+}
+.social form button {
+  @apply grid place-items-center bg-(--mint) text-[#142329] min-h-[29px] hover:bg-[#acffdb];
+}
+.social-challenge div {
+  @apply flex justify-between gap-[6px] mt-1;
+}
+.social-challenge progress {
+  @apply block w-full h-[5px] mt-[7px] accent-(--mint);
+}
+.ranking-list li {
+  @apply list-item px-0 py-[3px];
+}
+.ranking-list li span {
+  @apply block text-[#bdcbd8] text-[11px];
+}
+.ranking-profile ul {
+  @apply pl-[18px] max-h-[120px] overflow-y-auto;
+}
+.ranking-profile p {
+  @apply my-[6px] mx-0;
+}

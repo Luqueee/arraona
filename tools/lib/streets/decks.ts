@@ -1,4 +1,15 @@
-import { cellCentre, type CellId, type Deck, type Marking, type Placed, type Ring, type Surface, type Terrain, TERRAIN_N, sampleTerrain } from "../../../app/game/contracts";
+import {
+  cellCentre,
+  type CellId,
+  type Deck,
+  type Marking,
+  type Placed,
+  type Ring,
+  type Surface,
+  type Terrain,
+  TERRAIN_N,
+  sampleTerrain,
+} from "../../../app/game/contracts";
 import { CACHE, REACH } from "../cell";
 import type { Drawing } from "./seams";
 import { DRIVABLE } from "./network";
@@ -167,7 +178,16 @@ export function uncover(surfaces: Surface[], ways: Drawing["ways"], decks: Place
         const l = Math.hypot(bx - ax, bz - az) || 1;
         const [tx, tz] = [(bx - ax) / l, (bz - az) / l];
         const h = w.width / 2;
-        const ring: Ring = [ax - tx - tz * h, az - tz + tx * h, bx + tx - tz * h, bz + tz + tx * h, bx + tx + tz * h, bz + tz - tx * h, ax - tx + tz * h, az - tz - tx * h];
+        const ring: Ring = [
+          ax - tx - tz * h,
+          az - tz + tx * h,
+          bx + tx - tz * h,
+          bz + tz + tx * h,
+          bx + tx + tz * h,
+          bz + tz - tx * h,
+          ax - tx + tz * h,
+          az - tz - tx * h,
+        ];
         out.push({ ring, holes: [] });
       }
       return out;
@@ -204,10 +224,15 @@ export function underDeck(decks: PlacedDeck[], x: number, z: number): boolean {
   });
 }
 
-export const offDecks = <T extends Placed>(list: T[], decks: PlacedDeck[]): T[] => list.filter((p) => !underDeck(decks, p.x, p.z));
+export const offDecks = <T extends Placed>(list: T[], decks: PlacedDeck[]): T[] =>
+  list.filter((p) => !underDeck(decks, p.x, p.z));
 
 /** Lines on the road stop where a deck begins. */
-export function markingsOffDecks(markings: Marking[], decks: PlacedDeck[], cut: (path: Ring, covered: (x: number, z: number) => boolean) => Ring[]): Marking[] {
+export function markingsOffDecks(
+  markings: Marking[],
+  decks: PlacedDeck[],
+  cut: (path: Ring, covered: (x: number, z: number) => boolean) => Ring[],
+): Marking[] {
   if (!decks.length) return markings;
   return markings.flatMap((m) => cut(m.path, (x, z) => underDeck(decks, x, z)).map((path) => ({ ...m, path })));
 }

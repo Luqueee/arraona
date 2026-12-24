@@ -14,12 +14,14 @@ export async function eachWall(visit: (x: number, z: number) => void): Promise<v
   for (let r = 2; r < n - 2; r++)
     for (let c = 2; c < n - 2; c++) {
       const i = r * n + c;
-      if (Math.abs(ground[i + 2]! - ground[i - 2]!) > WALL || Math.abs(ground[i + 2 * n]! - ground[i - 2 * n]!) > WALL) visit(c / 2 - REACH, r / 2 - REACH);
+      if (Math.abs(ground[i + 2]! - ground[i - 2]!) > WALL || Math.abs(ground[i + 2 * n]! - ground[i - 2 * n]!) > WALL)
+        visit(c / 2 - REACH, r / 2 - REACH);
     }
 }
 
 export async function loadGround(): Promise<Terrain> {
   const file = Bun.file(RAW_GROUND);
-  if (!(await file.exists())) throw new Error(`${RAW_GROUND} is missing: run \`bun tools/terrain.ts ${CELL_ID}\` first`);
+  if (!(await file.exists()))
+    throw new Error(`${RAW_GROUND} is missing: run \`bun tools/terrain.ts ${CELL_ID}\` first`);
   return readTerrain(await file.arrayBuffer());
 }

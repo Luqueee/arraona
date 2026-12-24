@@ -24,7 +24,9 @@ export interface Network {
 export async function loadNetwork(): Promise<Network> {
   const body = (await overpass(mapCache("osm-streets"), MAP_BOX, "way[highway];out;")) as { elements: Way[] };
   const all = body.elements.flatMap(({ type, id, nodes, tags }) =>
-    type === "way" && nodes && DRIVABLE.test(tags?.highway ?? "") && !tags?.service ? [{ id, nodes, buried: tags?.tunnel === "yes" }] : [],
+    type === "way" && nodes && DRIVABLE.test(tags?.highway ?? "") && !tags?.service
+      ? [{ id, nodes, buried: tags?.tunnel === "yes" }]
+      : [],
   );
   const ways = all.filter((w) => !w.buried);
   const parent = new Map<number, number>();
@@ -46,7 +48,7 @@ export async function loadNetwork(): Promise<Network> {
   for (const w of streets) for (const n of new Set(w.nodes)) uses.set(n, (uses.get(n) ?? 0) + 1);
   const mouths = new Set(all.filter((w) => w.buried).flatMap((w) => [w.nodes[0]!, w.nodes.at(-1)!]));
   const ramps = new Set<number>();
-  for (let grown = true; grown; ) {
+  for (let grown = true; grown;) {
     grown = false;
     for (const w of streets) {
       const ends = [w.nodes[0]!, w.nodes.at(-1)!];

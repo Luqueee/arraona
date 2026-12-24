@@ -2,18 +2,49 @@ import type { Room } from "@colyseus/sdk";
 import { Quaternion } from "three";
 import type { CarState } from "../contracts";
 import { runtime, useGame } from "../state";
-import { CITY, CITY_PORT, INTERVAL, cars, clock, markers, spawn, validated, type Motion, type Snapshot } from "./cityProtocol";
+import {
+  CITY,
+  CITY_PORT,
+  INTERVAL,
+  cars,
+  clock,
+  markers,
+  spawn,
+  validated,
+  type Motion,
+  type Snapshot,
+} from "./cityProtocol";
 import { type Peer, playerMarkers, useRace } from "./client";
 import { bindWorld, receive } from "./world";
-import { connectSocial } from "./social";
+import { connectSocial, useSocial } from "./social";
+import { connectWalk, sendWalk, walkMarker } from "./walk";
+import { connectSprint } from "./sprint";
+import { connectRanking } from "./ranking";
+import { connectProfile } from "./profile";
 import { correction, type Correction } from "./cityProtocol";
 import type { Vehicle } from "../player/vehicle";
 
 function pack(c: CarState): Motion[3] {
   const [a, b, d, e] = c.wheels;
-  return [...c.position, ...c.quaternion, c.speed, c.brake, c.headlights ? 1 : 0,
-    a!.drop, a!.spin, a!.steer, b!.drop, b!.spin, b!.steer,
-    d!.drop, d!.spin, d!.steer, e!.drop, e!.spin, e!.steer];
+  return [
+    ...c.position,
+    ...c.quaternion,
+    c.speed,
+    c.brake,
+    c.headlights ? 1 : 0,
+    a!.drop,
+    a!.spin,
+    a!.steer,
+    b!.drop,
+    b!.spin,
+    b!.steer,
+    d!.drop,
+    d!.spin,
+    d!.steer,
+    e!.drop,
+    e!.spin,
+    e!.steer,
+  ];
 }
 
 interface Sample extends Peer {
@@ -82,29 +113,60 @@ export class CityClient {
       retry();
       return;
     }
-    if (generation !== this.generation) { void room.leave(); return; }
+    if (generation !== this.generation) {
+      void room.leave();
+      return;
+    }
     this.connection = room;
     room.onDrop(() => {
       if (room === this.connection) this.clear("Sabadell · Reconectando…");
     });
-    room.onLeave(() => { if (room === this.connection) retry(); });
+    room.onLeave(() => {
+      if (room === this.connection) retry();
+    });
     const handlers = new Map<string, (raw: unknown) => void>([
-      ["clock", validated(clock, time => {
-        this.ready = true;
-        this.closeSocial ??= connectSocial(room);
-        bindWorld((topic, value) => room.send(topic, value), time);
-      })],
-      ["spawn", validated(spawn, jump => useGame.setState({ jump }))],
-      ["correction", validated(correction, data => { this.correction = data; })],
-      ["map", validated(markers, points => {
-        playerMarkers.clear();
-        for (const [id, x, z, heading] of points) {
-          if (id !== room.sessionId) playerMarkers.set(id, { x, z, heading, name: `P-${id.slice(0, 4)}` });
-        }
-        const status = `Sabadell · ${points.length} en línea`;
-        if (status !== useRace.getState().status) useRace.setState({ status, online: points.length });
-      })],
-      ["cars", validated(cars, snapshot => this.snapshot(snapshot))],
+      [
+        "clock",
+        validated(clock, (time) => {
+          this.ready = true;
+          if (!this.closeSocial) {
+            const close = [
+              connectSocial(room),
+              connectWalk(room),
+              connectSprint(room),
+              connectProfile(room),
+              connectRanking(room),
+            ];
+            close.push(
+              useSocial.subscribe(({ players }, previous) => {
+                if (players === previous.players) return;
+                const online = players.length;
+                useRace.setState({ status: online ? `Sabadell · ${online} en línea` : "", online });
+              }),
+            );
+            this.closeSocial = () => close.forEach((stop) => stop());
+          }
+          bindWorld((topic, value) => room.send(topic, value), time);
+        }),
+      ],
+      ["spawn", validated(spawn, (jump) => useGame.setState({ jump }))],
+      [
+        "correction",
+        validated(correction, (data) => {
+          this.correction = data;
+        }),
+      ],
+      [
+        "map",
+        validated(markers, (points) => {
+          playerMarkers.clear();
+          for (const [id, x, z, heading] of points) {
+            if (id !== room.sessionId)
+              playerMarkers.set(id, { ...(walkMarker(id) ?? { x, z, heading }), name: `P-${id.slice(0, 4)}` });
+          }
+        }),
+      ],
+      ["cars", validated(cars, (snapshot) => this.snapshot(snapshot))],
     ]);
     room.onMessage("*", (type, data: unknown) => {
       if (room !== this.connection || typeof type !== "string") return;
@@ -132,10 +194,11 @@ export class CityClient {
       peer.car.paint = paint;
       peer.received = now;
     }
-    for (const [id, p] of this.nearby) if (p.received !== now) {
-      this.nearby.delete(id);
-      changed = true;
-    }
+    for (const [id, p] of this.nearby)
+      if (p.received !== now) {
+        this.nearby.delete(id);
+        changed = true;
+      }
     if (changed) useRace.setState({ peers: [...this.nearby.values()] });
   }
 
@@ -153,6 +216,7 @@ export class CityClient {
       const { carId, modId } = useGame.getState();
       const c = runtime.car;
       this.connection!.send(relocated ? "relocate" : "motion", [carId, modId, c.paint, pack(c)] satisfies Motion);
+      sendWalk();
       this.vehicle = vehicle;
       this.placement = vehicle.placement;
       this.sent = now;
@@ -162,7 +226,9 @@ export class CityClient {
       for (let i = 0; i < 3; i++) car.position[i] = a[i]! + t * (b[i]! - a[i]!);
       this.q.fromArray(a, 3).slerp(this.target.fromArray(b, 3), t).toArray(car.quaternion);
       const marker = playerMarkers.get(id);
-      if (marker) {
+      const walker = marker && walkMarker(id);
+      if (marker && walker) Object.assign(marker, walker);
+      else if (marker) {
         marker.x = car.position[0];
         marker.z = car.position[2];
         const { x, y, z, w } = this.q;

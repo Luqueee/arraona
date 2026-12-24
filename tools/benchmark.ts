@@ -4,7 +4,14 @@ import { cpus, hostname, platform, release, arch } from "node:os";
 import { readdir, readFile } from "node:fs/promises";
 import { resolve, relative, join } from "node:path";
 import { distribution } from "../app/game/frameStats";
-import { checkScene, compare, withDeadline, type BenchmarkReport, type BenchmarkRun, type ExternalCapture } from "./benchmarkReport";
+import {
+  checkScene,
+  compare,
+  withDeadline,
+  type BenchmarkReport,
+  type BenchmarkRun,
+  type ExternalCapture,
+} from "./benchmarkReport";
 
 const project = resolve(import.meta.dir, "..");
 function failedRun(mode: "external" | "profile", reason: string, pose: unknown): BenchmarkRun {
@@ -16,7 +23,15 @@ function failedRun(mode: "external" | "profile", reason: string, pose: unknown):
   };
   return mode === "external"
     ? { mode, capture, pose }
-    : { mode, capture: { ...capture, cpu: {}, gpu: { available: false, pending: 0, discarded: 0, omitted: 0, ms: distribution([]) } }, pose };
+    : {
+        mode,
+        capture: {
+          ...capture,
+          cpu: {},
+          gpu: { available: false, pending: 0, discarded: 0, omitted: 0, ms: distribution([]) },
+        },
+        pose,
+      };
 }
 
 async function worldHash(root: string): Promise<string | null> {
@@ -58,41 +73,49 @@ async function openScenario(page: Page, address: string, scene: string, mode: "e
 }
 
 async function captureScenario(page: Page, warmup: number, count: number, mode: "external" | "profile") {
-  return page.evaluate(async ({ warmup, count, mode }) => {
-    const api = window.__arraona!;
-    const valid = () => document.visibilityState === "visible" && document.hasFocus();
-    for (let i = 0; i < warmup; i++) {
-      await new Promise(requestAnimationFrame);
-      if (!valid()) throw new Error("Warmup interrupted");
-    }
-    const state = api.state();
-    const pose = {
-      position: state.car.position,
-      quaternion: state.car.quaternion,
-      speed: state.car.speed,
-      mode: state.mode,
-      viewHeading: state.viewHeading,
-    };
-    if (mode === "profile") {
-      if (!api.capture) throw new Error("Profile capture API is unavailable");
-      return { mode, pose, capture: await api.capture(count) } as const;
-    }
-    const values: number[] = [];
-    let previous = await new Promise<number>(requestAnimationFrame);
-    for (let i = 0; i < count; i++) {
-      const now = await new Promise<number>(requestAnimationFrame);
-      if (!valid()) throw new Error("External capture interrupted");
-      values.push(now - previous);
-      previous = now;
-    }
-    if (api.state().phase !== "playing") throw new Error("External capture interrupted");
-    return { mode, pose, values } as const;
-  }, { warmup, count, mode });
+  return page.evaluate(
+    async ({ warmup, count, mode }) => {
+      const api = window.__arraona!;
+      const valid = () => document.visibilityState === "visible" && document.hasFocus();
+      for (let i = 0; i < warmup; i++) {
+        await new Promise(requestAnimationFrame);
+        if (!valid()) throw new Error("Warmup interrupted");
+      }
+      const state = api.state();
+      const pose = {
+        position: state.car.position,
+        quaternion: state.car.quaternion,
+        speed: state.car.speed,
+        mode: state.mode,
+        viewHeading: state.viewHeading,
+      };
+      if (mode === "profile") {
+        if (!api.capture) throw new Error("Profile capture API is unavailable");
+        return { mode, pose, capture: await api.capture(count) } as const;
+      }
+      const values: number[] = [];
+      let previous = await new Promise<number>(requestAnimationFrame);
+      for (let i = 0; i < count; i++) {
+        const now = await new Promise<number>(requestAnimationFrame);
+        if (!valid()) throw new Error("External capture interrupted");
+        values.push(now - previous);
+        previous = now;
+      }
+      if (api.state().phase !== "playing") throw new Error("External capture interrupted");
+      return { mode, pose, values } as const;
+    },
+    { warmup, count, mode },
+  );
 }
 
 async function runScenario(
-  address: string, scene: string, world: string | null, report: BenchmarkReport,
-  mode: "external" | "profile", warmup: number, count: number,
+  address: string,
+  scene: string,
+  world: string | null,
+  report: BenchmarkReport,
+  mode: "external" | "profile",
+  warmup: number,
+  count: number,
 ): Promise<BenchmarkRun> {
   let browser: Browser | undefined;
   let pose: unknown = null;

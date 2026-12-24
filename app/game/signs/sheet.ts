@@ -11,8 +11,14 @@ export interface Cell {
 const GAP = 8;
 
 /** Lays pictures out on a square sheet, `scale` pixels per metre and as large as they fit. */
-export function layOut<Name extends string>(sizes: Record<Name, { width: number; height: number }>, side: number, scale: number): Record<Name, Cell> {
-  const names = (Object.keys(sizes) as Name[]).sort((a, b) => sizes[b].height - sizes[a].height || sizes[b].width - sizes[a].width);
+export function layOut<Name extends string>(
+  sizes: Record<Name, { width: number; height: number }>,
+  side: number,
+  scale: number,
+): Record<Name, Cell> {
+  const names = (Object.keys(sizes) as Name[]).sort(
+    (a, b) => sizes[b].height - sizes[a].height || sizes[b].width - sizes[a].width,
+  );
   for (let size = scale; ; size *= 0.96) {
     const cells = {} as Record<Name, Cell>;
     let [x, y, row] = [GAP, GAP, 0];

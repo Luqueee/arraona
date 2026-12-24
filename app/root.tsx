@@ -4,7 +4,7 @@ import "./root.css";
 
 export function Layout({ children }: { children: ReactNode }) {
   return (
-    <html lang="es">
+    <html lang="es" className="h-full overflow-hidden bg-[#14110f]">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -13,7 +13,7 @@ export function Layout({ children }: { children: ReactNode }) {
         <Meta />
         <Links />
       </head>
-      <body>
+      <body className="m-0 h-full overflow-hidden bg-[#14110f] font-[system-ui,sans-serif] text-[#f4ece0]">
         {children}
         <Scripts />
       </body>
@@ -26,7 +26,7 @@ export default function Root() {
 }
 
 export function HydrateFallback() {
-  return <p className="boot">Cargando Arraona…</p>;
+  return <p className="m-0 grid min-h-full place-content-center text-center">Cargando Arraona…</p>;
 }
 
 export function ErrorBoundary() {
@@ -37,7 +37,7 @@ export function ErrorBoundary() {
       ? error.message
       : String(error);
   return (
-    <main className="boot">
+    <main className="m-0 grid min-h-full place-content-center text-center [&_a]:text-inherit">
       <h1>El juego se ha detenido</h1>
       <p>{message}</p>
       <a href="/">Volver a cargar</a>

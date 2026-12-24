@@ -280,7 +280,10 @@ function besides(streets: Street[]): Map<Street, Ring[]> {
       (b) =>
         a !== b && b.box[0] < x1 + APART && b.box[2] > x0 - APART && b.box[1] < z1 + APART && b.box[3] > z0 - APART,
     );
-    found.set(a.street, close.map((b) => b.street.pts));
+    found.set(
+      a.street,
+      close.map((b) => b.street.pts),
+    );
   }
   return found;
 }
@@ -381,7 +384,10 @@ function lanesOf(street: Street, beside: Ring[], mask: RoadMask): LaidLane[] {
   const across = () => perSide * (twoWay ? 2 : 1) + busForward + busBackward;
   while (perSide > 1 && room / across() < 2.7) perSide--;
 
-  const middle = smooth(from.map((a, i) => (a + to[i]!) / 2), 10);
+  const middle = smooth(
+    from.map((a, i) => (a + to[i]!) / 2),
+    10,
+  );
   for (; ; perSide--) {
     const lanes = layLanes();
     // Short streets measure too wide between two open junctions: better one lane less than one on the kerb.
@@ -390,7 +396,10 @@ function lanesOf(street: Street, beside: Ring[], mask: RoadMask): LaidLane[] {
 
   function layLanes(): LaidLane[] {
     const total = across();
-    const spacing = smooth(from.map((a, i) => Math.max(PASSING, Math.min(3.3, (to[i]! - a) / total))), 8);
+    const spacing = smooth(
+      from.map((a, i) => Math.max(PASSING, Math.min(3.3, (to[i]! - a) / total))),
+      8,
+    );
     const courses = Array.from({ length: total }, (_, rank) =>
       middle.map((m, i) => m + spacing[i]! * (rank - (total - 1) / 2)),
     );
@@ -426,7 +435,10 @@ function dodge(courses: number[][], free: (i: number, across: number) => boolean
     bent = bent.map((line, lane) => {
       const course = courses[lane]!;
       const { low, high } = bounds[lane]!;
-      const shift = smooth(line.map((v, i) => v - course[i]!), 3);
+      const shift = smooth(
+        line.map((v, i) => v - course[i]!),
+        3,
+      );
       return shift.map((d, i) => course[i]! + Math.max(low[i]!, Math.min(high[i]!, d)));
     });
     for (let lane = 1; lane < bent.length; lane++) {
@@ -442,7 +454,10 @@ function dodge(courses: number[][], free: (i: number, across: number) => boolean
   }
   return bent.map((line, lane) => {
     const course = courses[lane]!;
-    return smooth(line.map((v, i) => v - course[i]!), 1).map((d, i) => course[i]! + d);
+    return smooth(
+      line.map((v, i) => v - course[i]!),
+      1,
+    ).map((d, i) => course[i]! + d);
   });
 }
 
@@ -625,7 +640,7 @@ function prune(lanes: Lane[], nodes: Node[]): Lane[] {
 function insideMap(lanes: Lane[], nodes: Node[]): Lane[] {
   const arriving = Map.groupBy(lanes, (l) => l.to);
   const closed = new Set(lanes.filter((l) => nodes[l.from]!.border === "map" || nodes[l.to]!.border === "map"));
-  for (let before = -1; before !== closed.size; ) {
+  for (let before = -1; before !== closed.size;) {
     before = closed.size;
     for (const lane of lanes) {
       const into = (arriving.get(lane.from) ?? []).filter((l) => l.street !== lane.street);

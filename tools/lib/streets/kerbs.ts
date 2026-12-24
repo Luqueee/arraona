@@ -117,7 +117,7 @@ const offLine = (u: Run, x: number, z: number): number => Math.abs((x - u.x) * u
 /** Joins runs that lie on one line with only a short bump between them. */
 function merge(pts: Ring, runs: Run[], n: number): Run[] {
   const list = runs.slice();
-  for (let k = 0, quiet = 0; list.length > 3 && quiet < list.length; ) {
+  for (let k = 0, quiet = 0; list.length > 3 && quiet < list.length;) {
     k %= list.length;
     const j = (k + 1) % list.length;
     const u = list[k]!;
@@ -218,7 +218,11 @@ function fillet(section: Ring, u: Run, v: Run, x: number, z: number, phi: number
       const alongU = (px - x) * u.dx + (pz - z) * u.dz;
       const alongV = (px - x) * v.dx + (pz - z) * v.dz;
       const d =
-        alongU <= -t ? offLine(u, px, pz) : alongV >= t ? offLine(v, px, pz) : Math.abs(Math.hypot(px - cx, pz - cz) - r);
+        alongU <= -t
+          ? offLine(u, px, pz)
+          : alongV >= t
+            ? offLine(v, px, pz)
+            : Math.abs(Math.hypot(px - cx, pz - cz) - r);
       sum += d * d;
     }
     const error = Math.sqrt(sum / (section.length / 2));

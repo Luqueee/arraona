@@ -10,8 +10,15 @@ export function validate(parts: BuildingPart[]): void {
     if (ids.has(p.id)) fail("repeated id");
     ids.add(p.id);
     const numbers = [
-      ...p.ring, ...p.holes.flat(), ...p.edges.map((e) => e.lo),
-      p.y0, p.y1, p.floors, p.year, p.roof.ridgeY, p.roof.axis,
+      ...p.ring,
+      ...p.holes.flat(),
+      ...p.edges.map((e) => e.lo),
+      p.y0,
+      p.y1,
+      p.floors,
+      p.year,
+      p.roof.ridgeY,
+      p.roof.axis,
     ];
     if (!numbers.every(Number.isFinite)) fail("not a finite number");
     if (p.ring.length < 6 || p.ring.length !== p.edges.length * 2) fail("ring and edges differ");

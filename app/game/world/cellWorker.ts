@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { type CellId, type Deck, type Water, type WorldData, cellCentre, readTerrain } from "../contracts";
-import { type CellPhysics, prepareCellPhysics } from "../player/cellPhysics";
+import { type CellPhysics, prepareCellPhysics } from "../player/physics/cellPhysics";
 import { type TrafficSource, trafficSource } from "../traffic/source";
 import { buildBuildings } from "./buildings/build";
 import type { Sink } from "./buildings/walls";
@@ -34,7 +34,15 @@ export interface Visuals {
 }
 
 export type Report =
-  | { type: "ground"; id: CellId; heights: Heights; decks: Deck[]; water: Water[]; physics: CellPhysics; traffic: TrafficSource }
+  | {
+      type: "ground";
+      id: CellId;
+      heights: Heights;
+      decks: Deck[];
+      water: Water[];
+      physics: CellPhysics;
+      traffic: TrafficSource;
+    }
   | { type: "visuals"; id: CellId; visuals: Visuals }
   | { type: "far"; far: Far }
   | { type: "stopped"; id: CellId }
@@ -59,7 +67,7 @@ class Stopped extends Error {}
 
 async function run<Result>(id: CellId, steps: Generator<unknown, Result, void>): Promise<Result> {
   if (cancelled.has(id)) throw new Stopped();
-  for (let until = performance.now() + SLICE; ; ) {
+  for (let until = performance.now() + SLICE; ;) {
     const step = steps.next();
     if (step.done) return step.value;
     if (performance.now() < until) continue;
@@ -125,13 +133,27 @@ async function build(id: CellId, joined: Joined, signal: AbortSignal) {
   const groundHeight = (px: number, pz: number) =>
     bridges.reduce((top, bridge) => Math.max(top, bridge.at(px, pz)), heightAt(heights, px, pz));
   const accessFences = parkAccessFences(id);
-  const collision = await run(id, buildCollision(ground, accessFences.length
-    ? { ...world.streets, fences: [...(world.streets.fences ?? []), ...accessFences] }
-    : world.streets));
+  const collision = await run(
+    id,
+    buildCollision(
+      ground,
+      accessFences.length
+        ? { ...world.streets, fences: [...(world.streets.fences ?? []), ...accessFences] }
+        : world.streets,
+    ),
+  );
   const physics = await run(id, prepareCellPhysics(id, world, collision, groundHeight));
   const props = await run(id, placeProps(world, groundHeight, await placing, x, z));
   const traffic = await run(id, trafficSource(world));
-  report({ type: "ground", id, heights, decks: world.streets.decks ?? [], water: world.streets.water ?? [], physics, traffic });
+  report({
+    type: "ground",
+    id,
+    heights,
+    decks: world.streets.decks ?? [],
+    water: world.streets.water ?? [],
+    physics,
+    traffic,
+  });
 
   const layers = await run(id, buildLayers(world, ground, x, -z));
   const buildings = await run(id, buildBuildings(world.buildings.parts, world.terrain, world.streets));

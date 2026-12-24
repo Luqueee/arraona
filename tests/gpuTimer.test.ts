@@ -8,7 +8,7 @@ function context(supported = true, canCreate = true) {
   const gl = {
     QUERY_RESULT_AVAILABLE: 1,
     QUERY_RESULT: 2,
-    getExtension: () => supported ? { TIME_ELAPSED_EXT: 3, GPU_DISJOINT_EXT: 4 } : null,
+    getExtension: () => (supported ? { TIME_ELAPSED_EXT: 3, GPU_DISJOINT_EXT: 4 } : null),
     getParameter: () => disjoint,
     createQuery: () => {
       if (!canCreate) return null;
@@ -20,16 +20,24 @@ function context(supported = true, canCreate = true) {
       query.available = false;
       active = query;
     },
-    endQuery: () => { active = undefined; },
+    endQuery: () => {
+      active = undefined;
+    },
     getQueryParameter: (query: (typeof queries)[number], parameter: number) =>
       parameter === 1 ? query.available : query.result,
-    deleteQuery: (query: (typeof queries)[number]) => { query.deleted = true; },
+    deleteQuery: (query: (typeof queries)[number]) => {
+      query.deleted = true;
+    },
   };
   return {
     gl: gl as unknown as WebGL2RenderingContext,
     queries,
-    setDisjoint: (value: boolean) => { disjoint = value; },
-    get active() { return active; },
+    setDisjoint: (value: boolean) => {
+      disjoint = value;
+    },
+    get active() {
+      return active;
+    },
   };
 }
 
@@ -53,7 +61,10 @@ test("collects only available GPU results and releases pending queries", () => {
   timer.end();
   const report = timer.finish();
   expect(report).toEqual({
-    available: true, pending: 1, discarded: 0, omitted: 0,
+    available: true,
+    pending: 1,
+    discarded: 0,
+    omitted: 0,
     ms: { samples: 1, p50: 2.5, p95: 2.5, p99: 2.5 },
   });
   expect(ctx.queries.every((query) => query.deleted)).toBe(true);

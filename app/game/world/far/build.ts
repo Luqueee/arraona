@@ -7,7 +7,15 @@ import { type Instances, placeCards } from "../props/placement";
 /** Start of /world/far.bin: the length of this as Uint32, then this as JSON, then what it points to. */
 export interface FarHeader {
   terrain: { offset: number; x0: number; z0: number; step: number; columns: number; rows: number };
-  cells: { id: CellId; positions: number; vertices: number; indices: number; count: number; trees: number; treeCount: number }[];
+  cells: {
+    id: CellId;
+    positions: number;
+    vertices: number;
+    indices: number;
+    count: number;
+    trees: number;
+    treeCount: number;
+  }[];
 }
 
 /** Heights of the whole map and what lies around it, row by row from the north-west corner. */
@@ -44,12 +52,22 @@ export function farHeight({ x0, z0, step, columns, rows, heights }: FarTerrain, 
   const fu = u % 1;
   const fv = v % 1;
   return (
-    (heights[i]! * (1 - fu) + heights[i + 1]! * fu) * (1 - fv) + (heights[i + columns]! * (1 - fu) + heights[i + columns + 1]! * fu) * fv
+    (heights[i]! * (1 - fu) + heights[i + 1]! * fu) * (1 - fv) +
+    (heights[i + columns]! * (1 - fu) + heights[i + columns + 1]! * fu) * fv
   );
 }
 
 /** Directions to the squares around one. */
-const AROUND = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]] as const;
+const AROUND = [
+  [-1, 0],
+  [1, 0],
+  [0, -1],
+  [0, 1],
+  [-1, -1],
+  [-1, 1],
+  [1, -1],
+  [1, 1],
+] as const;
 
 function buildGround(terrain: FarTerrain, known: ReadonlySet<CellId>): { ground: Chunked; ids: CellId[] } {
   const { x0, z0, step, columns, rows, heights } = terrain;
@@ -122,7 +140,12 @@ function buildGround(terrain: FarTerrain, known: ReadonlySet<CellId>): { ground:
       }
     }
     // North, east, south, west, each from left to right as seen from outside.
-    for (const [c0, r0, dc, dr] of [[quads, 0, -1, 0], [quads, quads, 0, -1], [0, quads, 1, 0], [0, 0, 0, 1]] as const) {
+    for (const [c0, r0, dc, dr] of [
+      [quads, 0, -1, 0],
+      [quads, quads, 0, -1],
+      [0, quads, 1, 0],
+      [0, 0, 0, 1],
+    ] as const) {
       for (let k = 0; k <= quads; k++) {
         const c = c0 + dc * k;
         const r = r0 + dr * k;
@@ -213,7 +236,8 @@ function buildVolumes(file: ArrayBuffer, { cells }: FarHeader): Chunked {
       if (own !== wall) {
         wall = own;
         foot = Infinity;
-        for (let j = i; j < cell.vertices && shorts[j * 6 + 3] === own; j++) foot = Math.min(foot, positions[(base + j) * 3 + 1]!);
+        for (let j = i; j < cell.vertices && shorts[j * 6 + 3] === own; j++)
+          foot = Math.min(foot, positions[(base + j) * 3 + 1]!);
       }
       uvs[v * 2] = positions[v * 3]! * nz - positions[v * 3 + 2]! * nx;
       uvs[v * 2 + 1] = positions[v * 3 + 1]! - foot;
@@ -256,7 +280,16 @@ export function buildFar(file: ArrayBuffer, known: ReadonlySet<CellId>, models: 
         species: TREE_SPECIES[data.getUint8(at + 12)]!,
       };
     });
-    trees.set(cell.id, placeCards(list, list.map((tree) => farHeight(terrain, tree.x + x, tree.z + z)), models, x, z));
+    trees.set(
+      cell.id,
+      placeCards(
+        list,
+        list.map((tree) => farHeight(terrain, tree.x + x, tree.z + z)),
+        models,
+        x,
+        z,
+      ),
+    );
   }
   return {
     terrain,

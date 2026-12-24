@@ -14,7 +14,11 @@ export function scatterGlass(min: readonly number[], max: readonly number[], pos
   for (let i = 0; i < SPOTS; i++) {
     // Along the diagonals, which stay near the pane however it leans.
     const across = (i + 0.5) / SPOTS;
-    at.set(min[0]! + (max[0]! - min[0]!) * across, min[1]! + (max[1]! - min[1]!) * Math.random(), min[2]! + (max[2]! - min[2]!) * across);
+    at.set(
+      min[0]! + (max[0]! - min[0]!) * across,
+      min[1]! + (max[1]! - min[1]!) * Math.random(),
+      min[2]! + (max[2]! - min[2]!) * across,
+    );
     out.set(at.x, 0.2, at.z).normalize().transformDirection(pose);
     at.applyMatrix4(pose);
     emit("glass", at.x, at.y, at.z, velocity.x * 0.7 + out.x, velocity.y + out.y, velocity.z * 0.7 + out.z, pieces);

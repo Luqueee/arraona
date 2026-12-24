@@ -1,8 +1,15 @@
 // Map of a cell for the minimap, the full map, the address search and the trials screen: bun tools/map.ts [cell]
 import sharp from "sharp";
 import { type BuildingsFile, HALF, type Ring, type StreetsFile } from "../app/game/contracts";
-import { type Layer, type MapFile, type MapLandmark, type OutlinesFile, OVERVIEW, packRing } from "../app/ui/mapFile";
-import { isAvenue, type MapTheme, THEMES } from "../app/ui/mapTheme";
+import {
+  type Layer,
+  type MapFile,
+  type MapLandmark,
+  type OutlinesFile,
+  OVERVIEW,
+  packRing,
+} from "../app/ui/map/mapFile";
+import { isAvenue, type MapTheme, THEMES } from "../app/ui/map/mapTheme";
 import { WORLD } from "./lib/cell";
 
 const streets = (await Bun.file(`${WORLD}/streets.json`).json()) as StreetsFile;
@@ -22,14 +29,19 @@ const layers: OutlinesFile = {};
 /** The same shapes as SVG path data. */
 const drawn: Partial<Record<Layer, string>> = {};
 function add(layer: Layer, ring: Ring, holes: Ring[]) {
-  drawn[layer] = `${drawn[layer] ?? ""}${[ring, ...holes].map((points) => `M${points.map((v) => v.toFixed(1)).join(" ")}Z`).join("")}`;
+  drawn[layer] =
+    `${drawn[layer] ?? ""}${[ring, ...holes].map((points) => `M${points.map((v) => v.toFixed(1)).join(" ")}Z`).join("")}`;
   // Once rounded, some have less than a triangle left.
   const [outline, ...inner] = [ring, ...holes].map(packRing);
   if (outline!.length >= 6) (layers[layer] ??= []).push([outline!, ...inner.filter((hole) => hole.length >= 6)]);
 }
 for (const { kind, ring, holes } of streets.surfaces) add(kind, ring, holes);
 for (const { ring, holes } of streets.water ?? []) add("water", ring, holes);
-for (const { path, width, walks: [left, right] } of streets.decks ?? []) {
+for (const {
+  path,
+  width,
+  walks: [left, right],
+} of streets.decks ?? []) {
   add("sidewalk", ribbon(path, width / 2 + left, width / 2 + right), []);
   add("road", ribbon(path, width / 2, width / 2), []);
 }

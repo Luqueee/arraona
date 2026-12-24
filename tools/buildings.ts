@@ -56,7 +56,7 @@ const cm = (v: number) => Math.round(v * 100) / 100;
 const ringMm = (r: Ring): Ring => r.map((v) => Math.round(v * 1000) / 1000);
 
 const passageFile = Bun.file(`${CELL_CACHE}/passages.json`);
-const passageAreas = await passageFile.exists() ? unionOf(await passageFile.json()) : [];
+const passageAreas = (await passageFile.exists()) ? unionOf(await passageFile.json()) : [];
 const output: BuildingPart[] = [];
 let measured = 0;
 parts.forEach((p, i) => {
@@ -107,12 +107,17 @@ await Bun.write(OUT, json);
 function tally(values: (string | number)[]): string {
   const m = new Map<string | number, number>();
   for (const v of values) m.set(v, (m.get(v) ?? 0) + 1);
-  return [...m].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([k, v]) => `${k} ${v}`).join(", ");
+  return [...m]
+    .sort((a, b) => (a[0] < b[0] ? -1 : 1))
+    .map(([k, v]) => `${k} ${v}`)
+    .join(", ");
 }
 
 const count = (list: RawPart[]) => list.filter((p) => p.inside).length;
 console.log(`cadastre   ${count(cadastre)} parts, ${count(cadastre) - count(grounded)} overhangs dropped`);
-console.log(`parts      ${output.length} after merging level neighbours, in ${new Set(output.map((p) => p.ref)).size} buildings`);
+console.log(
+  `parts      ${output.length} after merging level neighbours, in ${new Set(output.map((p) => p.ref)).size} buildings`,
+);
 console.log(`welded     ${moved} footprints onto their neighbours, ${kept} left as surveyed`);
 console.log(`lidar      ${((100 * measured) / output.length).toFixed(1)} % of heights`);
 console.log(`roofs      ${tally(output.map((p) => p.roof.kind))}; ${lifted} colours lifted from shade`);

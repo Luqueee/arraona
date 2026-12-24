@@ -92,7 +92,8 @@ export class Tyre {
     this.slipAlong = x;
     this.slip = slip;
     const over = load / spec.nominalLoad - 1;
-    const friction = grip * load * Math.min(1.15, Math.max(0.6, 1 - spec.sensitivity * over)) * gripPerSlip(slip, slide);
+    const friction =
+      grip * load * Math.min(1.15, Math.max(0.6, 1 - spec.sensitivity * over)) * gripPerSlip(slip, slide);
     this.along = friction * spec.gripAlong * x;
     this.across = friction * spec.gripAcross * y;
   }

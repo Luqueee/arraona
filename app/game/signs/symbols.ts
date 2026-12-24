@@ -42,7 +42,9 @@ export const isSymbol = (kind: string): kind is SymbolKind => kind in SYMBOLS;
 /** Side of the sheet with all of them, pixels. */
 export const SYMBOL_SHEET = 1024;
 export const SYMBOL_CELLS = layOut(
-  Object.fromEntries(SYMBOL_KINDS.map((kind) => [kind, { width: SYMBOLS[kind].width, height: SYMBOLS[kind].length }])) as Record<SymbolKind, { width: number; height: number }>,
+  Object.fromEntries(
+    SYMBOL_KINDS.map((kind) => [kind, { width: SYMBOLS[kind].width, height: SYMBOLS[kind].length }]),
+  ) as Record<SymbolKind, { width: number; height: number }>,
   SYMBOL_SHEET,
   110,
 );

@@ -1,13 +1,13 @@
 import type RapierModule from "@dimforge/rapier3d-compat";
 import { HALF } from "../contracts";
 import type { CellId } from "../contracts";
-import { PLACE_SIZE, PROP_KINDS, TILE } from "../player/cellPhysics";
-import type { CellPhysics } from "../player/cellPhysics";
-import { GROUPS } from "../player/colliders";
-import type { GroundHeight, Rapier } from "../player/colliders";
+import { PLACE_SIZE, PROP_KINDS, TILE } from "../player/physics/cellPhysics";
+import type { CellPhysics } from "../player/physics/cellPhysics";
+import { GROUPS } from "../player/physics/colliders";
+import type { GroundHeight, Rapier } from "../player/physics/colliders";
 import { emitHit, hit, setSide } from "../player/hits";
 import type { HitBody, HitMaterial } from "../player/hits";
-import type { StaticWorld } from "../player/staticWorld";
+import type { StaticWorld } from "../player/physics/staticWorld";
 import { KINDS, STUMP, TREES, allPieces, treeMass, treeSize, trunkHold, trunkRadius } from "./kinds";
 import type { Bit, Fragment, PieceKind, PropKind } from "./kinds";
 import { useDamage } from "./restore";
@@ -212,18 +212,33 @@ export class Street {
   ) {
     this.unlisten = onSharedDamage((damage) => this.applyShared(damage));
     for (const kind of allPieces()) {
-      this.shapes.set(kind, kind.shapes.map(({ half: [x, y, z] }) => new R.Cuboid(x, y, z)));
+      this.shapes.set(
+        kind,
+        kind.shapes.map(({ half: [x, y, z] }) => new R.Cuboid(x, y, z)),
+      );
     }
     for (let i = 0; i < BODIES; i++) {
       const rigid = physics.createRigidBody(R.RigidBodyDesc.dynamic().setTranslation(0, -500, 0).setEnabled(false));
       const collider = () =>
-        physics.createCollider(R.ColliderDesc.cuboid(0.1, 0.1, 0.1).setFriction(0.55).setRestitution(0.15).setCollisionGroups(NO_COLLISION), rigid);
+        physics.createCollider(
+          R.ColliderDesc.cuboid(0.1, 0.1, 0.1).setFriction(0.55).setRestitution(0.15).setCollisionGroups(NO_COLLISION),
+          rigid,
+        );
       this.bodies.push({ rigid, colliders: [collider(), collider()], piece: -1 });
     }
     for (let i = 0; i < PIECES; i++) {
       this.pieces.push({
-        used: false, kind: ANY, cell: "0_0", prop: 0, mass: 0, body: -1, born: 0, moving: false, held: 0,
-        now: new Float64Array(7), before: new Float64Array(7),
+        used: false,
+        kind: ANY,
+        cell: "0_0",
+        prop: 0,
+        mass: 0,
+        body: -1,
+        born: 0,
+        moving: false,
+        held: 0,
+        now: new Float64Array(7),
+        before: new Float64Array(7),
       });
     }
   }
@@ -231,7 +246,11 @@ export class Street {
   addCell(id: CellId, x: number, z: number, props: CellPhysics["props"]) {
     const count = props.kinds.length;
     this.cells.set(id, {
-      id, x, z, props, ...indexTiles(props),
+      id,
+      x,
+      z,
+      props,
+      ...indexTiles(props),
       stage: new Uint8Array(count),
       wear: new Float32Array(count),
       touched: new Float32Array(count).fill(-1),
@@ -267,16 +286,32 @@ export class Street {
       const { places, kinds } = cell.props;
       const tree = kinds[i] === TREE;
       const stump = tree ? STUMP : kindOf(kinds[i]!)?.stump;
-      if (stump) this.place(stump, cell, i, cell.x + places[at]!, places[at + 1]!, cell.z + places[at + 2]!,
-        places[at + 3]!, tree ? trunkRadius(places[at + 4]!) : 1);
+      if (stump)
+        this.place(
+          stump,
+          cell,
+          i,
+          cell.x + places[at]!,
+          places[at + 1]!,
+          cell.z + places[at + 2]!,
+          places[at + 3]!,
+          tree ? trunkRadius(places[at + 4]!) : 1,
+        );
     }
     this.report();
   }
 
   private share(cell: Cell, i: number, dx: number, dz: number) {
     const at = i * PLACE_SIZE;
-    shareDamage({ cell: cell.id, prop: i, stage: cell.stage[i] as 1 | 2 | 3,
-      x: cell.x + cell.props.places[at]!, z: cell.z + cell.props.places[at + 2]!, dx, dz });
+    shareDamage({
+      cell: cell.id,
+      prop: i,
+      stage: cell.stage[i] as 1 | 2 | 3,
+      x: cell.x + cell.props.places[at]!,
+      z: cell.z + cell.props.places[at + 2]!,
+      dx,
+      dz,
+    });
   }
 
   removeCell(id: CellId) {
@@ -321,7 +356,8 @@ export class Street {
     for (let i = 0; i < cell.stage.length; i++) {
       const stage = cell.stage[i] as Stage;
       if (stage === 0 && cell.wear[i] === 0) continue;
-      if (stage >= 2 && PROP_KINDS[cell.props.kinds[i]!] === "signal") this.effects?.signal(id, cell.props.variants[i]!);
+      if (stage >= 2 && PROP_KINDS[cell.props.kinds[i]!] === "signal")
+        this.effects?.signal(id, cell.props.variants[i]!);
       if (stage === 3) view.hide(id, i, true);
       if (stage > 0) view.hidePanes(id, i, true);
       if (stage === 2) view.setDark(id, i, true);
@@ -465,7 +501,15 @@ export class Street {
   }
 
   /** Gap and direction between the outline of the car and that of a prop whose centre is (dx, dz) from the car's. */
-  private measure(striker: Striker, dx: number, dz: number, halfX: number, halfZ: number, round: boolean, heading: number) {
+  private measure(
+    striker: Striker,
+    dx: number,
+    dz: number,
+    halfX: number,
+    halfZ: number,
+    round: boolean,
+    heading: number,
+  ) {
     const { halfWidth: w, halfLength: l } = striker;
     const fx = -Math.sin(striker.heading);
     const fz = -Math.cos(striker.heading);
@@ -481,8 +525,10 @@ export class Street {
     let reachCar = 0;
     for (let k = 0; k < axes; k++) {
       // Length and width of the car, its two slanted corners, and the sides of a box.
-      let x = k === 0 ? fx : k === 1 ? rx : k === 2 ? fx * ca + rx * cb : k === 3 ? fx * ca - rx * cb : k === 4 ? ux : -uz;
-      let z = k === 0 ? fz : k === 1 ? rz : k === 2 ? fz * ca + rz * cb : k === 3 ? fz * ca - rz * cb : k === 4 ? uz : ux;
+      let x =
+        k === 0 ? fx : k === 1 ? rx : k === 2 ? fx * ca + rx * cb : k === 3 ? fx * ca - rx * cb : k === 4 ? ux : -uz;
+      let z =
+        k === 0 ? fz : k === 1 ? rz : k === 2 ? fz * ca + rz * cb : k === 3 ? fz * ca - rz * cb : k === 4 ? uz : ux;
       const d = dx * x + dz * z;
       if (d < 0) {
         x = -x;
@@ -515,8 +561,17 @@ export class Street {
 
   /** It holds: the solver stops the car. The blow leaves its mark. */
   private withstand(
-    cell: Cell, i: number, energy: number, hold: number, nx: number, nz: number, tree: boolean, size: number,
-    x: number, z: number, speed: number,
+    cell: Cell,
+    i: number,
+    energy: number,
+    hold: number,
+    nx: number,
+    nz: number,
+    tree: boolean,
+    size: number,
+    x: number,
+    z: number,
+    speed: number,
   ) {
     const fresh = this.clock - cell.touched[i]! > AGAIN || cell.touched[i]! < 0;
     cell.touched[i] = this.clock;
@@ -524,7 +579,16 @@ export class Street {
     const foot = cell.props.places[i * PLACE_SIZE + 1]!;
     if (tree) {
       const force = Math.min(1, speed / 14);
-      this.effects?.emit("bark", x, foot + 0.5, z, -nx * speed * 0.15, 1.2, -nz * speed * 0.15, Math.round(6 + 16 * force));
+      this.effects?.emit(
+        "bark",
+        x,
+        foot + 0.5,
+        z,
+        -nx * speed * 0.15,
+        1.2,
+        -nz * speed * 0.15,
+        Math.round(6 + 16 * force),
+      );
       this.effects?.emit("leaf", x, foot + size * 0.72, z, 0, 0, 0, Math.round(10 + 50 * force));
       this.effects?.emit("leaf", x, foot + Math.min(4.5, size * 0.5), z, 0, 0, 0, Math.round(20 * force));
       if (hold === Infinity) return;
@@ -558,7 +622,10 @@ export class Street {
         x + Math.cos(heading) * side + Math.sin(heading) * back,
         places[at + 1]! + 0.6 + (k % 3) * 0.55,
         z - Math.sin(heading) * side + Math.cos(heading) * back,
-        vx * 0.25, 0.6, vz * 0.25, 34,
+        vx * 0.25,
+        0.6,
+        vz * 0.25,
+        34,
       );
     }
     this.view?.hidePanes(cell.id, i, true);
@@ -567,7 +634,14 @@ export class Street {
 
   /** Street furniture leaves its place, whole or in pieces. `after` is the speed the car keeps towards (nx, nz). */
   private tear(
-    cell: Cell, i: number, kind: PropKind, into: readonly Fragment[] | undefined, nx: number, nz: number, after: number, speed: number,
+    cell: Cell,
+    i: number,
+    kind: PropKind,
+    into: readonly Fragment[] | undefined,
+    nx: number,
+    nz: number,
+    after: number,
+    speed: number,
   ) {
     const { places, variants, kinds } = cell.props;
     const at = i * PLACE_SIZE;
@@ -604,7 +678,16 @@ export class Street {
     else {
       const slot = this.place(kind.whole, cell, i, x, y, z, heading, 1);
       if (kind.post) this.topple(slot, nx, nz, after, kind.height * 0.47);
-      else if (kind.hold > 0) this.launch(slot, nx * after * 0.8, 0.4 + after * 0.05, nz * after * 0.8, nz * after * 0.25, 0, -nx * after * 0.25);
+      else if (kind.hold > 0)
+        this.launch(
+          slot,
+          nx * after * 0.8,
+          0.4 + after * 0.05,
+          nz * after * 0.8,
+          nz * after * 0.25,
+          0,
+          -nx * after * 0.25,
+        );
     }
     if (kind.spill) for (const fragment of kind.spill) this.scatter(fragment, cell, i, x, y, z, heading, nx, nz, after);
   }
@@ -632,21 +715,44 @@ export class Street {
     const rate = speed > KICK ? (KICK - speed) * 0.16 : TIPPING + speed * 0.05;
     this.launch(
       slot,
-      nx * (speed * 1.04 + rate * middle * 0.5), speed > KICK ? 2 + speed * 0.07 : 0.3, nz * (speed * 1.04 + rate * middle * 0.5),
-      nz * rate, 0, -nx * rate,
+      nx * (speed * 1.04 + rate * middle * 0.5),
+      speed > KICK ? 2 + speed * 0.07 : 0.3,
+      nz * (speed * 1.04 + rate * middle * 0.5),
+      nz * rate,
+      0,
+      -nx * rate,
     );
   }
 
   private scatter(
-    { piece, at, yaw = 0, burst = 0 }: Fragment, cell: Cell, prop: number, x: number, y: number, z: number, heading: number,
-    nx: number, nz: number, speed: number,
+    { piece, at, yaw = 0, burst = 0 }: Fragment,
+    cell: Cell,
+    prop: number,
+    x: number,
+    y: number,
+    z: number,
+    heading: number,
+    nx: number,
+    nz: number,
+    speed: number,
   ) {
     const [ax, ay, az] = at ?? [0, 0, 0];
     const cos = Math.cos(heading);
     const sin = Math.sin(heading);
-    const slot = this.place(piece, cell, prop, x + cos * ax + sin * az, y + ay, z - sin * ax + cos * az, heading + yaw, 1);
+    const slot = this.place(
+      piece,
+      cell,
+      prop,
+      x + cos * ax + sin * az,
+      y + ay,
+      z - sin * ax + cos * az,
+      heading + yaw,
+      1,
+    );
     // Away from the middle, by where its weight is.
-    const { at: [sx, , sz] } = piece.shapes[0]!;
+    const {
+      at: [sx, , sz],
+    } = piece.shapes[0]!;
     const own = heading + yaw;
     let ox = cos * ax + sin * az + Math.cos(own) * sx + Math.sin(own) * sz;
     let oz = -sin * ax + cos * az - Math.sin(own) * sx + Math.cos(own) * sz;
@@ -654,14 +760,30 @@ export class Street {
     ox *= (burst * (1 + speed * 0.09)) / away;
     oz *= (burst * (1 + speed * 0.09)) / away;
     const wild = () => (Math.random() - 0.5) * (1 + speed * 0.25);
-    this.launch(slot, nx * speed * 0.75 + ox, 0.6 + burst * 0.7 + speed * 0.05, nz * speed * 0.75 + oz, wild() + nz * speed * 0.15, wild(), wild() - nx * speed * 0.15);
+    this.launch(
+      slot,
+      nx * speed * 0.75 + ox,
+      0.6 + burst * 0.7 + speed * 0.05,
+      nz * speed * 0.75 + oz,
+      wild() + nz * speed * 0.15,
+      wild(),
+      wild() - nx * speed * 0.15,
+    );
   }
 
   // ---------- pieces ----------
 
   /** Takes a piece from the stock. @returns its slot. */
   private place(
-    kind: PieceKind, cell: Cell, prop: number, x: number, y: number, z: number, heading: number, size: number, mass = kind.mass,
+    kind: PieceKind,
+    cell: Cell,
+    prop: number,
+    x: number,
+    y: number,
+    z: number,
+    heading: number,
+    size: number,
+    mass = kind.mass,
   ): number {
     const slot = this.findPiece(x, z);
     const piece = this.pieces[slot]!;
@@ -691,7 +813,8 @@ export class Street {
     const { places } = cell.props;
     if (piece.kind === STUMP) size = trunkRadius(places[piece.prop * PLACE_SIZE + 4]!);
     const whole = kindOf(cell.props.kinds[piece.prop]!)?.whole === piece.kind && piece.kind.model !== "terrace_table";
-    if (whole || piece.kind.model === "tree") view.showWhole(slot, piece.cell, piece.prop, places[piece.prop * PLACE_SIZE + 3]!);
+    if (whole || piece.kind.model === "tree")
+      view.showWhole(slot, piece.cell, piece.prop, places[piece.prop * PLACE_SIZE + 3]!);
     else view.showPiece(slot, piece.kind.model, piece.cell, piece.prop, size);
     this.draw(slot, piece, 1);
   }
@@ -740,7 +863,8 @@ export class Street {
         break;
       }
       const { now, moving, kind } = this.pieces[holder]!;
-      const distance = Math.hypot(now[0]! - piece.now[0]!, now[2]! - piece.now[2]!) + (moving ? 0 : 1000) + (kind.small ? 100 : 0);
+      const distance =
+        Math.hypot(now[0]! - piece.now[0]!, now[2]! - piece.now[2]!) + (moving ? 0 : 1000) + (kind.small ? 100 : 0);
       if (distance <= furthest) continue;
       furthest = distance;
       body = i;
@@ -898,7 +1022,8 @@ export class Street {
       const distance = Math.hypot(piece.now[0]! - x, piece.now[2]! - z);
       if (piece.body >= 0) {
         const { rigid } = this.bodies[piece.body]!;
-        if (distance > FAR || piece.now[1]! < this.groundHeight(piece.now[0]!, piece.now[2]!, piece.now[1]!) - 4) this.freeze(piece);
+        if (distance > FAR || piece.now[1]! < this.groundHeight(piece.now[0]!, piece.now[2]!, piece.now[1]!) - 4)
+          this.freeze(piece);
         else if (piece.moving) {
           const tired = this.clock - piece.born > RESTLESS;
           rigid.setLinearDamping(tired ? HEAVY_DAMPING.linear : DAMPING.linear);

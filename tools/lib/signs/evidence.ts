@@ -73,6 +73,12 @@ export function platesSeen(found: Found[]): Seen[] {
     .sort((a, b) => b.last.localeCompare(a.last) || b.images - a.images);
   const out: Seen[] = [];
   for (const s of all)
-    if (!out.some((o) => o.code === s.code && Math.hypot(o.x - s.x, o.z - s.z) < SAME.distance && o.fx * s.fx + o.fz * s.fz > SAME.cos)) out.push(s);
+    if (
+      !out.some(
+        (o) =>
+          o.code === s.code && Math.hypot(o.x - s.x, o.z - s.z) < SAME.distance && o.fx * s.fx + o.fz * s.fz > SAME.cos,
+      )
+    )
+      out.push(s);
   return out;
 }

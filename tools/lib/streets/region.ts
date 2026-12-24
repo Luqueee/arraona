@@ -48,8 +48,7 @@ export function offset(a: Region, metres: number, round = true): Region {
 }
 
 /** Net area in m². */
-export const areaOf = (a: Region): number =>
-  a.reduce((s, p) => s + ClipperLib.Clipper.Area(p), 0) / (CM * CM);
+export const areaOf = (a: Region): number => a.reduce((s, p) => s + ClipperLib.Clipper.Area(p), 0) / (CM * CM);
 
 /** Splits a region into polygons with their holes; rings follow the contract's orientation. */
 export function polygonsOf(a: Region): Polygon[] {

@@ -7,7 +7,11 @@ export const sheetName = (eastKm: number, northKm: number): string =>
 export const sheetPath = (eastKm: number, northKm: number): string => `${CACHE}/lidar/${sheetName(eastKm, northKm)}`;
 
 /** Hands every point of a sheet to `visit`: easting, northing, altitude and class. */
-export function readPoints(laz: LazPerf, file: Uint8Array, visit: (e: number, n: number, altitude: number, kind: number) => void): void {
+export function readPoints(
+  laz: LazPerf,
+  file: Uint8Array,
+  visit: (e: number, n: number, altitude: number, kind: number) => void,
+): void {
   const header = new DataView(file.buffer, file.byteOffset, 375);
   const [sx, sy, sz] = [131, 139, 147].map((o) => header.getFloat64(o, true)) as [number, number, number];
   const [ox, oy, oz] = [155, 163, 171].map((o) => header.getFloat64(o, true)) as [number, number, number];

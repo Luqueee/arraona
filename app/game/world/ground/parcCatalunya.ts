@@ -54,10 +54,10 @@ export function parkAccessParts(mesh: GroundMesh, east: number, north: number): 
   const rows = 33;
   const column: Point[] = [];
   for (let x = 240; x <= 271; x++) {
-    const edge = x >= 263 ? -269 : START[1] + (x - START[0]) * TZ / TX + WIDTH / TX;
+    const edge = x >= 263 ? -269 : START[1] + ((x - START[0]) * TZ) / TX + WIDTH / TX;
     let left: Point | undefined;
     for (let i = 0; i <= rows; i++) {
-      const z = -302 + (edge + 302) * i / rows;
+      const z = -302 + ((edge + 302) * i) / rows;
       const corner: Point = [x, ground(x, z) + 0.025, z];
       const next = column[i];
       if (left && next) {
@@ -84,17 +84,38 @@ export function parkAccessParts(mesh: GroundMesh, east: number, north: number): 
   const face = (writer: PartWriter, a: Point, b: Point, c: Point, d: Point, width: number, height: number) =>
     writer.quad(a, b, c, d, [0, 0, width, 0, width, height, 0, height]);
   for (const [a, b, door] of [
-    [-300, -298.5, false], [-298.5, -296.3, true], [-296.3, -293.5, false],
-    [-293.5, -291.3, true], [-291.3, -288.3, false], [-288.3, -286.2, true], [-286.2, -284, false],
+    [-300, -298.5, false],
+    [-298.5, -296.3, true],
+    [-296.3, -293.5, false],
+    [-293.5, -291.3, true],
+    [-291.3, -288.3, false],
+    [-288.3, -286.2, true],
+    [-286.2, -284, false],
   ] as const) {
-    face(door ? blue : white, point(239, b, -1), point(239, a, -1), point(239, a, 2.35), point(239, b, 2.35), b - a, 3.35);
+    face(
+      door ? blue : white,
+      point(239, b, -1),
+      point(239, a, -1),
+      point(239, a, 2.35),
+      point(239, b, 2.35),
+      b - a,
+      3.35,
+    );
   }
   face(white, point(235, -300, -1), point(235, -284, -1), point(235, -284, 2.35), point(235, -300, 2.35), 16, 3.35);
   face(white, point(235, -300, -1), point(239, -300, -1), point(239, -300, 2.35), point(235, -300, 2.35), 4, 3.35);
   face(white, point(239, -284, -1), point(235, -284, -1), point(235, -284, 2.35), point(239, -284, 2.35), 4, 3.35);
   face(white, point(235, -300, 2.35), point(235, -284, 2.35), point(239, -284, 2.35), point(239, -300, 2.35), 16, 4);
   // A planted strip on the flat roof ties the structure into the park above.
-  face(planting, point(235.3, -299.6, 2.37), point(235.3, -284.4, 2.37), point(237.5, -284.4, 2.37), point(237.5, -299.6, 2.37), 15.2, 2.2);
+  face(
+    planting,
+    point(235.3, -299.6, 2.37),
+    point(235.3, -284.4, 2.37),
+    point(237.5, -284.4, 2.37),
+    point(237.5, -299.6, 2.37),
+    15.2,
+    2.2,
+  );
   const steps = Math.ceil(LENGTH);
   for (let i = 0; i < steps; i++) {
     const a = (LENGTH * i) / steps,
@@ -110,7 +131,10 @@ export function parkAccessParts(mesh: GroundMesh, east: number, north: number): 
     wall.quad(at(a, -0.2, 4), at(a, 0, 4), at(b, 0, 4), at(b, -0.2, 4), [a, 0, a, 0.2, b, 0.2, b, 0]);
   }
   // Exposed masonry ends, seen from the pedestrian crossing and from the upper path.
-  for (const [t, l, r] of [[0, -0.2, 0], [LENGTH, 0, -0.2]] as const) {
+  for (const [t, l, r] of [
+    [0, -0.2, 0],
+    [LENGTH, 0, -0.2],
+  ] as const) {
     wall.quad(at(t, l, -0.3), at(t, r, -0.3), at(t, r, 4), at(t, l, 4), [0, 0, 0.2, 0, 0.2, 4.3, 0, 4.3]);
   }
   // Four slender horizontal tubes, following the incline, and vertical posts every 2 m.

@@ -1,5 +1,12 @@
 import sharp from "sharp";
-import { HALF, type Ring, type StreetWay, type Surface, type SurfaceKind, type SurfaceMaterial } from "../../../app/game/contracts";
+import {
+  HALF,
+  type Ring,
+  type StreetWay,
+  type Surface,
+  type SurfaceKind,
+  type SurfaceMaterial,
+} from "../../../app/game/contracts";
 import { bounds, inPolygon, type Polygon, signedArea } from "../buildings/geom";
 import { CELL_CACHE, ORIGIN, WIDE } from "../cell";
 import { CELL, GRID, Ink } from "./btm";
@@ -36,7 +43,19 @@ export function openLots(surfaces: Surface[], lanes: StreetWay[]): Surface[] {
       const [ax, az, bx, bz] = path.slice(i, i + 4) as [number, number, number, number];
       const length = Math.hypot(bx - ax, bz - az) || 1;
       const [ux, uz] = [((bx - ax) / length) * half, ((bz - az) / length) * half];
-      pieces.push({ ring: [ax - ux - uz, az - uz + ux, ax - ux + uz, az - uz - ux, bx + ux + uz, bz + uz - ux, bx + ux - uz, bz + uz + ux], holes: [] });
+      pieces.push({
+        ring: [
+          ax - ux - uz,
+          az - uz + ux,
+          ax - ux + uz,
+          az - uz - ux,
+          bx + ux + uz,
+          bz + uz - ux,
+          bx + ux - uz,
+          bz + uz + ux,
+        ],
+        holes: [],
+      });
       for (let s = 0; s < length && !crosses; s += 0.5) {
         const [x, z] = [ax + ((bx - ax) * s) / length, az + ((bz - az) * s) / length];
         crosses = lots.some((lot) => inPolygon(lot, x, z));
@@ -51,7 +70,10 @@ export function openLots(surfaces: Surface[], lanes: StreetWay[]): Surface[] {
     const lot = regionOf([s.ring, ...s.holes]);
     const taken = polygonsOf(intersect(lot, strip));
     if (!taken.length) return [s];
-    return [...polygonsOf(subtract(lot, strip)).map((p) => ({ ...s, ...p })), ...taken.map((p) => ({ ...s, ...p, kind: "road" as const }))];
+    return [
+      ...polygonsOf(subtract(lot, strip)).map((p) => ({ ...s, ...p })),
+      ...taken.map((p) => ({ ...s, ...p, kind: "road" as const })),
+    ];
   });
 }
 
@@ -101,10 +123,16 @@ export async function buildSurfaces(input: Inputs): Promise<Built> {
   const road = intersect(union(asphalt, input.passages ?? []), free);
   const roadMask = maskOf(union(asphalt, input.passages ?? []));
   const [strips, stripRoad] = pedestrianMasks(input, roadMask);
-  const plazas = pick((t) => t.highway === "pedestrian" || (t.place === "square" && t.leisure !== "park" && t.landuse === undefined));
+  const plazas = pick(
+    (t) => t.highway === "pedestrian" || (t.place === "square" && t.leisure !== "park" && t.landuse === undefined),
+  );
   const parks = pick((t) => t.leisure === "park" || t.leisure === "garden" || t.landuse === "village_green");
   const grass = pick((t) => t.landuse === "grass" || t.natural === "scrub");
-  const wild = pick((t) => /^(meadow|forest|farmland|orchard|vineyard|greenfield)$/.test(t.landuse ?? "") || /^(wood|grassland|heath)$/.test(t.natural ?? ""));
+  const wild = pick(
+    (t) =>
+      /^(meadow|forest|farmland|orchard|vineyard|greenfield)$/.test(t.landuse ?? "") ||
+      /^(wood|grassland|heath)$/.test(t.natural ?? ""),
+  );
   const pitches = pick((t) => /^(pitch|track)$/.test(t.leisure ?? ""));
   const parking = pick((t) => t.amenity === "parking" && t.parking === "surface");
 
@@ -128,7 +156,8 @@ export async function buildSurfaces(input: Inputs): Promise<Built> {
   const slivers: Polygon[] = [];
   const kept: Layer[] = [];
   const add = (layer: Layer, region: Region) => {
-    const solid = layer.kind === "road" ? region : intersect(offset(offset(region, -THIN / 2), THIN / 2 + 0.02), region);
+    const solid =
+      layer.kind === "road" ? region : intersect(offset(offset(region, -THIN / 2), THIN / 2 + 0.02), region);
     const big = keepLarger(solid, 0.5);
     kept.push({ ...layer, region: big });
     return big;
@@ -153,13 +182,19 @@ export async function buildSurfaces(input: Inputs): Promise<Built> {
     polygonsOf(l.region).flatMap((p): Surface[] => {
       const material = typeof l.material === "string" ? l.material : l.material(p);
       if (l.kind === "green" && material === "soil") return splitOpen(p, tones);
-      if (netArea(p) < COUNTRY || (l.kind !== "court" && l.kind !== "sidewalk")) return [{ kind: l.kind, material, ...p }];
+      if (netArea(p) < COUNTRY || (l.kind !== "court" && l.kind !== "sidewalk"))
+        return [{ kind: l.kind, material, ...p }];
       const whole = regionOf([p.ring, ...p.holes]);
       const open = l.kind === "sidewalk" ? keepLarger(subtract(whole, paved), COUNTRY / 4) : whole;
-      const parts = (["grass", "soil"] as const).map((m) => ({ m, region: keepLarger(intersect(open, tones[m]), SPOT) }));
+      const parts = (["grass", "soil"] as const).map((m) => ({
+        m,
+        region: keepLarger(intersect(open, tones[m]), SPOT),
+      }));
       const rest = parts.reduce((left, { region }) => subtract(left, region), whole);
       return [
-        ...parts.flatMap(({ m, region }) => polygonsOf(region).map((q): Surface => ({ kind: "green", material: m, ...q }))),
+        ...parts.flatMap(({ m, region }) =>
+          polygonsOf(region).map((q): Surface => ({ kind: "green", material: m, ...q })),
+        ),
         ...polygonsOf(rest).map((q): Surface => {
           if (l.kind === "sidewalk") return { kind: l.kind, material, ...q };
           const shade = parts.some((k) => k.region.length) && netArea(q) < LEFTOVER && !touches(q, beside);
@@ -247,7 +282,8 @@ function privateGround({ ink, parcels }: Inputs, road: Mask, open: Region[]): Re
   for (const p of parcels) fillRings([p.ring, ...p.holes], (i) => (owned[i] = 1));
   for (const region of open) for (const p of polygonsOf(region)) fillRings([p.ring, ...p.holes], (i) => (owned[i] = 0));
   const wall = new Uint8Array(ink.length);
-  for (let i = 0; i < ink.length; i++) if (ink[i] === Ink.Dark || ink[i] === Ink.Building || ink[i] === Ink.Pale) wall[i] = 1;
+  for (let i = 0; i < ink.length; i++)
+    if (ink[i] === Ink.Dark || ink[i] === Ink.Building || ink[i] === Ink.Pale) wall[i] = 1;
   const passable = dilate(wall, 3);
   for (let i = 0; i < passable.length; i++) passable[i]! ^= 1;
   function* seeds() {
@@ -255,9 +291,12 @@ function privateGround({ ink, parcels }: Inputs, road: Mask, open: Region[]): Re
   }
   // A setback open to the street belongs to the sidewalk; deep ground behind it does not.
   const reached = flood(passable, seeds());
-  components(reached.map((v, i) => (v && owned[i] ? 1 : 0)), (cells) => {
-    if (cells.length * CELL ** 2 > SETBACK) for (const i of cells) reached[i] = 0;
-  });
+  components(
+    reached.map((v, i) => (v && owned[i] ? 1 : 0)),
+    (cells) => {
+      if (cells.length * CELL ** 2 > SETBACK) for (const i of cells) reached[i] = 0;
+    },
+  );
   const street = dilate(reached, 4);
   for (let i = 0; i < owned.length; i++) if (street[i]) owned[i] = 0;
   return tidy(regionOf(trace(owned).map((r) => simplify(r, 0.12))), 0.25);
@@ -420,8 +459,16 @@ export function node(surfaces: Surface[]): Surface[] {
       if (l2 === 0) continue;
       out.push(ax, az);
       const found: [number, number, number][] = [];
-      for (let gx = Math.floor((Math.min(ax, bx) + WIDE - 0.02) / cell); gx <= (Math.max(ax, bx) + WIDE + 0.02) / cell; gx++)
-        for (let gz = Math.floor((Math.min(az, bz) + WIDE - 0.02) / cell); gz <= (Math.max(az, bz) + WIDE + 0.02) / cell; gz++)
+      for (
+        let gx = Math.floor((Math.min(ax, bx) + WIDE - 0.02) / cell);
+        gx <= (Math.max(ax, bx) + WIDE + 0.02) / cell;
+        gx++
+      )
+        for (
+          let gz = Math.floor((Math.min(az, bz) + WIDE - 0.02) / cell);
+          gz <= (Math.max(az, bz) + WIDE + 0.02) / cell;
+          gz++
+        )
           for (const [x, z] of grid.get(gx * 1000 + gz) ?? []) {
             const t = ((x - ax) * dx + (z - az) * dz) / l2;
             if (t <= 0 || t >= 1 || (x === ax && z === az) || (x === bx && z === bz)) continue;
@@ -434,4 +481,3 @@ export function node(surfaces: Surface[]): Surface[] {
   };
   return surfaces.map((s) => ({ ...s, ring: refine(s.ring), holes: s.holes.map(refine) }));
 }
-

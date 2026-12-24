@@ -193,7 +193,11 @@ class Arm {
       const before = cost[Math.max(best - 1, 0)]!;
       const after = cost[Math.min(best + 1, cost.length - 1)]!;
       const curve = before + after - 2 * cost[best]!;
-      this.rolls[i] = clamp(best + (curve > 1e-4 ? clamp((before - after) / (2 * curve), -0.5, 0.5) : 0), 0, ROLLS.length - 1);
+      this.rolls[i] = clamp(
+        best + (curve > 1e-4 ? clamp((before - after) / (2 * curve), -0.5, 0.5) : 0),
+        0,
+        ROLLS.length - 1,
+      );
     }
     for (let round = 0; round < 3; round++) {
       let before = this.rolls[0]!;
@@ -245,7 +249,16 @@ class Arm {
    * `turned` and `centre` are the wheel's, in world space. `away` is how far the hand has gone to the gear lever, whose
    * knob is at knobAt with its shaft along `shaft`, both in the car's frame.
    */
-  update(wheel: number, otherBusy: boolean, centre: Vector3, turned: Quaternion, root: Object3D, car: CarState, dt: number, away: number) {
+  update(
+    wheel: number,
+    otherBusy: boolean,
+    centre: Vector3,
+    turned: Quaternion,
+    root: Object3D,
+    car: CarState,
+    dt: number,
+    away: number,
+  ) {
     if (this.holds.length === 0) return;
     // The rim turns on without a hand that is away: it comes back to where nine or three is by then.
     if (away > 0.9) {
@@ -424,7 +437,10 @@ export class Driving {
     this.head = figure.bone("head");
     this.spine = figure.bone("spine_01");
     const limbs = [this.left, this.right, this.leftLeg, this.rightLeg].flatMap(({ bones }) => bones);
-    this.touched = [this.spine, this.neck, this.head, ...limbs].map((bone) => ({ bone, posed: bone.quaternion.clone() }));
+    this.touched = [this.spine, this.neck, this.head, ...limbs].map((bone) => ({
+      bone,
+      posed: bone.quaternion.clone(),
+    }));
     setWeight(figure.action("drive"), 1);
     // The car's own caster stands for everything in it.
     figure.root.traverse((node) => {
@@ -468,7 +484,8 @@ export class Driving {
     root.quaternion.identity();
     root.updateMatrixWorld(true);
     // Finding the holds takes a few hundred milliseconds; most changes of fittings leave the rim as it was.
-    if (seat.wheelRadius !== this.rim.radius || seat.rimThickness !== this.rim.thickness) this.takeRim(seat.wheelRadius, seat.rimThickness);
+    if (seat.wheelRadius !== this.rim.radius || seat.rimThickness !== this.rim.thickness)
+      this.takeRim(seat.wheelRadius, seat.rimThickness);
     let slide = 0;
     // The best roll depends on where the shoulders are, and the seat on the hold.
     for (let i = 0; i < 3; i++) {
@@ -480,7 +497,12 @@ export class Driving {
     this.seat.z += slide;
   }
 
-  private press({ clutch, brake, throttle }: NonNullable<CarFittings["pedals"]>, floor: number, car: CarState, dt: number) {
+  private press(
+    { clutch, brake, throttle }: NonNullable<CarFittings["pedals"]>,
+    floor: number,
+    car: CarState,
+    dt: number,
+  ) {
     const { root } = this.figure;
     if (car.brake > 0.02) this.braking = damp(this.braking, 1, 14, dt);
     else if (car.throttle > 0.02) this.braking = damp(this.braking, 0, 14, dt);

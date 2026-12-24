@@ -56,7 +56,11 @@ type Rgb = [number, number, number];
 const luma = (c: ArrayLike<number>, o = 0) => 0.2126 * c[o]! + 0.7152 * c[o + 1]! + 0.0722 * c[o + 2]!;
 
 function medianColor(px: Rgb[]): Rgb {
-  const channel = (k: 0 | 1 | 2) => percentile(px.map((p) => p[k]).sort((a, b) => a - b), 0.5);
+  const channel = (k: 0 | 1 | 2) =>
+    percentile(
+      px.map((p) => p[k]).sort((a, b) => a - b),
+      0.5,
+    );
   return [channel(0), channel(1), channel(2)];
 }
 
@@ -96,7 +100,11 @@ function findSun(ortho: Uint8Array, grid: RoofGrid): Sun {
     let winner = [0, 0];
     for (const a of azimuths)
       for (const e of elevations) {
-        const sun = { x: Math.sin((a * Math.PI) / 180), z: -Math.cos((a * Math.PI) / 180), rise: Math.tan((e * Math.PI) / 180) };
+        const sun = {
+          x: Math.sin((a * Math.PI) / 180),
+          z: -Math.cos((a * Math.PI) / 180),
+          rise: Math.tan((e * Math.PI) / 180),
+        };
         let n = 0;
         let sum = 0;
         for (const p of probes)
@@ -125,7 +133,11 @@ function findSun(ortho: Uint8Array, grid: RoofGrid): Sun {
  * Sunlit roof colour per part: the median of its sunlit pixels. Roofs with no sun are scaled by the sun/shade ratio
  * measured on the roofs of the same photo that have both.
  */
-export function roofColors(ortho: Uint8Array, parts: RawPart[], grid: RoofGrid | null): { hex: string[]; lifted: number } {
+export function roofColors(
+  ortho: Uint8Array,
+  parts: RawPart[],
+  grid: RoofGrid | null,
+): { hex: string[]; lifted: number } {
   const sun = grid && findSun(ortho, grid);
   const ratios: [number[], number[], number[]] = [[], [], []];
   const colors = parts.map((p): { c: Rgb; lit: boolean } | null => {
@@ -161,7 +173,14 @@ export function roofColors(ortho: Uint8Array, parts: RawPart[], grid: RoofGrid |
     }
     return null;
   });
-  const gain = ratios.map((r) => (r.length ? percentile(r.sort((m, n) => m - n), 0.5) : 1.8));
+  const gain = ratios.map((r) =>
+    r.length
+      ? percentile(
+          r.sort((m, n) => m - n),
+          0.5,
+        )
+      : 1.8,
+  );
   let lifted = 0;
   const hex = colors.map((entry) => {
     if (!entry) return "#b08a74";

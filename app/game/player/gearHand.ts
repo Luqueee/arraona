@@ -81,7 +81,8 @@ export class GearHand implements Pick<CarState, "shift"> {
     this.idle = changing ? 0 : this.idle + dt;
     if (changing) shift.hand = approach(shift.hand, 1, dt / SNATCH);
     else if (next < FORESEEN) shift.hand = approach(shift.hand, 1, dt / REACH);
-    else if (this.idle > LINGER && !(shift.hand === 1 && next < STAY)) shift.hand = approach(shift.hand, 0, dt / RETURN);
+    else if (this.idle > LINGER && !(shift.hand === 1 && next < STAY))
+      shift.hand = approach(shift.hand, 0, dt / RETURN);
 
     const way = (progress - LEVER_FROM) / (LEVER_TO - LEVER_FROM);
     if (way < 0) return;
@@ -91,6 +92,7 @@ export class GearHand implements Pick<CarState, "shift"> {
       return;
     }
     shift.across = this.fromAcross + (this.toAcross - this.fromAcross) * smooth((way - OUT) / (ACROSS - OUT));
-    shift.along = way < ACROSS ? this.fromAlong * (1 - smooth(way / OUT)) : this.toAlong * smooth((way - ACROSS) / (1 - ACROSS));
+    shift.along =
+      way < ACROSS ? this.fromAlong * (1 - smooth(way / OUT)) : this.toAlong * smooth((way - ACROSS) / (1 - ACROSS));
   }
 }

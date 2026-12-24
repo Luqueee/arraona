@@ -96,7 +96,13 @@ function paintPicture(): CanvasTexture {
 }
 
 /** A shape in one colour. With a region, that part of the picture covers its front, and also its back if wanted. */
-function part(shape: BufferGeometry, [x, y, z]: readonly [number, number, number], color: string, front = PLAIN, back = PLAIN) {
+function part(
+  shape: BufferGeometry,
+  [x, y, z]: readonly [number, number, number],
+  color: string,
+  front = PLAIN,
+  back = PLAIN,
+) {
   const uv = shape.getAttribute("uv");
   const normal = shape.getAttribute("normal");
   const tint = new Color(color);
@@ -196,7 +202,12 @@ export class ClosuresView {
     visible.length = 0;
     for (const list of this.closures.values())
       for (const closure of list) if (Math.hypot(closure.x - x, closure.z - z) < REACH) visible.push(closure);
-    if (!this.dirty && visible.length === this.visible.length && visible.every((closure, i) => closure === this.visible[i])) return;
+    if (
+      !this.dirty &&
+      visible.length === this.visible.length &&
+      visible.every((closure, i) => closure === this.visible[i])
+    )
+      return;
     this.dirty = false;
     this.nextVisible = this.visible;
     this.visible = visible;

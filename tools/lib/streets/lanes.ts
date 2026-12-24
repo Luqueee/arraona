@@ -73,7 +73,10 @@ export function corridorsOf(lines: Lines, bands: Band[], obstacles: Map<OsmWay, 
       });
     const [left, right] = [free(-1), free(1)];
     // Obstacles on alternate sides are driven around: long easing on both would pinch a lane that is really open.
-    const real = Math.min(neededOf(way), left.reduce((m, v, i) => Math.min(m, v + right[i]!), Infinity));
+    const real = Math.min(
+      neededOf(way),
+      left.reduce((m, v, i) => Math.min(m, v + right[i]!), Infinity),
+    );
     const sides = EASING.map((e) => ({ left: eased(left, e), right: eased(right, e) }));
     out.set(way, sides.find((c) => c.left.every((v, i) => v + c.right[i]! > real - 0.1)) ?? sides.at(-1)!);
   }

@@ -11,8 +11,9 @@ export const SQUARE = 1.3;
 
 /** Width of each, in hundredths of the height of the font: Sofia Sans Semi Condensed, bold. */
 const WIDTHS = [
-  56, 56, 61, 62, 52, 50, 63, 64, 26, 26, 59, 47, 75, 64, 62, 54, 62, 58, 54, 52, 62, 58, 83, 55, 54, 53, 56, 56, 52, 52, 26, 26, 62, 62, 62, 62,
-  61, 64, 57, 46, 52, 54, 55, 52, 56, 52, 56, 57, 20, 46, 26, 27, 26, 27, 27, 38, 64, 38, 62,
+  56, 56, 61, 62, 52, 50, 63, 64, 26, 26, 59, 47, 75, 64, 62, 54, 62, 58, 54, 52, 62, 58, 83, 55, 54, 53, 56, 56, 52,
+  52, 26, 26, 62, 62, 62, 62, 61, 64, 57, 46, 52, 54, 55, 52, 56, 52, 56, 57, 20, 46, 26, 27, 26, 27, 27, 38, 64, 38,
+  62,
 ];
 const SPACE = 0.22;
 export const widthOf = (letter: string): number => {
@@ -31,8 +32,12 @@ export function linesOf(name: string): string[] {
   const words = rest!.split(" ");
   if (rest!.length > LONG && words.length > 1) {
     // Where the two halves come out most alike.
-    const halves = words.slice(1).map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")] as const);
-    lines.push(...halves.reduce((a, b) => (Math.max(...a.map((h) => h.length)) <= Math.max(...b.map((h) => h.length)) ? a : b)));
+    const halves = words
+      .slice(1)
+      .map((_, i) => [words.slice(0, i + 1).join(" "), words.slice(i + 1).join(" ")] as const);
+    lines.push(
+      ...halves.reduce((a, b) => (Math.max(...a.map((h) => h.length)) <= Math.max(...b.map((h) => h.length)) ? a : b)),
+    );
   } else lines.push(rest!);
   return lines.filter(Boolean).map((l) => l.toUpperCase());
 }

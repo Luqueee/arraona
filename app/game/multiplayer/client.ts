@@ -43,12 +43,15 @@ export class TrackClient {
   private connect() {
     const url = new URL(`/race/${room}`, location.href);
     url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
-    const socket = this.socket = new WebSocket(url);
+    const socket = (this.socket = new WebSocket(url));
     useRace.setState({ status: "Conectando…" });
     socket.onclose = ({ code }) => {
       if (socket !== this.socket) return;
       this.current = this.previous = this.update = null;
-      useRace.setState({ rival: null, status: code === 4001 ? "Sala llena · Modo individual" : "Sin conexión · Modo individual" });
+      useRace.setState({
+        rival: null,
+        status: code === 4001 ? "Sala llena · Modo individual" : "Sin conexión · Modo individual",
+      });
     };
     socket.onmessage = ({ data }) => {
       if (socket !== this.socket) return;
@@ -74,8 +77,22 @@ export class TrackClient {
     if (this.socket?.readyState === WebSocket.OPEN && now - this.sent >= 30 && this.socket.bufferedAmount < 2048) {
       const { forward, back, steer, keys, handbrake } = controls;
       const { paint, headlights } = runtime.car;
-      this.socket.send(JSON.stringify({ forward, back, steer, keys, handbrake, paint, headlights, carId, modId,
-        reset: this.reset, easy: vehicle.easy, sent: now } satisfies Drive));
+      this.socket.send(
+        JSON.stringify({
+          forward,
+          back,
+          steer,
+          keys,
+          handbrake,
+          paint,
+          headlights,
+          carId,
+          modId,
+          reset: this.reset,
+          easy: vehicle.easy,
+          sent: now,
+        } satisfies Drive),
+      );
       this.sent = now;
       this.reset = false;
     }
@@ -91,7 +108,8 @@ export class TrackClient {
       body.setLinvel(this.vector.copy(vehicle.velocity).lerp(velocity, blend), true);
       body.setRotation(this.q.copy(vehicle.rotation).slerp(this.target.copy(rotation), blend), true);
     }
-    const a = this.previous, b = this.current;
+    const a = this.previous,
+      b = this.current;
     if (!a || !b) return;
     const t = Math.min(1, (now - this.received) / 50);
     const car = this.car;
@@ -102,7 +120,9 @@ export class TrackClient {
     car.speed = b.speed;
     car.brake = b.brake;
     for (let i = 0; i < 4; i++) {
-      const left = a.wheels[i]!, right = b.wheels[i]!, wheel = car.wheels[i]!;
+      const left = a.wheels[i]!,
+        right = b.wheels[i]!,
+        wheel = car.wheels[i]!;
       wheel.spin = mix(left.spin, right.spin, t);
       wheel.drop = mix(left.drop, right.drop, t);
       wheel.steer = mix(left.steer, right.steer, t);

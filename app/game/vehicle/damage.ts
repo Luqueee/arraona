@@ -31,7 +31,17 @@ interface Note extends Knock {
 /** Notes down inside the physics step what happened to some cars, for the frame to deal with. */
 export class HitLog {
   private readonly notes: Note[] = Array.from({ length: ROOM }, () => ({
-    x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: 0, radius: 0, flatness: 1, speed: 0, index: -1, parked: null,
+    x: 0,
+    y: 0,
+    z: 0,
+    dx: 0,
+    dy: 0,
+    dz: 0,
+    radius: 0,
+    flatness: 1,
+    speed: 0,
+    index: -1,
+    parked: null,
   }));
   private count = 0;
 

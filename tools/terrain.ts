@@ -45,7 +45,10 @@ interface DetectedTree {
 }
 
 async function writeAtomic(path: string, data: Float32Array | string) {
-  await Bun.write(`${path}.tmp`, typeof data === "string" ? data : new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+  await Bun.write(
+    `${path}.tmp`,
+    typeof data === "string" ? data : new Uint8Array(data.buffer, data.byteOffset, data.byteLength),
+  );
   await rename(`${path}.tmp`, path);
 }
 
@@ -91,12 +94,14 @@ async function loadDtmWindow(): Promise<{ data: Float32Array; nodata: number }> 
     if (rx !== STEP || ry !== -STEP || !image.pixelIsArea()) throw new Error(`Unexpected raster grid ${rx} x ${ry}`);
     const left = (WEST - FRAME - ox) / STEP;
     const top = (oy - NORTH - FRAME) / STEP;
-    if (!Number.isInteger(left) || !Number.isInteger(top)) throw new Error("Raster is not aligned to the half-metre grid");
+    if (!Number.isInteger(left) || !Number.isInteger(top))
+      throw new Error("Raster is not aligned to the half-metre grid");
     const raster = await image.readRasters({ window: [left, top, left + W, top + W], samples: [0], interleave: true });
     await writeAtomic(path, Float32Array.from(raster as ArrayLike<number>));
   }
   const data = new Float32Array(await Bun.file(path).arrayBuffer());
-  if (data.length !== W * W) throw new Error(`${path} has ${data.length} cells, expected ${W * W}. Delete it and retry.`);
+  if (data.length !== W * W)
+    throw new Error(`${path} has ${data.length} cells, expected ${W * W}. Delete it and retry.`);
   let nodata = 0;
   for (let i = 0; i < data.length; i++) {
     if (!(data[i]! > -100)) {
@@ -280,8 +285,13 @@ async function sheetSurface(laz: LazPerf, eastKm: number, northKm: number): Prom
   const path = `${CACHE}/lidar-surface/${eastKm}_${northKm}.bin`;
   const cached = Bun.file(path);
   const data = (await cached.exists()) ? await cached.arrayBuffer() : new ArrayBuffer(9 * size);
-  if (data.byteLength !== 9 * size) throw new Error(`${path} has ${data.byteLength} bytes, expected ${9 * size}. Delete it and retry.`);
-  const surface = { roof: new Float32Array(data, 0, size), vegetation: new Float32Array(data, 4 * size, size), furniture: new Uint8Array(data, 8 * size) };
+  if (data.byteLength !== 9 * size)
+    throw new Error(`${path} has ${data.byteLength} bytes, expected ${9 * size}. Delete it and retry.`);
+  const surface = {
+    roof: new Float32Array(data, 0, size),
+    vegetation: new Float32Array(data, 4 * size, size),
+    furniture: new Uint8Array(data, 8 * size),
+  };
   if (await cached.exists()) return surface;
   surface.roof.fill(NaN);
   surface.vegetation.fill(NaN);
@@ -293,7 +303,8 @@ async function sheetSurface(laz: LazPerf, eastKm: number, northKm: number): Prom
     if (c < 0 || r < 0 || c >= SHEET_N || r >= SHEET_N) return;
     const i = r * SHEET_N + c;
     if (kind === ROOF_FURNITURE) surface.furniture[i] = 1;
-    const grid = kind === ROOF ? surface.roof : kind >= LOW_VEGETATION && kind <= HIGH_VEGETATION ? surface.vegetation : null;
+    const grid =
+      kind === ROOF ? surface.roof : kind >= LOW_VEGETATION && kind <= HIGH_VEGETATION ? surface.vegetation : null;
     if (grid && !(grid[i]! >= altitude)) grid[i] = altitude;
   });
   await mkdir(`${CACHE}/lidar-surface`, { recursive: true });
@@ -311,7 +322,9 @@ async function loadSurface(): Promise<Surface> {
     for (let e = Math.floor(WEST / 1000); e * 1000 < WEST + 2 * REACH; e++) {
       const folder = `full10km${Math.floor(e / 10)}${String(Math.floor(n / 10)).slice(1)}`;
       sheets.push([e, n]);
-      downloads.push(download(`${DATACLOUD}/lidar-territorial/laz_unzip/${folder}/${sheetName(e, n)}`, sheetPath(e, n)));
+      downloads.push(
+        download(`${DATACLOUD}/lidar-territorial/laz_unzip/${folder}/${sheetName(e, n)}`, sheetPath(e, n)),
+      );
     }
   }
   await Promise.all(downloads);
@@ -330,8 +343,10 @@ async function loadSurface(): Promise<Surface> {
       for (let c = Math.max(0, -left); c < SHEET_N && c + left < N; c++) {
         const [from, to] = [r * SHEET_N + c, (r + top) * N + c + left];
         // NaN means none, and compares as false.
-        if (!(surface.roof[to]! >= sheet.roof[from]!) && !Number.isNaN(sheet.roof[from]!)) surface.roof[to] = sheet.roof[from]!;
-        if (!(surface.vegetation[to]! >= sheet.vegetation[from]!) && !Number.isNaN(sheet.vegetation[from]!)) surface.vegetation[to] = sheet.vegetation[from]!;
+        if (!(surface.roof[to]! >= sheet.roof[from]!) && !Number.isNaN(sheet.roof[from]!))
+          surface.roof[to] = sheet.roof[from]!;
+        if (!(surface.vegetation[to]! >= sheet.vegetation[from]!) && !Number.isNaN(sheet.vegetation[from]!))
+          surface.vegetation[to] = sheet.vegetation[from]!;
         if (sheet.furniture[from]) surface.furniture[to] = 1;
       }
   }
@@ -341,7 +356,9 @@ async function loadSurface(): Promise<Surface> {
 /** Separable Gaussian; cells outside the grid count as bare ground. */
 function smooth(src: Float32Array, sigmaCells: number): Float32Array {
   const radius = Math.ceil(sigmaCells * 2.5);
-  const kernel = Array.from({ length: 2 * radius + 1 }, (_, i) => Math.exp(-((i - radius) ** 2) / (2 * sigmaCells ** 2)));
+  const kernel = Array.from({ length: 2 * radius + 1 }, (_, i) =>
+    Math.exp(-((i - radius) ** 2) / (2 * sigmaCells ** 2)),
+  );
   const total = kernel.reduce((a, b) => a + b, 0);
   const pass = (from: Float32Array, stride: number, across: number) => {
     const to = new Float32Array(from.length);
@@ -406,7 +423,8 @@ function detectTrees(ground: Float32Array, { roof, vegetation, furniture }: Surf
     while (parent[k] !== k) k = parent[k] = parent[parent[k]!]!;
     return k;
   };
-  const distance = (a: number, b: number) => Math.hypot((a % N) - (b % N), Math.floor(a / N) - Math.floor(b / N)) * STEP;
+  const distance = (a: number, b: number) =>
+    Math.hypot((a % N) - (b % N), Math.floor(a / N) - Math.floor(b / N)) * STEP;
 
   for (const i of order) {
     const c = i % N;
@@ -434,7 +452,8 @@ function detectTrees(ground: Float32Array, { roof, vegetation, furniture }: Surf
         const b = find(label[j]!);
         if (a === b) continue;
         const [high, low] = surface[peak[a]!]! >= surface[peak[b]!]! ? [a, b] : [b, a];
-        if (surface[peak[low]!]! - surface[i]! < MERGE_DIP && distance(peak[a]!, peak[b]!) < MERGE_DISTANCE) parent[low] = high;
+        if (surface[peak[low]!]! - surface[i]! < MERGE_DIP && distance(peak[a]!, peak[b]!) < MERGE_DISTANCE)
+          parent[low] = high;
       }
     }
   }
@@ -572,9 +591,15 @@ async function main() {
   }
   await writeAtomic(RAW_GROUND, terrain);
   const step = largestStep(terrain, TERRAIN_N);
-  console.log(`terrain   local y min ${min.toFixed(2)}  max ${max.toFixed(2)}  mean ${(sum / terrain.length).toFixed(2)}`);
-  console.log(`          centre altitude ${ground[(N * N - 1) / 2]!.toFixed(2)} m, nodata filled ${nodata}, spikes replaced ${spikes}`);
-  console.log(`          largest 1 m step ${step.max.toFixed(2)} m at x ${step.x} z ${step.z}; ${step.above1} above 1 m, ${step.above3} above 3 m`);
+  console.log(
+    `terrain   local y min ${min.toFixed(2)}  max ${max.toFixed(2)}  mean ${(sum / terrain.length).toFixed(2)}`,
+  );
+  console.log(
+    `          centre altitude ${ground[(N * N - 1) / 2]!.toFixed(2)} m, nodata filled ${nodata}, spikes replaced ${spikes}`,
+  );
+  console.log(
+    `          largest 1 m step ${step.max.toFixed(2)} m at x ${step.x} z ${step.z}; ${step.above1} above 1 m, ${step.above3} above 3 m`,
+  );
 
   const ndsm = new Float32Array(2 * N * N);
   ndsm.set(surface.roof);

@@ -1,5 +1,14 @@
 import { Color, Euler, MathUtils, Matrix4, Quaternion, Vector3 } from "three";
-import { CHUNKS, type PropType, type Ring, SIGN_VARIANT, type Tree, type WorldData, chunkIndex, sampleTerrain } from "../../contracts";
+import {
+  CHUNKS,
+  type PropType,
+  type Ring,
+  SIGN_VARIANT,
+  type Tree,
+  type WorldData,
+  chunkIndex,
+  sampleTerrain,
+} from "../../contracts";
 import { platesOf } from "../../signs/plates";
 import type { Steps } from "../ground/slices";
 import type { PropModels, TreeModel } from "./models";
@@ -160,7 +169,8 @@ function treePlacement(tree: Tree, y: number, model: TreeModel): Placement {
   const sy = MathUtils.clamp(tree.height / model.height, 0.3, 2.2);
   const palm = tree.species === "palm";
   const sx = MathUtils.clamp((tree.crown * 2) / model.crown, sy * (palm ? 0.85 : 0.58), sy * (palm ? 1.15 : 1.4));
-  const tone = (0.9 + 0.2 * hash(tree.x, tree.z, 3)) * (tree.species === "oak" ? 0.76 : tree.species === "melia" ? 1.08 : 1);
+  const tone =
+    (0.9 + 0.2 * hash(tree.x, tree.z, 3)) * (tree.species === "oak" ? 0.76 : tree.species === "melia" ? 1.08 : 1);
   const warmth = (hash(tree.x, tree.z, 4) - 0.5) * 0.07;
   return {
     x: tree.x,
@@ -206,7 +216,13 @@ const cardOf = (placed: Placement, model: TreeModel): Placement => ({
 });
 
 /** Trees seen from afar only, as crossed cards: the same ones `placeProps` gives a loaded cell. */
-export function placeCards(trees: readonly Tree[], heights: ArrayLike<number>, models: readonly TreeModel[], x: number, z: number): Instances {
+export function placeCards(
+  trees: readonly Tree[],
+  heights: ArrayLike<number>,
+  models: readonly TreeModel[],
+  x: number,
+  z: number,
+): Instances {
   return toInstances(
     trees.map((tree, i) => {
       const model = pickModel(models, tree);
@@ -249,7 +265,17 @@ export function* placeProps(
     if (!surface || surface.material === "soil" || surface.material === "grass") continue;
     const yaw = edgeHeading(surface.ring, tree.x, tree.z);
     const size = pitSize(surface, tree.x, tree.z, yaw);
-    if (size) add("pit", { ...placed, sx: size, sy: 1, height: 0.1, radius: 0.8, yaw, prop: ANONYMOUS, tilt: slopeAt(tree.x, tree.z) });
+    if (size)
+      add("pit", {
+        ...placed,
+        sx: size,
+        sy: 1,
+        height: 0.1,
+        radius: 0.8,
+        yaw,
+        prop: ANONYMOUS,
+        tilt: slopeAt(tree.x, tree.z),
+      });
   }
   for (const item of world.props.items) {
     const own = prop++;
@@ -269,17 +295,32 @@ export function* placeProps(
       tint: palette[item.variant % palette.length]!,
       ...items[item.type]!,
     };
-    const post = item.type === "sign" || item.type === "sign_wall" ? world.props.posts?.[item.variant - SIGN_VARIANT] : undefined;
+    const post =
+      item.type === "sign" || item.type === "sign_wall" ? world.props.posts?.[item.variant - SIGN_VARIANT] : undefined;
     if (post) {
       const { numbers, variant, height, radius, pole } = platesOf(post);
       add("plates", { ...placed, variant, height, radius, tint: new Color(...numbers) });
-      if (item.type === "sign") add("sign", { ...placed, ...pole, height: placed.height * pole.sy, radius: placed.radius * pole.sy });
-    } else if (item.type === "lamp_post" && x === -1000 && z === -1000 &&
-      item.z > 30 && item.z < 300 && item.x - 0.095 * item.z > 205 && item.x - 0.095 * item.z < 246) {
+      if (item.type === "sign")
+        add("sign", { ...placed, ...pole, height: placed.height * pole.sy, radius: placed.radius * pole.sy });
+    } else if (
+      item.type === "lamp_post" &&
+      x === -1000 &&
+      z === -1000 &&
+      item.z > 30 &&
+      item.z < 300 &&
+      item.x - 0.095 * item.z > 205 &&
+      item.x - 0.095 * item.z < 246
+    ) {
       // Existing surveyed lamps alongside the two carriageways of Francesc Macià.
       add("lamp_eix", { ...placed, ...items.lamp_eix });
-    } else if (item.type === "lamp_post" && x === -1000 && z === -1000 &&
-      item.x > 45 && item.x < 235 && Math.abs(item.z + 0.095 * item.x - 244) < 6) {
+    } else if (
+      item.type === "lamp_post" &&
+      x === -1000 &&
+      z === -1000 &&
+      item.x > 45 &&
+      item.x < 235 &&
+      Math.abs(item.z + 0.095 * item.x - 244) < 6
+    ) {
       // The median of Avinguda dels Paraires. Both arms belong to the same breakable post.
       add("paraires", { ...placed, yaw: 0.095, height: 9.6, radius: 5.9 });
     } else add(item.type satisfies PropType, placed);

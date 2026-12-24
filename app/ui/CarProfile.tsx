@@ -19,7 +19,8 @@ const GROUND = 480;
 const PROFILES: Record<CarId, Profile> = {
   vallesa: {
     body: "M86 422L80 366L96 337L101 268L171 246L466 206L669 80Q702 64 773 64L954 68L1282 192L1345 194L1343 274L1356 325L1342 386L1245 416L955 428H455Z",
-    glass: "M482 208L681 85L711 83L522 207ZM550 205L724 85L850 84L845 195ZM874 84L949 88L1187 184L874 194ZM995 91L1270 194L1222 192Z",
+    glass:
+      "M482 208L681 85L711 83L522 207ZM550 205L724 85L850 84L845 195ZM874 84L949 88L1187 184L874 194ZM995 91L1270 194L1222 192Z",
     lines: "M82 339L1346 308M86 372L1350 340M537 211L531 387L856 384L861 199M789 238H839M89 410L1337 379",
     headlamp: "M103 269L205 252L204 279L101 298Z",
     tailLamp: "M1277 216L1344 213L1342 272L1277 272Z",
@@ -28,7 +29,8 @@ const PROFILES: Record<CarId, Profile> = {
   },
   garbi: {
     body: "M57 427L67 351L97 287Q188 246 467 221L673 110Q724 87 879 89L974 97L1291 207L1374 199L1381 221L1351 228L1371 301L1370 373L1278 409L960 429H449Z",
-    glass: "M491 218L684 119L721 111L551 217ZM581 216L734 110Q790 102 893 108L874 210ZM927 110L987 123L1149 194L911 207ZM1026 127L1283 212L1210 207Z",
+    glass:
+      "M491 218L684 119L721 111L551 217ZM581 216L734 110Q790 102 893 108L874 210ZM927 110L987 123L1149 194L911 207ZM1026 127L1283 212L1210 207Z",
     lines: "M76 332L1369 312M59 371L1368 348M551 222L538 388L843 387L893 214M839 243H878M464 283H506L499 328H463",
     headlamp: "M94 288L214 265L207 284L88 307Z",
     tailLamp: "M1285 244L1355 238L1364 286L1286 284Z",
@@ -86,7 +88,12 @@ export function CarProfile({ id, paint }: { id: CarId; paint: string }) {
           <circle r={radius} className="car-tyre" />
           <circle r={radius * 0.68} className="car-rim" />
           {Array.from({ length: spokes }, (_, i) => (
-            <path key={i} d={`M0 0V${-radius * 0.66}`} transform={`rotate(${(i * 360) / spokes})`} className="car-spoke" />
+            <path
+              key={i}
+              d={`M0 0V${-radius * 0.66}`}
+              transform={`rotate(${(i * 360) / spokes})`}
+              className="car-spoke"
+            />
           ))}
           <circle r={radius * 0.14} className="car-hub" />
         </g>

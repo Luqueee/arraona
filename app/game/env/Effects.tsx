@@ -103,10 +103,13 @@ export function Effects() {
     return result;
   }, [gl, scene, camera, quality]);
 
-  useEffect(() => () => {
-    session?.abort("Renderer disposed");
-    composer.dispose();
-  }, [composer]);
+  useEffect(
+    () => () => {
+      session?.abort("Renderer disposed");
+      composer.dispose();
+    },
+    [composer],
+  );
   useEffect(() => composer.setSize(size.width, size.height), [composer, size, dpr]);
   useFrame((_, delta) => {
     if (!profile) {

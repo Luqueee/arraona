@@ -23,13 +23,31 @@ import {
 import { cacheOf, DRAWN as drawn, MAP, REACH } from "./lib/cell";
 import { closePits, levelGround, nodesOf } from "./lib/pits";
 import { GRID } from "./lib/streets/btm";
-import { type DecksFile, markingsOffDecks, MEASURED, offDecks, type PlacedDeck, placeDeck, uncover } from "./lib/streets/decks";
+import {
+  type DecksFile,
+  markingsOffDecks,
+  MEASURED,
+  offDecks,
+  type PlacedDeck,
+  placeDeck,
+  uncover,
+} from "./lib/streets/decks";
 import { loadFences } from "./lib/streets/fences";
 import { DRIVABLE } from "./lib/streets/network";
 import { fillRings } from "./lib/streets/raster";
 import { intersect, regionOf } from "./lib/streets/region";
 import { index } from "./lib/streets/roads";
-import { BAND, continueAcross, cutAway, cutTo, decided, type Drawing, round, splitSurfaces, touches } from "./lib/streets/seams";
+import {
+  BAND,
+  continueAcross,
+  cutAway,
+  cutTo,
+  decided,
+  type Drawing,
+  round,
+  splitSurfaces,
+  touches,
+} from "./lib/streets/seams";
 import { SLIDES_CELL, slideDecks } from "./lib/streets/slides";
 import { node, openLots, withoutCrumbs } from "./lib/streets/surfaces";
 import { clearOfLanes, clip } from "./lib/streets/traffic";
@@ -47,7 +65,13 @@ const drawings = new Map<CellId, Drawing>();
 const grounds = new Map<CellId, Terrain>();
 for (const id of drawn) {
   const drawing = (await Bun.file(`${cacheOf(id)}/drawing.json`).json()) as Drawing;
-  drawings.set(id, { ...drawing, surfaces: openLots(drawing.surfaces, drawing.ways.filter((w) => DRIVABLE.test(w.highway))) });
+  drawings.set(id, {
+    ...drawing,
+    surfaces: openLots(
+      drawing.surfaces,
+      drawing.ways.filter((w) => DRIVABLE.test(w.highway)),
+    ),
+  });
   grounds.set(id, levelled(id, readTerrain(await Bun.file(`${cacheOf(id)}/terrain-raw.bin`).arrayBuffer())));
 }
 /** Bridges of each cell. Placing one also shapes the ground around it. */
@@ -110,12 +134,16 @@ for (const [id, file] of files) {
   const closed = closePits(terrain, ground, cuttings);
   for (const pit of closed.pits) {
     if (pit.depth <= 0 || Math.max(Math.abs(pit.x), Math.abs(pit.z)) >= HALF - TERRAIN_MARGIN - 24) continue;
-    for (let z = -24; z <= 24; z++) for (let x = -24; x <= 24; x++) {
-      const i = (REACH + pit.z + z) * TERRAIN_N + REACH + pit.x + x;
-      terrain[i] = Math.max(terrain[i]!, closed.terrain[i]!);
-    }
+    for (let z = -24; z <= 24; z++)
+      for (let x = -24; x <= 24; x++) {
+        const i = (REACH + pit.z + z) * TERRAIN_N + REACH + pit.x + x;
+        terrain[i] = Math.max(terrain[i]!, closed.terrain[i]!);
+      }
   }
-  for (const [name, data] of [["terrain.bin", new Uint8Array(terrain.buffer)], ["streets.json", JSON.stringify(file)]] as const) {
+  for (const [name, data] of [
+    ["terrain.bin", new Uint8Array(terrain.buffer)],
+    ["streets.json", JSON.stringify(file)],
+  ] as const) {
     await Bun.write(`${folder}/${name}.tmp`, data);
     await rename(`${folder}/${name}.tmp`, `${folder}/${name}`);
   }
@@ -156,15 +184,16 @@ function levelled(id: CellId, raw: Terrain): Terrain {
     } else continue;
     const dy = sampleTerrain(terrain, bx, bz) - sampleTerrain(terrain, ax, az);
     const y = sampleTerrain(terrain, ax, az);
-    const dx = bx - ax, dz = bz - az;
+    const dx = bx - ax,
+      dz = bz - az;
     const margin = way.width / 2 + 5;
-    for (let z = Math.floor(Math.min(az,bz) - margin); z <= Math.max(az,bz) + margin; z++)
-      for (let x = Math.floor(Math.min(ax,bx) - margin); x <= Math.max(ax,bx) + margin; x++) {
-        const t = Math.max(0, Math.min(1, ((x-ax)*dx + (z-az)*dz) / (dx*dx + dz*dz)));
-        const distance = Math.hypot(x-ax-dx*t, z-az-dz*t);
-        const blend = Math.min(1, Math.max(0, (margin-distance)/4));
-        const i = (z+REACH)*TERRAIN_N + x+REACH;
-        terrain[i] = terrain[i]! + (y + dy*t - terrain[i]!) * blend;
+    for (let z = Math.floor(Math.min(az, bz) - margin); z <= Math.max(az, bz) + margin; z++)
+      for (let x = Math.floor(Math.min(ax, bx) - margin); x <= Math.max(ax, bx) + margin; x++) {
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+        const distance = Math.hypot(x - ax - dx * t, z - az - dz * t);
+        const blend = Math.min(1, Math.max(0, (margin - distance) / 4));
+        const i = (z + REACH) * TERRAIN_N + x + REACH;
+        terrain[i] = terrain[i]! + (y + dy * t - terrain[i]!) * blend;
       }
   }
   console.log(`${id}: ${pits.length} pits and mounds levelled, ${pits.reduce((sum, p) => sum + p.area, 0)} m²`);
@@ -183,7 +212,11 @@ function terrainOf(id: CellId): Terrain {
       if (r > inner && c > inner && r < TERRAIN_N - 1 - inner && c < TERRAIN_N - 1 - inner) continue;
       const [x, z] = [centre.x + c - REACH, centre.z + r - REACH];
       // Off the map nobody decides: the first cell that has seen the ground does.
-      const from = deciderAt(x, z) ?? [...others, id].sort((a, b) => drawn.indexOf(a) - drawn.indexOf(b)).find((o) => touches(o, x, z, TERRAIN_MARGIN));
+      const from =
+        deciderAt(x, z) ??
+        [...others, id]
+          .sort((a, b) => drawn.indexOf(a) - drawn.indexOf(b))
+          .find((o) => touches(o, x, z, TERRAIN_MARGIN));
       if (!from || from === id) continue;
       const other = cellCentre(from);
       out[r * TERRAIN_N + c] = grounds.get(from)![(z - other.z + REACH) * TERRAIN_N + (x - other.x + REACH)]!;
@@ -194,7 +227,8 @@ function terrainOf(id: CellId): Terrain {
 /** Fences stand a little off the carriageway and outside buildings. */
 function noFence(id: CellId): (x: number, z: number) => boolean {
   const taken = new Uint8Array(GRID * GRID).fill(1);
-  for (const s of drawings.get(id)!.surfaces) if (s.kind !== "road") fillRings([s.ring, ...s.holes], (i) => (taken[i] = 0));
+  for (const s of drawings.get(id)!.surfaces)
+    if (s.kind !== "road") fillRings([s.ring, ...s.holes], (i) => (taken[i] = 0));
   return (x, z) => [0, 0.4, -0.4].some((dx) => [0, 0.4, -0.4].some((dz) => taken[index(x + dx, z + dz)] !== 0));
 }
 
@@ -212,7 +246,9 @@ function fileOf(id: CellId): StreetsFile {
     .map((m) => ({ ...m, path: pairs(m.path).flatMap(([x, z]) => local(x, z)) }));
   // A piece on the border has its other half in the next cell, and both stay or go together.
   const shared = (s: Surface) => s.ring.some((v) => Math.abs(v) > HALF - 0.01);
-  const surfaces = repaint(uncover(surfacesOf(id), ways.get(id)!, bridges), bedsOf(bodies, centre)).flatMap((s) => (shared(s) ? [s] : withoutCrumbs(s)));
+  const surfaces = repaint(uncover(surfacesOf(id), ways.get(id)!, bridges), bedsOf(bodies, centre)).flatMap((s) =>
+    shared(s) ? [s] : withoutCrumbs(s),
+  );
   const water = sheetsOf(bodies, centre, surfaces);
   const crossed = [
     ...bridges.map((b) => b.deck),
@@ -256,13 +292,19 @@ function surfacesOf(id: CellId): Surface[] {
   // Centimetre rounding can leave a corner a hair short of the border, and a slit as long as the edge that ends there.
   const onBorder = (r: Ring): Ring => r.map((v) => (Math.abs(Math.abs(v) - HALF) < 0.015 ? Math.sign(v) * HALF : v));
   const all = node([...taken, ...own].map((s) => ({ ...s, ring: onBorder(s.ring), holes: s.holes.map(onBorder) })));
-  return [...all.slice(0, taken.length), ...continueAcross(all.slice(taken.length), all.slice(0, taken.length))].flatMap(withoutCrumbs);
+  return [
+    ...all.slice(0, taken.length),
+    ...continueAcross(all.slice(taken.length), all.slice(0, taken.length)),
+  ].flatMap(withoutCrumbs);
 }
 
 /** Cuts every way at the borders. Both pieces end in the same point, the one of the cell listed first. */
 function joinWays(): Map<CellId, StreetWay[]> {
   const cut = new Map(
-    drawn.map((id) => [id, drawings.get(id)!.ways.flatMap((w) => clip(w.path, HALF).map((path) => ({ ...w, path: path.map(round) })))]),
+    drawn.map((id) => [
+      id,
+      drawings.get(id)!.ways.flatMap((w) => clip(w.path, HALF).map((path) => ({ ...w, path: path.map(round) }))),
+    ]),
   );
   /** The border an end lies on, as the cell beyond it. */
   const beyond = (id: CellId, x: number, z: number): CellId | undefined => {
@@ -287,7 +329,8 @@ function joinWays(): Map<CellId, StreetWay[]> {
           for (const k of [0, theirs.path.length - 2]) {
             const [px, pz] = [round(theirs.path[k]! + o.x - c.x), round(theirs.path[k + 1]! + o.z - c.z)];
             const d = Math.hypot(px - x, pz - z);
-            if (Math.max(Math.abs(px), Math.abs(pz)) === HALF && d < SAME.way && (!best || d < best.d)) best = { x: px, z: pz, d };
+            if (Math.max(Math.abs(px), Math.abs(pz)) === HALF && d < SAME.way && (!best || d < best.d))
+              best = { x: px, z: pz, d };
           }
         }
         if (!best) console.warn(`${id}: way ${way.id} ${way.name} does not go on in ${other} at ${x}, ${z}`);
@@ -318,7 +361,10 @@ function joinPlaces(): { crossings: Crossing[]; parking: Placed[]; signals: Plac
   };
   const close = (a: Placed, b: Placed) => Math.hypot(a.x - b.x, a.z - b.z) < SAME.place;
   return {
-    crossings: gather((d) => d.crossings, (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < (a.width + 3) / 2 + 1),
+    crossings: gather(
+      (d) => d.crossings,
+      (a, b) => Math.hypot(a.x - b.x, a.z - b.z) < (a.width + 3) / 2 + 1,
+    ),
     parking: gather((d) => d.parking, close),
     signals: gather((d) => d.signals, close),
   };
@@ -337,7 +383,10 @@ function samples(path: Ring, step: number): [x: number, z: number][] {
     const next = points[i + 1];
     if (!next) return [[x, z]];
     const n = Math.max(1, Math.ceil(Math.hypot(next[0] - x, next[1] - z) / step));
-    return Array.from({ length: n }, (_, k): [number, number] => [x + ((next[0] - x) * k) / n, z + ((next[1] - z) * k) / n]);
+    return Array.from({ length: n }, (_, k): [number, number] => [
+      x + ((next[0] - x) * k) / n,
+      z + ((next[1] - z) * k) / n,
+    ]);
   });
 }
 
@@ -353,7 +402,9 @@ function joinMarkings(): Marking[] {
       const dots = samples(path, 0.5);
       if (!dots.some(([x, z]) => cellAt(x, z) === id)) continue;
       const tolerance = m.kind === "bay" ? SAME.bay : SAME.line;
-      const near = shared.filter((s) => s.kind === m.kind && dots.some(([x, z]) => distance(s, x, z) < tolerance + 0.5));
+      const near = shared.filter(
+        (s) => s.kind === m.kind && dots.some(([x, z]) => distance(s, x, z) < tolerance + 0.5),
+      );
       const covered = (x: number, z: number, dx: number, dz: number) =>
         near.some((s) => {
           const [ex, ez] = [s.bx - s.ax, s.bz - s.az];
@@ -365,7 +416,11 @@ function joinMarkings(): Marking[] {
         out.push({ ...m, path: run });
         const points = pairs(run);
         if (points.every(([x, z]) => Math.max(Math.abs(x - c.x), Math.abs(z - c.z)) < HALF - 2 * NEAR)) continue;
-        points.slice(1).forEach(([bx, bz], i) => added.push({ from: id, kind: m.kind, ax: points[i]![0], az: points[i]![1], bx, bz }));
+        points
+          .slice(1)
+          .forEach(([bx, bz], i) =>
+            added.push({ from: id, kind: m.kind, ax: points[i]![0], az: points[i]![1], bx, bz }),
+          );
       }
     }
     // Only other cells draw the same line again.
@@ -386,7 +441,9 @@ function uncovered(path: Ring, covered: (x: number, z: number, dx: number, dz: n
   let run: Ring = [];
   const flush = () => {
     const points = pairs(run);
-    const length = points.slice(1).reduce((sum, [x, z], i) => sum + Math.hypot(x - points[i]![0], z - points[i]![1]), 0);
+    const length = points
+      .slice(1)
+      .reduce((sum, [x, z], i) => sum + Math.hypot(x - points[i]![0], z - points[i]![1]), 0);
     if (length >= 0.5) out.push(run);
     run = [];
   };

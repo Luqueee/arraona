@@ -15,37 +15,44 @@ import { room, TrackClient, useRace } from "../multiplayer/client";
 import { capture } from "../frameCapture";
 import { profile, record } from "../profile";
 import { CityClient } from "../multiplayer/city";
-import { PeerBodies } from "./peerBodies";
+import { PeerBodies } from "./physics/peerBodies";
 import { radio } from "../radio/player";
 import { runtime, useGame, whereabouts } from "../state";
 import type { GameState } from "../state";
 import { createTraffic } from "../traffic/traffic";
-import { type CarFittings, CarVisual, ParkedCars, PeerCars, RivalCar, TrafficCars, usePlayerFittings } from "../vehicle/CarVisual";
+import {
+  type CarFittings,
+  CarVisual,
+  ParkedCars,
+  PeerCars,
+  RivalCar,
+  TrafficCars,
+  usePlayerFittings,
+} from "../vehicle/CarVisual";
 import { repairPlayerCar } from "../vehicle/damage";
 import { findMod } from "../vehicle/mods";
 import { cells, groundHeight, requestCells, useCells, waterLevel } from "../world/cells";
+import { useSprint } from "../multiplayer/sprint";
 import type { CellRequest, LoadedCell } from "../world/cells";
 import { closuresOf, stubTest } from "../world/closures/closures";
 import { CameraRig } from "./camera";
 import { specOf } from "./carSpecs";
 import type { CarSpec } from "./carSpecs";
-import type { GroundHeight } from "./colliders";
+import type { GroundHeight } from "./physics/colliders";
 import { EventMarkers } from "./eventMarkers";
 import type { EventSignal } from "./eventRunner";
-import { ExhaustFlames } from "./exhaustFlames";
-import type { Exhaust } from "./exhaustFlames";
+import { ExhaustFlames, type Exhaust } from "./effects/exhaustFlames";
 import { Flight, useFlight } from "./flight";
-import { Input } from "./input";
-import type { InputState } from "./input";
+import { Input, type InputState } from "./input";
 import { Crowd, Pedestrians } from "./Pedestrians";
 import { readRecord, writeRecord } from "./records";
 import { idleControls, Simulation } from "./simulation";
 import type { Interaction } from "./simulation";
 import type { ParkedCar } from "./spawn";
-import type { MapCell, StaticWorld } from "./staticWorld";
-import { SkidMarks } from "./skidMarks";
-import { Splash } from "./splash";
-import { TyreSmoke } from "./tyreSmoke";
+import type { MapCell, StaticWorld } from "./physics/staticWorld";
+import { SkidMarks } from "./effects/skidMarks";
+import { Splash } from "./effects/splash";
+import { TyreSmoke } from "./effects/tyreSmoke";
 
 const HINTS = { enter: "Entrar al coche", exit: "Salir del coche" } as const;
 const DROWNED_HINT = "Motor ahogado: salir del coche";
@@ -274,8 +281,18 @@ class Session {
       },
       state: () => {
         const { phase, hint, streetName } = useGame.getState();
-        const online = this.city ? useRace.getState() : this.online && { ...useRace.getState(), position: this.online.car.position };
-        return structuredClone({ ...runtime, phase, hint, streetName, online, profile, pedestrians: this.crowd?.people ?? [] });
+        const online = this.city
+          ? useRace.getState()
+          : this.online && { ...useRace.getState(), position: this.online.car.position };
+        return structuredClone({
+          ...runtime,
+          phase,
+          hint,
+          streetName,
+          online,
+          profile,
+          pedestrians: this.crowd?.people ?? [],
+        });
       },
       input: (partial, seconds) => this.input.play(partial, seconds),
     };
@@ -323,13 +340,12 @@ class Session {
     const { vehicle } = simulation;
     const playing = game.phase === "playing" && !this.trip;
     // Losing tab focus pauses local input, not membership of the race.
-    if (game.phase === "menu" || game.phase === "loading") {
-      this.online?.disconnect();
-      this.city?.disconnect();
-    }
+    if (game.phase === "menu" || game.phase === "loading") this.online?.disconnect();
+    if (game.phase === "menu") this.city?.start();
     if (playing) {
       this.city?.start();
       this.city?.frame(simulation.vehicle);
+      this.syncSprint();
       this.peerBodies?.update();
       vehicle.drivetrain.manual = !this.online && game.transmission === "manual";
       vehicle.easy = game.handling === "easy";
@@ -424,11 +440,37 @@ class Session {
     return this.trip.arrived;
   }
 
-  /** Puts the player at the wheel somewhere else in town. */
+  private sprintId: string | null = null;
+
+  private syncSprint() {
+    const { course, board, next } = useSprint.getState();
+    const { vehicle, event } = this.simulation;
+    if (this.sprintId && (!course || event)) {
+      this.sprintId = null;
+      if (!event) {
+        this.markers.setEvent(null);
+        vehicle.held = false;
+      }
+    }
+    if (!course || event) return;
+    const race = useCells.getState().events.find((e) => e.id === course);
+    if (!race) return;
+    if (this.sprintId !== course) {
+      this.markers.setEvent(race);
+      this.sprintId = course;
+    }
+    vehicle.held = board?.phase !== "running";
+    const gate = race.checkpoints[next]!;
+    runtime.run.next = next;
+    runtime.run.lap = 1;
+    runtime.run.distance = Math.hypot(gate.x - vehicle.position.x, gate.z - vehicle.position.z);
+  }
+
   private jump(to: Placed, dt: number, camera: PerspectiveCamera) {
     const { simulation, rig } = this;
     this.endFlight();
     simulation.jump(to);
+    this.sprintId = null;
     this.markers.setEvent(null);
     useGame.setState({ jump: null, eventId: null, eventPhase: "none", result: null });
     simulation.publish(runtime);
@@ -442,7 +484,11 @@ class Session {
   private arrive() {
     this.trip?.request.release();
     this.trip = null;
-    this.canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: JUMP_FADE, easing: "ease-out", fill: "forwards" });
+    this.canvas.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: JUMP_FADE,
+      easing: "ease-out",
+      fill: "forwards",
+    });
   }
 
   /** Follows what the interface asked for: start, restart or leave an event. */
@@ -519,8 +565,14 @@ class Session {
     const way = this.jet.fromArray(direction).applyQuaternion(this.turn);
     const { velocity: v } = this.simulation.vehicle;
     this.smoke.cough(
-      this.clock, position[0] + at.x, position[1] + at.y, position[2] + at.z,
-      v.x * 0.45 + way.x * 1.6, 0.25, v.z * 0.45 + way.z * 1.6, strength,
+      this.clock,
+      position[0] + at.x,
+      position[1] + at.y,
+      position[2] + at.z,
+      v.x * 0.45 + way.x * 1.6,
+      0.25,
+      v.z * 0.45 + way.z * 1.6,
+      strength,
     );
   }
 
@@ -573,6 +625,7 @@ class Session {
   private groundActions() {
     const { simulation, rig } = this;
     const { pressed } = this.input;
+    if (this.sprintId) pressed.interact = pressed.fly = pressed.reset = false;
     if (pressed.fly && !this.online) {
       if (simulation.event) useFlight.setState({ notice: "El dron no vuela durante una prueba" });
       else this.takingOff = true;
@@ -823,10 +876,7 @@ export function Gameplay() {
   }, [canvas]);
 
   // Ahead of every other subscriber, so all of them see this frame's state.
-  useFrame(
-    ({ camera, gl }, delta) => session?.frame(delta, camera as PerspectiveCamera, gl.toneMappingExposure),
-    -1,
-  );
+  useFrame(({ camera, gl }, delta) => session?.frame(delta, camera as PerspectiveCamera, gl.toneMappingExposure), -1);
 
   if (!session) return null;
   return (

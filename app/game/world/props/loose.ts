@@ -53,7 +53,16 @@ export class LooseCopies {
   }
 
   /** Draws `name` for a slot. `linear` holds its scale and rotation, column-major, in the frame of the piece. */
-  show(slot: number, layer: number, name: string, linear: Matrix4, variant: number, tint: ArrayLike<number>, tintAt: number, radius: number) {
+  show(
+    slot: number,
+    layer: number,
+    name: string,
+    linear: Matrix4,
+    variant: number,
+    tint: ArrayLike<number>,
+    tintAt: number,
+    radius: number,
+  ) {
     const shelf = this.shelves.get(name);
     if (!shelf) return;
     const own = slot * LAYERS + layer;
@@ -78,7 +87,10 @@ export class LooseCopies {
       const own = slot * LAYERS + layer;
       const shelf = this.shelfOf[own];
       if (!shelf) continue;
-      local.fromArray(this.locals, own * 16).premultiply(matrix).toArray(shelf.instances.matrices, this.indexOf[own]! * 16);
+      local
+        .fromArray(this.locals, own * 16)
+        .premultiply(matrix)
+        .toArray(shelf.instances.matrices, this.indexOf[own]! * 16);
       this.field.invalidate(shelf.name, "instances");
     }
   }

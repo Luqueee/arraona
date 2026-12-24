@@ -173,12 +173,7 @@ async function searchNearby(): Promise<Station[]> {
   return distinct([...stations, ...(await find("countrycode=ES&state=Catalunya", 100))]);
 }
 
-const plain = (text: string) =>
-  text
-    .normalize("NFD")
-    .replace(/\p{M}/gu, "")
-    .toLowerCase()
-    .trim();
+const plain = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 
 let countries: Map<string, string> | undefined;
 

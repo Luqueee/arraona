@@ -1,7 +1,7 @@
 // Real doorway numbers and notable buildings of every published cell, for jumping to an address. Reads the map.json of
 // the cells. `bun tools/addresses.ts`
 import { type AddressFile, type CellsFile, cellAt, cellCentre, ORIGIN } from "../app/game/contracts";
-import type { MapFile } from "../app/ui/mapFile";
+import type { MapFile } from "../app/ui/map/mapFile";
 import { CACHE, MAP, MAP_BOX, mapCache } from "./lib/cell";
 
 const WFS =
@@ -49,7 +49,11 @@ const doors = await layer<{ NUMCOM: string | null; CODVIA: number }>(
   BBOX,
   mapCache("address-doors"),
 );
-const axes = await layer<{ NOMVIA: string; CODVIA: number }>("geo.sbd_via_eix_carrer", "", `${CACHE}/address-axes.json`);
+const axes = await layer<{ NOMVIA: string; CODVIA: number }>(
+  "geo.sbd_via_eix_carrer",
+  "",
+  `${CACHE}/address-axes.json`,
+);
 
 const names = new Map<number, string>();
 const unknownPrefixes = new Set<string>();

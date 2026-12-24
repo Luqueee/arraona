@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import type { CarId, CarMod } from "../game/contracts";
+import { toggleFavorite, useDriverProfile } from "../game/multiplayer/profile";
 import { specOf } from "../game/player/carSpecs";
 import { useGame } from "../game/state";
 import { useMods } from "../game/vehicle/mods";
@@ -65,7 +66,9 @@ function CarCard({ entry: { carId, mod }, group, chosen }: { entry: Entry; group
             <a href={mod.credit.url} target="_blank" rel="noreferrer">
               {mod.credit.author}
             </a>
-          ) : mod.credit.author}
+          ) : (
+            mod.credit.author
+          )}
           , {mod.credit.license}
         </span>
       )}
@@ -79,6 +82,9 @@ export function CarScreen() {
   const mods = useMods((state) => state.mods);
   const paint = usePaints((paints) => paintOf(paints, carId, modId));
   const name = useId();
+  const favoriteId = modId ? `mod:${modId}` : `car:${carId}`;
+  const ready = useDriverProfile((state) => state.ready);
+  const favorite = useDriverProfile((state) => state.favorites.includes(favoriteId));
 
   return (
     <form className="garage" onSubmit={(event) => event.preventDefault()}>
@@ -93,6 +99,15 @@ export function CarScreen() {
           />
         ))}
       </fieldset>
+      <button
+        className="button garage-favorite my-3"
+        type="button"
+        disabled={!ready}
+        aria-pressed={favorite}
+        onClick={() => toggleFavorite(favoriteId)}
+      >
+        {favorite ? "Quitar de favoritos" : "Añadir a favoritos"}
+      </button>
       <fieldset className="paints">
         <legend>
           Pintura: <b>{PAINTS.find(({ color }) => color === paint)?.name}</b>

@@ -73,7 +73,9 @@ export async function loadOsm(path: string): Promise<Osm> {
     const area = closed(el.geometry) && (tags.area === "yes" || !tags.highway);
     if (area) osm.areas.push({ id, tags, ring: ringOf(el.geometry), holes: [] });
     else if (tags.highway) {
-      const path = el.nodes.flatMap((node, i) => toLocal(...(MOVED.get(node) ?? toEN(el.geometry[i]!.lat, el.geometry[i]!.lon))));
+      const path = el.nodes.flatMap((node, i) =>
+        toLocal(...(MOVED.get(node) ?? toEN(el.geometry[i]!.lat, el.geometry[i]!.lon))),
+      );
       osm.highways.push({ id, tags, nodes: el.nodes, path });
     }
   }

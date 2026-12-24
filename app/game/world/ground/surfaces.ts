@@ -15,7 +15,15 @@ export interface Part {
   indices: Uint32Array;
 }
 
-export const MATERIALS = ["asphalt", "panot", "stone", "cobble", "concrete", "soil", "grass"] as const satisfies readonly SurfaceMaterial[];
+export const MATERIALS = [
+  "asphalt",
+  "panot",
+  "stone",
+  "cobble",
+  "concrete",
+  "soil",
+  "grass",
+] as const satisfies readonly SurfaceMaterial[];
 
 /** Chunks per group side: busy materials cull in 250 m groups, the rest in 500 m ones. */
 const GROUPING: Record<SurfaceMaterial | "kerb", number> = {
@@ -58,8 +66,14 @@ function writeNormal(mesh: GroundMesh, x: number, n: number, raised: boolean, ou
  * Yields one part per material and group, and nothing in between to take a breath. The paving follows map coordinates,
  * so that it goes on in the next cell: (east, north) is the middle of this one.
  */
-export function* buildSurfaces(mesh: GroundMesh, lanes: Lanes, east = 0, north = 0): Steps<void, { material: SurfaceMaterial; part: Part } | undefined> {
-  const { triangles, triangleClass, triangleCount, classes, leafStart, leafCount, leafI, leafJ, x, n, low, high } = mesh;
+export function* buildSurfaces(
+  mesh: GroundMesh,
+  lanes: Lanes,
+  east = 0,
+  north = 0,
+): Steps<void, { material: SurfaceMaterial; part: Part } | undefined> {
+  const { triangles, triangleClass, triangleCount, classes, leafStart, leafCount, leafI, leafJ, x, n, low, high } =
+    mesh;
   const materialIndex = classes.map((c) => MATERIALS.indexOf(c.material as (typeof MATERIALS)[number]));
   /** Vertices of raised paving. Ground under buildings starts level with it: footprints do not always reach the paving. */
   const raisedVertex = new Uint8Array(mesh.vertexCount);

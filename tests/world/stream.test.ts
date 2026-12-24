@@ -2,7 +2,10 @@ import { expect, test } from "bun:test";
 import { cells, useCells } from "../../app/game/world/cells";
 import { closeMap, follow, setStage } from "../../app/game/world/stream";
 
-interface Message { type: string; id?: string }
+interface Message {
+  type: string;
+  id?: string;
+}
 
 test("streaming unloads a distant cell and builds it again on return", () => {
   const previousWorker = globalThis.Worker;
@@ -12,10 +15,16 @@ test("streaming unloads a distant cell and builds it again on return", () => {
     messages: Message[] = [];
     onmessage: ((event: { data: unknown }) => void) | null = null;
     onerror: ((event: { message: string }) => void) | null = null;
-    constructor() { workers.push(this); }
-    postMessage(message: Message) { this.messages.push(message); }
+    constructor() {
+      workers.push(this);
+    }
+    postMessage(message: Message) {
+      this.messages.push(message);
+    }
     terminate() {}
-    receive(data: unknown) { this.onmessage?.({ data }); }
+    receive(data: unknown) {
+      this.onmessage?.({ data });
+    }
   }
   globalThis.Worker = FakeWorker as unknown as typeof Worker;
   const arrived: string[] = [];
@@ -36,10 +45,16 @@ test("streaming unloads a distant cell and builds it again on return", () => {
     expect(workers[0]!.messages.at(-1)).toMatchObject({ type: "cancel", id: "3_0" });
     workers[0]!.receive({ type: "stopped", id: "3_0" });
     follow(0, 0, 0, 0);
-    expect(workers.flatMap((worker) => worker.messages).filter((message) => message.type === "build" && message.id === "0_0")).toHaveLength(2);
+    expect(
+      workers
+        .flatMap((worker) => worker.messages)
+        .filter((message) => message.type === "build" && message.id === "0_0"),
+    ).toHaveLength(2);
     useCells.setState({ known: ["6_0"] });
     follow(6000, 0, 0, 0);
-    expect(workers.flatMap((worker) => worker.messages)).toContainEqual(expect.objectContaining({ type: "build", id: "6_0" }));
+    expect(workers.flatMap((worker) => worker.messages)).toContainEqual(
+      expect.objectContaining({ type: "build", id: "6_0" }),
+    );
   } finally {
     closeMap();
     detach();

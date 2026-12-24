@@ -33,7 +33,10 @@ export async function loadBuildingsView(gl: WebGLRenderer, signal: AbortSignal):
     update(timeOfDay, quality) {
       chunkSettings.shadowDistance = shadowReach(quality);
       materials.shadowMap.value = QUALITY[quality].shadowMap;
-      materials.night.value = Math.max(1 - MathUtils.smoothstep(timeOfDay, 6.2, 7.2), MathUtils.smoothstep(timeOfDay, 19.4, 20.4));
+      materials.night.value = Math.max(
+        1 - MathUtils.smoothstep(timeOfDay, 6.2, 7.2),
+        MathUtils.smoothstep(timeOfDay, 19.4, 20.4),
+      );
     },
     dispose: materials.dispose,
   };

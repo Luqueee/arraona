@@ -84,14 +84,32 @@ function structure(deck: Deck, parapet: number, groundHeight: (x: number, z: num
     quads.push([at(b, right, 0), at(a, right, 0), at(a, right, top), at(b, right, top)]);
     quads.push([at(a, left, top), at(b, left, top), at(b, l, top), at(a, l, top)]);
     quads.push([at(b, right, top), at(a, right, top), at(a, r, top), at(b, r, top)]);
-    quads.push([at(a, l, -deck.thickness), at(b, l, -deck.thickness), at(b, r, -deck.thickness), at(a, r, -deck.thickness)]);
+    quads.push([
+      at(a, l, -deck.thickness),
+      at(b, l, -deck.thickness),
+      at(b, r, -deck.thickness),
+      at(a, r, -deck.thickness),
+    ]);
   }
   const first = rows[0]!;
   const last = rows[rows.length - 1]!;
-  for (const [inner, outer] of [[left, left + PARAPET], [right - PARAPET, right]] as const) {
+  for (const [inner, outer] of [
+    [left, left + PARAPET],
+    [right - PARAPET, right],
+  ] as const) {
     const [low, high] = [Math.min(inner, outer), Math.max(inner, outer)];
-    quads.push([at(first, high, -deck.thickness), at(first, low, -deck.thickness), at(first, low, top), at(first, high, top)]);
-    quads.push([at(last, low, -deck.thickness), at(last, high, -deck.thickness), at(last, high, top), at(last, low, top)]);
+    quads.push([
+      at(first, high, -deck.thickness),
+      at(first, low, -deck.thickness),
+      at(first, low, top),
+      at(first, high, top),
+    ]);
+    quads.push([
+      at(last, low, -deck.thickness),
+      at(last, high, -deck.thickness),
+      at(last, high, top),
+      at(last, low, top),
+    ]);
   }
   for (const { x, z, along, across } of deck.piers) {
     const { row, y } = nearest(rows, x, z);
@@ -99,12 +117,30 @@ function structure(deck: Deck, parapet: number, groundHeight: (x: number, z: num
     // Half sizes to the left of the path and along it.
     const [ux, uz] = [((row.lx / length) * across) / 2, ((row.lz / length) * across) / 2];
     const [wx, wz] = [((-row.lz / length) * along) / 2, ((row.lx / length) * along) / 2];
-    const foot = Math.min(...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([p, q]) => groundHeight(x + ux * p! + wx * q!, z + uz * p! + wz * q!))) - 0.5;
+    const foot =
+      Math.min(
+        ...[
+          [1, 1],
+          [1, -1],
+          [-1, 1],
+          [-1, -1],
+        ].map(([p, q]) => groundHeight(x + ux * p! + wx * q!, z + uz * p! + wz * q!)),
+      ) - 0.5;
     const head = y - deck.thickness;
-    const ring = [[1, 1], [1, -1], [-1, -1], [-1, 1]].map(([p, q]): [number, number] => [x + ux * p! + wx * q!, z + uz * p! + wz * q!]);
+    const ring = [
+      [1, 1],
+      [1, -1],
+      [-1, -1],
+      [-1, 1],
+    ].map(([p, q]): [number, number] => [x + ux * p! + wx * q!, z + uz * p! + wz * q!]);
     ring.forEach(([px, pz], k) => {
       const [qx, qz] = ring[(k + 1) % 4]!;
-      const quad: Quad = [[px, foot, pz], [qx, foot, qz], [qx, head, qz], [px, head, pz]];
+      const quad: Quad = [
+        [px, foot, pz],
+        [qx, foot, qz],
+        [qx, head, qz],
+        [px, head, pz],
+      ];
       // Away from the middle of the pillar.
       const outward = (qz - pz) * -(px + qx - 2 * x) + (qx - px) * (pz + qz - 2 * z);
       quads.push(outward > 0 ? quad : [quad[1], quad[0], quad[3], quad[2]]);
@@ -157,14 +193,22 @@ export function addDeck({ solid, rail }: Sink, deck: Deck, groundHeight: (x: num
     }
   }
   for (const [a, b, c, d] of structure(deck, railed ? CURB : deck.parapet, groundHeight)) {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-    const wx = d[0] - a[0], wy = d[1] - a[1], wz = d[2] - a[2];
-    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx;
+    const ux = b[0] - a[0],
+      uy = b[1] - a[1],
+      uz = b[2] - a[2];
+    const wx = d[0] - a[0],
+      wy = d[1] - a[1],
+      wz = d[2] - a[2];
+    const nx = uy * wz - uz * wy,
+      ny = uz * wx - ux * wz,
+      nz = ux * wy - uy * wx;
     const l = Math.hypot(nx, ny, nz) || 1;
     // Metres along the first side and across it.
     const side = Math.hypot(ux, uy, uz) || 1;
     const uv = (p: Point) => {
-      const px = p[0] - a[0], py = p[1] - a[1], pz = p[2] - a[2];
+      const px = p[0] - a[0],
+        py = p[1] - a[1],
+        pz = p[2] - a[2];
       const u = (px * ux + py * uy + pz * uz) / side;
       return [u, Math.sqrt(Math.max(0, px * px + py * py + pz * pz - u * u))];
     };
@@ -186,7 +230,12 @@ export function deckParts(
   const parts: { layer: Layer; part: Part | DecalPart }[] = [];
 
   /** A band between two lines along the deck: metres to the left of the centre and above the asphalt. */
-  const band = (list: readonly Row[], from: [left: number, up: number], to: [left: number, up: number], uv: (p: Point, row: Row, end: 0 | 1) => [number, number]) => {
+  const band = (
+    list: readonly Row[],
+    from: [left: number, up: number],
+    to: [left: number, up: number],
+    uv: (p: Point, row: Row, end: 0 | 1) => [number, number],
+  ) => {
     const positions: number[] = [];
     const normals: number[] = [];
     const uvs: number[] = [];
@@ -195,19 +244,32 @@ export function deckParts(
     const run = Math.hypot(rise, to[0] - from[0]);
     list.forEach((row, i) => {
       const length = Math.hypot(row.lx, row.lz);
-      for (const [end, [left, up]] of [[0, from], [1, to]] as const) {
+      for (const [end, [left, up]] of [
+        [0, from],
+        [1, to],
+      ] as const) {
         const p = at(row, left, up);
         positions.push(...p);
         // Seen from the right of from -> to: up for a band that goes to the left.
         const side = -rise / run;
-        normals.push((row.lx / length) * side * 32767, (Math.abs(to[0] - from[0]) / run) * 32767, (row.lz / length) * side * 32767, 0);
+        normals.push(
+          (row.lx / length) * side * 32767,
+          (Math.abs(to[0] - from[0]) / run) * 32767,
+          (row.lz / length) * side * 32767,
+          0,
+        );
         uvs.push(...uv(p, row, end));
       }
       if (i === 0) return;
       const k = i * 2;
       indices.push(k - 2, k, k + 1, k - 2, k + 1, k - 1);
     });
-    return { positions: new Float32Array(positions), normals: new Int16Array(normals), uvs: new Float32Array(uvs), indices: new Uint32Array(indices) };
+    return {
+      positions: new Float32Array(positions),
+      normals: new Int16Array(normals),
+      uvs: new Float32Array(uvs),
+      indices: new Uint32Array(indices),
+    };
   };
   const onMap = (p: Point): [number, number] => [p[0] + east, north - p[2]];
 
@@ -225,10 +287,18 @@ export function deckParts(
     if (walk <= 0) return;
     const sign = side === 0 ? 1 : -1;
     const strip = (a: number, ya: number, b: number, yb: number, uv: Parameters<typeof band>[3]) =>
-      sign > 0 ? band(rows, [a, ya], [b, yb], uv) : band(rows, [-b, yb], [-a, ya], (p, row, end) => uv(p, row, end ? 0 : 1));
+      sign > 0
+        ? band(rows, [a, ya], [b, yb], uv)
+        : band(rows, [-b, yb], [-a, ya], (p, row, end) => uv(p, row, end ? 0 : 1));
     parts.push({ layer: "concrete", part: strip(half + STONE, KERB, half + walk, KERB, onMap) });
-    parts.push({ layer: "kerb", part: strip(half, KERB, half + STONE, KERB, (_, row, end) => [row.along, end ? 0 : STONE]) });
-    parts.push({ layer: "kerb", part: strip(half, 0, half, KERB, (_, row, end) => [row.along, end ? STONE + 0.02 : STONE + 0.02 + KERB]) });
+    parts.push({
+      layer: "kerb",
+      part: strip(half, KERB, half + STONE, KERB, (_, row, end) => [row.along, end ? 0 : STONE]),
+    });
+    parts.push({
+      layer: "kerb",
+      part: strip(half, 0, half, KERB, (_, row, end) => [row.along, end ? STONE + 0.02 : STONE + 0.02 + KERB]),
+    });
   });
 
   /** Paint `left` metres from the centre, from one point along to another. */
@@ -246,7 +316,10 @@ export function deckParts(
     list.push(cut(from));
     for (const row of rows) if (row.along > from && row.along < to) list.push(row);
     list.push(cut(to));
-    const part = band(list, [left - LINE / 2, LIFT], [left + LINE / 2, LIFT], (_, row, end) => [row.along, end ? LINE / 2 : -LINE / 2]);
+    const part = band(list, [left - LINE / 2, LIFT], [left + LINE / 2, LIFT], (_, row, end) => [
+      row.along,
+      end ? LINE / 2 : -LINE / 2,
+    ]);
     const data = new Float32Array((part.positions.length / 3) * 4);
     for (let i = 0; i < data.length; i += 4) data[i] = LINE / 2;
     parts.push({ layer: "marking", part: { ...part, data } });
@@ -264,7 +337,10 @@ export function deckParts(
 }
 
 /** What a wheel, a foot or a falling person touches. */
-export function deckCollision(deck: Deck, groundHeight: (x: number, z: number) => number): { positions: number[]; indices: number[] } {
+export function deckCollision(
+  deck: Deck,
+  groundHeight: (x: number, z: number) => number,
+): { positions: number[]; indices: number[] } {
   const positions: number[] = [];
   const indices: number[] = [];
   const add = ([a, b, c, d]: Quad) => {

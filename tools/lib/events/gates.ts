@@ -47,8 +47,14 @@ export class Surroundings {
   /** Free distance between a segment and the nearest prop, up to 3 m. */
   propGap(ax: number, az: number, bx: number, bz: number): number {
     let gap = 3;
-    const box = { x0: Math.min(ax, bx) - 3, z0: Math.min(az, bz) - 3, x1: Math.max(ax, bx) + 3, z1: Math.max(az, bz) + 3 };
-    for (const o of this.obstacles.query(box)) gap = Math.min(gap, segmentDistance(o.x, o.z, ax, az, bx, bz) - o.radius);
+    const box = {
+      x0: Math.min(ax, bx) - 3,
+      z0: Math.min(az, bz) - 3,
+      x1: Math.max(ax, bx) + 3,
+      z1: Math.max(az, bz) + 3,
+    };
+    for (const o of this.obstacles.query(box))
+      gap = Math.min(gap, segmentDistance(o.x, o.z, ax, az, bx, bz) - o.radius);
     return gap;
   }
 
@@ -76,7 +82,12 @@ export class Surroundings {
     const half = width / 2 + 0.2;
     const [ax, az, bx, bz] = [cx - tz * half, cz + tx * half, cx + tz * half, cz - tx * half];
     if (this.inBuilding(ax, az) || this.inBuilding(bx, bz) || this.propGap(ax, az, bx, bz) < 0.25) return null;
-    return { x: round(cx), z: round(cz), heading: Math.round(headingOf(tx, tz) * 1e4) / 1e4, width: Math.round(width * 10) / 10 };
+    return {
+      x: round(cx),
+      z: round(cz),
+      heading: Math.round(headingOf(tx, tz) * 1e4) / 1e4,
+      width: Math.round(width * 10) / 10,
+    };
   }
 
   /** Whether a car standing there touches neither kerbs, parked cars, buildings nor props. */
@@ -190,7 +201,11 @@ export function placeGates(
       const gap = s - p;
       if (gap < MIN_GAP && !passed.length && s !== total) continue;
       const sinceExit = passed.length ? s - passed[passed.length - 1]! : 0;
-      const step = 1 + Math.abs(gap - 140) / 100 + Math.max(0, passed.length - 1) * 2.5 + (passed.length ? Math.abs(sinceExit - 18) / 40 : 0);
+      const step =
+        1 +
+        Math.abs(gap - 140) / 100 +
+        Math.max(0, passed.length - 1) * 2.5 +
+        (passed.length ? Math.abs(sinceExit - 18) / 40 : 0);
       if (cost[p]! + step < cost[s]!) {
         cost[s] = cost[p]! + step;
         previous[s] = p;
@@ -201,7 +216,9 @@ export function placeGates(
     const stuck = wrap(first + cost.findLastIndex((c) => c < Infinity));
     let next = 1;
     while (next < n && !gates[wrap(stuck + next)]) next++;
-    return { problem: `no gate fits within ${spread} m after ${line.x[stuck]!.toFixed(0)}, ${line.z[stuck]!.toFixed(0)}; the next place is ${next} m on` };
+    return {
+      problem: `no gate fits within ${spread} m after ${line.x[stuck]!.toFixed(0)}, ${line.z[stuck]!.toFixed(0)}; the next place is ${next} m on`,
+    };
   }
   const checkpoints: Checkpoint[] = [];
   for (let s = total; s > 0; s = previous[s]!) checkpoints.unshift(gates[wrap(first + s)]!);

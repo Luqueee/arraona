@@ -60,7 +60,14 @@ export class Ramps {
         const dx = -Math.sin(crossing.heading) * side;
         const dn = Math.cos(crossing.heading) * side;
         const probe = (v: number) =>
-          findKerb((crossing.x - dn * v) * 100, (-crossing.z + dx * v) * 100, dx, dn, Math.max(0, reach - 2) * 100, (reach + 2.5) * 100);
+          findKerb(
+            (crossing.x - dn * v) * 100,
+            (-crossing.z + dx * v) * 100,
+            dx,
+            dn,
+            Math.max(0, reach - 2) * 100,
+            (reach + 2.5) * 100,
+          );
         const lo = probe(-half * 0.7);
         const mid = probe(0);
         const hi = probe(half * 0.7);

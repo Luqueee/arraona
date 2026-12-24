@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import type { AddressFile } from "../../app/game/contracts";
-import { placeOnRoad, searchAddress } from "../../app/ui/addresses";
-import { eachPoint, type MapStreet, packRing } from "../../app/ui/mapFile";
+import { placeOnRoad, searchAddress } from "../../app/ui/map/addresses";
+import { eachPoint, type MapStreet, packRing } from "../../app/ui/map/mapFile";
 
 const file = (await Bun.file("public/world/addresses.json").json()) as AddressFile;
 const search = (query: string) => searchAddress(file, query, (x, z) => Math.max(Math.abs(x), Math.abs(z)) > 455);
@@ -57,12 +57,9 @@ test("the street type decides between streets of the same name", () => {
   expect(first("pl. sant jaume")?.label).toBe("Plaça de Sant Jaume");
 });
 
-test.each(["gran via de les corts catalanes 585", "xyzzy", "", "8"])(
-  "%p is not in the map",
-  (query) => {
-    expect(search(query)).toEqual([]);
-  },
-);
+test.each(["gran via de les corts catalanes 585", "xyzzy", "", "8"])("%p is not in the map", (query) => {
+  expect(search(query)).toEqual([]);
+});
 
 test("half-typed names already lead to the street", () => {
   expect(first("calde")?.label).toBe("Carrer de Calderón");
@@ -70,7 +67,11 @@ test("half-typed names already lead to the street", () => {
 });
 
 test("streets of the same name in two towns are told apart, and the town can be typed", () => {
-  const street = (place: string, x: number) => ({ name: "Carrer de Sant Jaume", place, numbers: [{ n: "4", x, z: 0 }] });
+  const street = (place: string, x: number) => ({
+    name: "Carrer de Sant Jaume",
+    place,
+    numbers: [{ n: "4", x, z: 0 }],
+  });
   const towns: AddressFile = { streets: [street("Sabadell", 0), street("Barberà del Vallès", 2000)], landmarks: [] };
   const labels = (query: string) => searchAddress(towns, query, () => false).map(({ label }) => label);
   expect(labels("sant jaume 4")).toHaveLength(2);
@@ -101,13 +102,23 @@ test("two-way streets: on the right, with the door on that side", () => {
 });
 
 test("one-way streets: always with the traffic, clear of the junction", () => {
-  const spot = placeOnRoad([way("Carrer de Colom", [0, 50, 0, -50], { oneway: true, lanes: 1 })], -8, 60, "Carrer de Colom")!;
+  const spot = placeOnRoad(
+    [way("Carrer de Colom", [0, 50, 0, -50], { oneway: true, lanes: 1 })],
+    -8,
+    60,
+    "Carrer de Colom",
+  )!;
   expect(spot).toMatchObject({ x: 0, z: 38 });
   expect(spot.heading).toBeCloseTo(0);
 });
 
 test("by the edge of the map the car stays inside", () => {
-  const spot = placeOnRoad([way("Carrer de Colom", [-500, 0, -400, 0], { oneway: true, lanes: 1 })], -497, 6, "Carrer de Colom")!;
+  const spot = placeOnRoad(
+    [way("Carrer de Colom", [-500, 0, -400, 0], { oneway: true, lanes: 1 })],
+    -497,
+    6,
+    "Carrer de Colom",
+  )!;
   expect(spot).toMatchObject({ x: -488, z: 0 });
 });
 

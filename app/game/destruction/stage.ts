@@ -5,7 +5,18 @@ import { advanceBits, clearBits, emit } from "./particles";
 import { onRestoreStreet } from "./restore";
 import type { Street, StreetEffects, StreetView } from "./street";
 
-const MATERIALS: readonly HitMaterial[] = ["car", "steel", "iron", "wood", "concrete", "plastic", "glass", "tree", "masonry", "soil"];
+const MATERIALS: readonly HitMaterial[] = [
+  "car",
+  "steel",
+  "iron",
+  "wood",
+  "concrete",
+  "plastic",
+  "glass",
+  "tree",
+  "masonry",
+  "soil",
+];
 
 let street: Street | null = null;
 let view: StreetView | null = null;

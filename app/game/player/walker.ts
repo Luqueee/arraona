@@ -1,8 +1,8 @@
 import type RapierModule from "@dimforge/rapier3d-compat";
 import { PERSON } from "../contracts";
 import type { Gait } from "../contracts";
-import { GROUPS } from "./colliders";
-import type { Rapier } from "./colliders";
+import { GROUPS } from "./physics/colliders";
+import type { Rapier } from "./physics/colliders";
 import type { Vehicle } from "./vehicle";
 import type { WaterLevel } from "./wading";
 
@@ -273,9 +273,7 @@ export class Walker {
   }
 
   private cast(motion: { x: number; y: number; z: number }) {
-    return this.physics.castShape(
-      this.centre, UPRIGHT, motion, this.shape, SKIN, 1, true, undefined, GROUPS.person,
-    );
+    return this.physics.castShape(this.centre, UPRIGHT, motion, this.shape, SKIN, 1, true, undefined, GROUPS.person);
   }
 
   /** Overlap between the capsule and the car's outline, both seen from above. */

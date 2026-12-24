@@ -26,30 +26,50 @@ let previous = 0;
 let publishAt = 0;
 
 export function prepareTrack(root: string) {
-  return loading ??= (async () => {
+  return (loading ??= (async () => {
     await RAPIER.init();
     track = await makeTestTrack(new AbortController().signal);
     for (const path of [`${root}/race-cars/cars.json`, "mods/cars.json"]) {
       const file = Bun.file(path);
-      if (await file.exists()) for (const mod of await file.json() as CarMod[]) mods.set(mod.id, mod);
+      if (await file.exists()) for (const mod of (await file.json()) as CarMod[]) mods.set(mod.id, mod);
     }
-  })();
+  })());
 }
 
 function valid(d: Drive) {
-  return d && typeof d.carId === "string" && Object.hasOwn(CARS, d.carId) &&
-    (d.modId === null || mods.has(d.modId)) && typeof d.paint === "string" && /^#[\da-f]{6}$/i.test(d.paint) &&
-    [d.keys, d.easy, d.handbrake, d.headlights, d.reset].every(v => typeof v === "boolean") &&
-    [d.forward, d.back, d.steer, d.sent].every(Number.isFinite) && d.forward >= 0 && d.forward <= 1 &&
-    d.back >= 0 && d.back <= 1 && Math.abs(d.steer) <= 1;
+  return (
+    d &&
+    typeof d.carId === "string" &&
+    Object.hasOwn(CARS, d.carId) &&
+    (d.modId === null || mods.has(d.modId)) &&
+    typeof d.paint === "string" &&
+    /^#[\da-f]{6}$/i.test(d.paint) &&
+    [d.keys, d.easy, d.handbrake, d.headlights, d.reset].every((v) => typeof v === "boolean") &&
+    [d.forward, d.back, d.steer, d.sent].every(Number.isFinite) &&
+    d.forward >= 0 &&
+    d.forward <= 1 &&
+    d.back >= 0 &&
+    d.back <= 1 &&
+    Math.abs(d.steer) <= 1
+  );
 }
 
 function pose({ simulation, drive }: Seat): Pose | null {
   if (!simulation || !drive) return null;
   const { position, rotation, velocity, wheels, speed } = simulation.vehicle;
   const { carId, modId, headlights, paint } = drive;
-  return { carId, modId, headlights, paint, position, rotation, velocity, speed, brake: drive.back,
-    wheels: wheels.map(({ drop, spin, steer }) => ({ drop, spin, steer })) };
+  return {
+    carId,
+    modId,
+    headlights,
+    paint,
+    position,
+    rotation,
+    velocity,
+    speed,
+    brake: drive.back,
+    wheels: wheels.map(({ drop, spin, steer }) => ({ drop, spin, steer })),
+  };
 }
 
 // Each ghost has a private copy of the contact world. Hitting a target never moves the other driver's targets.
@@ -66,7 +86,11 @@ function tick() {
       if (!d) continue;
       const spec = specOf(d.carId, d.modId ? mods.get(d.modId)! : null);
       if (!seat.simulation) {
-        const map = { cells: ["0_0"], loaded: [{ id: "0_0", x: 0, z: 0, physics: track.physics }], groundHeight: () => 0 } as const;
+        const map = {
+          cells: ["0_0"],
+          loaded: [{ id: "0_0", x: 0, z: 0, physics: track.physics }],
+          groundHeight: () => 0,
+        } as const;
         seat.simulation = new Simulation(RAPIER, map, launch(seat.lane), spec);
       }
       const sim = seat.simulation;
@@ -113,7 +137,11 @@ export const sockets = {
   message(ws: Socket, raw: string | Buffer) {
     if (typeof raw !== "string") return ws.close(1003);
     let input: Drive;
-    try { input = JSON.parse(raw); } catch { return ws.close(1007); }
+    try {
+      input = JSON.parse(raw);
+    } catch {
+      return ws.close(1007);
+    }
     if (!valid(input)) return ws.close(1008);
     ws.data.drive = input;
     ws.data.reset ||= input.reset;

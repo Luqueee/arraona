@@ -97,7 +97,10 @@ function pointAt(path: Ring, distance: number): Placed {
 const keyOf = (path: Ring, i: number) => `${Math.round(path[i]! * 20)},${Math.round(path[i + 1]! * 20)}`;
 
 /** Every drivable street of a cell that goes on beyond one of its sides. */
-export function* findCuts({ ways, surfaces }: Pick<StreetsFile, "ways" | "surfaces">): Generator<void, StreetCut[], void> {
+export function* findCuts({
+  ways,
+  surfaces,
+}: Pick<StreetsFile, "ways" | "surfaces">): Generator<void, StreetCut[], void> {
   const streets = ways.filter((w) => DRIVABLE.test(w.highway) && w.path.length >= 4);
   const paths = streets.map((w) => w.path);
   const paved = surfaces.filter((s) => PAVED.has(s.kind)).map(withBox);
@@ -111,12 +114,13 @@ export function* findCuts({ ways, surfaces }: Pick<StreetsFile, "ways" | "surfac
       arms.set(key, (arms.get(key) ?? 0) + (end ? 1 : 2));
       if (end) ends.set(key, [...(ends.get(key) ?? []), path]);
     }
-  const backwards = (path: Ring): Ring => path.flatMap((_, i) => (i % 2 === 0 ? [path.at(-2 - i)!, path.at(-1 - i)!] : []));
+  const backwards = (path: Ring): Ring =>
+    path.flatMap((_, i) => (i % 2 === 0 ? [path.at(-2 - i)!, path.at(-1 - i)!] : []));
 
   /** The street from one end of a way back to its last junction. */
   const follow = (first: Ring): Ring => {
     const street = first.slice(0, 2);
-    for (let way: Ring | undefined = first; way; ) {
+    for (let way: Ring | undefined = first; way;) {
       const current: Ring = way;
       way = undefined;
       for (let i = 2; i < current.length; i += 2) {
@@ -141,7 +145,8 @@ export function* findCuts({ ways, surfaces }: Pick<StreetsFile, "ways" | "surfac
       const side = alongX ? ([Math.sign(x), 0] as const) : ([0, Math.sign(z)] as const);
       const street = follow(way);
       let length = 0;
-      for (let i = 2; i < street.length; i += 2) length += Math.hypot(street[i]! - street[i - 2]!, street[i + 1]! - street[i - 1]!);
+      for (let i = 2; i < street.length; i += 2)
+        length += Math.hypot(street[i]! - street[i - 2]!, street[i + 1]! - street[i - 1]!);
       const out = (x: number, z: number) => x * side[0] + z * side[1];
       const rowAt = (d: number, turned: boolean) => {
         const at = pointAt(street, d);
@@ -159,7 +164,7 @@ export function* findCuts({ ways, surfaces }: Pick<StreetsFile, "ways" | "surfac
       // Back from the side of the cell until the whole row stands clear of it, square to the street.
       const last = Math.min(FARTHEST, length - BEFORE);
       let found = rowAt(INSET, false);
-      for (let d = INSET; found.beyond > 0 && d <= last; ) found = rowAt((d += Math.max(0.5, found.beyond)), false);
+      for (let d = INSET; found.beyond > 0 && d <= last;) found = rowAt((d += Math.max(0.5, found.beyond)), false);
       if (found.beyond > 0) {
         // Next to a junction there is not that much room.
         let d = 0;
@@ -182,7 +187,10 @@ export function* findCuts({ ways, surfaces }: Pick<StreetsFile, "ways" | "surfac
       for (let i = 2; i < street.length && left > 0; i += 2) {
         const step = Math.hypot(street[i]! - street[i - 2]!, street[i + 1]! - street[i - 1]!);
         const f = Math.min(1, left / (step || 1));
-        stub.push(street[i - 2]! + (street[i]! - street[i - 2]!) * f, street[i - 1]! + (street[i + 1]! - street[i - 1]!) * f);
+        stub.push(
+          street[i - 2]! + (street[i]! - street[i - 2]!) * f,
+          street[i - 1]! + (street[i + 1]! - street[i - 1]!) * f,
+        );
         left -= step;
       }
       cuts.push({ ...row, side: side as StreetCut["side"], stub });
@@ -193,7 +201,8 @@ export function* findCuts({ ways, surfaces }: Pick<StreetsFile, "ways" | "surfac
   const whole = cuts.map(({ left, right }) => ({ left, right }));
   for (const [a, cut] of cuts.entries())
     for (const [b, other] of cuts.entries()) {
-      if (a === b || cut.side.join() !== other.side.join() || Math.hypot(cut.x - other.x, cut.z - other.z) > BESIDE) continue;
+      if (a === b || cut.side.join() !== other.side.join() || Math.hypot(cut.x - other.x, cut.z - other.z) > BESIDE)
+        continue;
       const aside = (other.x - cut.x) * Math.cos(cut.heading) - (other.z - cut.z) * Math.sin(cut.heading);
       if (aside > 0 && aside < whole[a]!.right + whole[b]!.left) cut.right = Math.min(cut.right, aside / 2);
       if (aside < 0 && -aside < whole[a]!.left + whole[b]!.right) cut.left = Math.min(cut.left, -aside / 2);

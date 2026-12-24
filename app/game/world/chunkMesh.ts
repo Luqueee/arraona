@@ -1,4 +1,14 @@
-import { BatchedMesh, Box3, type BufferGeometry, type Camera, Frustum, type Material, Matrix4, Sphere, Vector3 } from "three";
+import {
+  BatchedMesh,
+  Box3,
+  type BufferGeometry,
+  type Camera,
+  Frustum,
+  type Material,
+  Matrix4,
+  Sphere,
+  Vector3,
+} from "three";
 import type { Chunked } from "./chunked";
 
 /** Longest shadow worth following when deciding which pieces may cast into view, in metres. */
@@ -39,8 +49,8 @@ const away: number[] = [];
 function containsBox(volume: Frustum, { min, max }: Box3): boolean {
   for (const plane of volume.planes) {
     const { x, y, z } = plane.normal;
-    if (x * (x < 0 ? max.x : min.x) + y * (y < 0 ? max.y : min.y) +
-        z * (z < 0 ? max.z : min.z) + plane.constant < 0) return false;
+    if (x * (x < 0 ? max.x : min.x) + y * (y < 0 ? max.y : min.y) + z * (z < 0 ? max.z : min.z) + plane.constant < 0)
+      return false;
   }
   return true;
 }
@@ -102,7 +112,10 @@ export class ChunkMesh extends BatchedMesh {
     order.length = 0;
     // The union encloses every piece, so an entirely offscreen mesh needs no per-piece tests.
     const bounds = this.boundingBox!;
-    if (!frustum.intersectsBox(bounds) || (this.drawnSq !== Infinity && bounds.clampPoint(eye, closest).distanceToSquared(eye) >= this.drawnSq)) {
+    if (
+      !frustum.intersectsBox(bounds) ||
+      (this.drawnSq !== Infinity && bounds.clampPoint(eye, closest).distanceToSquared(eye) >= this.drawnSq)
+    ) {
       this.draw();
       return;
     }
@@ -125,14 +138,19 @@ export class ChunkMesh extends BatchedMesh {
 
   override onBeforeShadow(...[, , camera, shadowCamera]: Parameters<BatchedMesh["onBeforeShadow"]>) {
     this.look(camera);
-    projection.multiplyMatrices(shadowCamera.projectionMatrix, shadowCamera.matrixWorldInverse).multiply(this.matrixWorld);
+    projection
+      .multiplyMatrices(shadowCamera.projectionMatrix, shadowCamera.matrixWorldInverse)
+      .multiply(this.matrixWorld);
     cascade.setFromProjectionMatrix(projection, shadowCamera.coordinateSystem, shadowCamera.reversedDepth);
     const target = this as unknown as MultiDraw;
     const distanceSq = chunkSettings.shadowDistance ** 2;
     const bounds = this.boundingBox!;
     // Each swept shadow contains its caster. A fully visible group needs no per-piece tests.
-    const allVisible = this.boxes.length >= 8 && withinReach(bounds, Math.min(this.castsSq, distanceSq)) &&
-      containsBox(frustum, bounds) && containsBox(cascade, bounds);
+    const allVisible =
+      this.boxes.length >= 8 &&
+      withinReach(bounds, Math.min(this.castsSq, distanceSq)) &&
+      containsBox(frustum, bounds) &&
+      containsBox(cascade, bounds);
     if (!allVisible) {
       toSun.setFromMatrixColumn(shadowCamera.matrixWorld, 2).normalize();
       // The union is at least as tall as every piece, so its swept box encloses all their shadows.
@@ -160,7 +178,10 @@ export class ChunkMesh extends BatchedMesh {
     const start = this.ranges[i * 2]! * Uint32Array.BYTES_PER_ELEMENT;
     const size = this.ranges[i * 2 + 1]!;
     const last = target._multiDrawCount - 1;
-    if (last >= 0 && target._multiDrawStarts[last]! + target._multiDrawCounts[last]! * Uint32Array.BYTES_PER_ELEMENT === start) {
+    if (
+      last >= 0 &&
+      target._multiDrawStarts[last]! + target._multiDrawCounts[last]! * Uint32Array.BYTES_PER_ELEMENT === start
+    ) {
       target._multiDrawCounts[last]! += size;
     } else {
       target._multiDrawStarts[last + 1] = start;
@@ -171,7 +192,11 @@ export class ChunkMesh extends BatchedMesh {
 
   /** A piece casts into view only if its box, dragged along the sunlight down to the ground, is in view. */
   private shades(box: Box3, distanceSq: number) {
-    if (!cascade.intersectsBox(box) || (this.castsSq !== Infinity && box.clampPoint(eye, closest).distanceToSquared(eye) >= this.castsSq)) return false;
+    if (
+      !cascade.intersectsBox(box) ||
+      (this.castsSq !== Infinity && box.clampPoint(eye, closest).distanceToSquared(eye) >= this.castsSq)
+    )
+      return false;
     const reach = Math.min(SHADOW_REACH, (box.max.y - box.min.y) / Math.max(0.05, toSun.y));
     const x = -toSun.x * reach;
     const z = -toSun.z * reach;
@@ -186,4 +211,7 @@ export class ChunkMesh extends BatchedMesh {
 
 /** For shaders of meshes drawn this way: pieces are built in place, so they need no matrix lookup per vertex. */
 export const unmoved = (vertexShader: string) =>
-  vertexShader.replace("#include <batching_vertex>", "#ifdef USE_BATCHING\nconst mat4 batchingMatrix = mat4( 1.0 );\n#endif");
+  vertexShader.replace(
+    "#include <batching_vertex>",
+    "#ifdef USE_BATCHING\nconst mat4 batchingMatrix = mat4( 1.0 );\n#endif",
+  );

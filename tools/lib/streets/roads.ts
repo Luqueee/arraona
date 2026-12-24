@@ -83,12 +83,17 @@ export function traceRoads(ink: Uint8Array, ways: OsmWay[], squares: OsmArea[]):
   for (const s of seeds) centre[s] = 1;
   // Manholes, spot heights and bollards punch holes; real traffic islands are larger.
   const islands = new Uint8Array(ink.length);
-  components(gaps, (cells) => {
-    const area = cells.length * CELL ** 2;
-    // A kerb with open ground on both sides is a thin gap too, but a long one.
-    if (area < 10 && spanOf(cells) < 4.5) for (const i of cells) filled[i] = 1;
-    else if (area >= 10 && area < LEAK_AREA && !cells.some((i) => facade[i] || centre[i])) for (const i of cells) islands[i] = 1;
-  }, true);
+  components(
+    gaps,
+    (cells) => {
+      const area = cells.length * CELL ** 2;
+      // A kerb with open ground on both sides is a thin gap too, but a long one.
+      if (area < 10 && spanOf(cells) < 4.5) for (const i of cells) filled[i] = 1;
+      else if (area >= 10 && area < LEAK_AREA && !cells.some((i) => facade[i] || centre[i]))
+        for (const i of cells) islands[i] = 1;
+    },
+    true,
+  );
 
   const samples = new Map<OsmWay, Sample[]>();
   const core = new Uint8Array(ink.length);
@@ -97,7 +102,8 @@ export function traceRoads(ink: Uint8Array, ways: OsmWay[], squares: OsmArea[]):
   const beside = besideOf(lines);
   for (const [w, way] of ways.entries()) {
     // With no kerb before the next street, the carriageway is shared and each one has its half.
-    const half = (side: Side, next: number): Side => (side.reach < next ? side : { ...side, reach: next / 2, local: next / 2, edge: "none" });
+    const half = (side: Side, next: number): Side =>
+      side.reach < next ? side : { ...side, reach: next / 2, local: next / 2, edge: "none" };
     const line = measure(way, lines[w]!, filled, ink).map((p, i) => ({
       ...p,
       left: half(p.left, beside[w]![i]!.left),
@@ -134,7 +140,8 @@ export function traceRoads(ink: Uint8Array, ways: OsmWay[], squares: OsmArea[]):
   for (const j of junctionsOf(samples)) {
     const r = j.radius + CORNER;
     const disc: Ring = [];
-    for (let a = 0; a < 24; a++) disc.push(j.x + r * Math.cos((a * Math.PI) / 12), j.z + r * Math.sin((a * Math.PI) / 12));
+    for (let a = 0; a < 24; a++)
+      disc.push(j.x + r * Math.cos((a * Math.PI) / 12), j.z + r * Math.sin((a * Math.PI) / 12));
     fillRings([disc], (i) => {
       if (road[i]) traced[i] = 1;
     });
@@ -143,14 +150,25 @@ export function traceRoads(ink: Uint8Array, ways: OsmWay[], squares: OsmArea[]):
   const outline = (mask: Mask) => {
     const grown = dilate(mask, 1);
     for (let i = 0; i < grown.length; i++) if (ink[i] === Ink.Building) grown[i] = 0;
-    return regionOf(trace(grown).map(smooth).filter((r) => r.length >= 6));
+    return regionOf(
+      trace(grown)
+        .map(smooth)
+        .filter((r) => r.length >= 6),
+    );
   };
   for (const b of BUILT_SINCE) {
     const [x, z] = [b.x - CENTRE.x, b.z - CENTRE.z];
     if (Math.max(Math.abs(x), Math.abs(z)) < REACH) extendKerb(samples, { ...b, x, z });
   }
   const ribbons = unionOf([...samples.values()].map((line) => ({ ring: ribbonOf(line), holes: [] })));
-  const asphalt = subtract(union(ribbons, outline(traced)), regionOf(trace(islands).map(smooth).filter((r) => r.length >= 6)));
+  const asphalt = subtract(
+    union(ribbons, outline(traced)),
+    regionOf(
+      trace(islands)
+        .map(smooth)
+        .filter((r) => r.length >= 6),
+    ),
+  );
   return { asphalt, samples };
 }
 
@@ -178,8 +196,7 @@ function extendKerb(samples: Map<OsmWay, Sample[]>, { x, z, length, depth }: Bui
   if (!best) return;
   const { line, p } = best;
   const side = (x - p.x) * -p.tz + (z - p.z) * p.tx < 0 ? "left" : "right";
-  for (const q of line)
-    if (Math.abs(q.s - p.s) <= length / 2) q[side] = { ...q[side], local: q[side].reach - depth };
+  for (const q of line) if (Math.abs(q.s - p.s) <= length / 2) q[side] = { ...q[side], local: q[side].reach - depth };
 }
 
 /** Pulls the measured edges in to the finished road, whose corners and straightened kerbs may lie closer. */
@@ -431,7 +448,9 @@ function recentre(ways: OsmWay[], open: Mask, facade: Mask): void {
   const beside = besideOf(lines);
   const plans = ways.map((way, i) => {
     const line = lines[i]!;
-    const shifts = AS_MAPPED.has(way.id) ? line.map((): [number, number] => [0, 0]) : shiftsOf(line, beside[i]!, way.tags.highway === "living_street");
+    const shifts = AS_MAPPED.has(way.id)
+      ? line.map((): [number, number] => [0, 0])
+      : shiftsOf(line, beside[i]!, way.tags.highway === "living_street");
     return { way, line, shifts, nodes: vertices(way) };
   });
   const joints = new Map<number, { x: number; z: number; n: number }>();
@@ -448,7 +467,10 @@ function recentre(ways: OsmWay[], open: Mask, facade: Mask): void {
     const fixed = nodes.filter((v) => shared.has(v.id)).map((v) => ({ s: v.s, ...joints.get(v.id)! }));
     const moved = line.map((p, i) => {
       let [x, z] = shifts[i]!;
-      const near = fixed.reduce<(typeof fixed)[number] | null>((a, b) => (a && Math.abs(a.s - p.s) < Math.abs(b.s - p.s) ? a : b), null);
+      const near = fixed.reduce<(typeof fixed)[number] | null>(
+        (a, b) => (a && Math.abs(a.s - p.s) < Math.abs(b.s - p.s) ? a : b),
+        null,
+      );
       if (near) {
         const w = Math.min(1, Math.abs(near.s - p.s) / 12);
         x = x * w + (near.x / near.n) * (1 - w);
@@ -462,8 +484,13 @@ function recentre(ways: OsmWay[], open: Mask, facade: Mask): void {
       const i = Math.min(line.length - 1, Math.round(v.s));
       return { ...v, x: v.x + moved[i]!.x - line[i]!.x, z: v.z + moved[i]!.z - line[i]!.z };
     });
-    const bends = keepIndices(moved.flatMap((p) => [p.x, p.z]), 0.1).map((i) => ({ id: made--, ...moved[i]! }));
-    const all = [...mapped, ...bends.filter((p) => mapped.every((v) => Math.abs(v.s - p.s) > 1.5))].sort((a, b) => a.s - b.s);
+    const bends = keepIndices(
+      moved.flatMap((p) => [p.x, p.z]),
+      0.1,
+    ).map((i) => ({ id: made--, ...moved[i]! }));
+    const all = [...mapped, ...bends.filter((p) => mapped.every((v) => Math.abs(v.s - p.s) > 1.5))].sort(
+      (a, b) => a.s - b.s,
+    );
     way.nodes = all.map((v) => v.id);
     way.path = all.flatMap((v) => [v.x, v.z]);
   }
@@ -492,7 +519,9 @@ function measure(way: OsmWay, line: Line, filled: Mask, ink: Uint8Array): Sample
         break;
       }
     }
-    const drawn = [0, CELL, 2 * CELL].some((d) => ink[index(p.x - p.tz * sign * (edge + d), p.z + p.tx * sign * (edge + d))] === Ink.Dark);
+    const drawn = [0, CELL, 2 * CELL].some(
+      (d) => ink[index(p.x - p.tz * sign * (edge + d), p.z + p.tx * sign * (edge + d))] === Ink.Dark,
+    );
     let kind: Side["edge"] = edge < RAY - 1 && (drawn || facade - edge > 0.35) ? "kerb" : "none";
     if (kind === "kerb")
       for (let d = edge; d < edge + 0.4; d += CELL) {
@@ -671,7 +700,10 @@ export function keepIndices(ring: Ring, tolerance: number): number[] {
   const keep = new Uint8Array(n);
   keep[0] = 1;
   keep[far] = 1;
-  const stack: [number, number][] = [[0, far], [far, n]];
+  const stack: [number, number][] = [
+    [0, far],
+    [far, n],
+  ];
   while (stack.length) {
     const [a, b] = stack.pop()!;
     const ax = ring[2 * a]!;

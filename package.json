@@ -2,15 +2,18 @@
   "name": "arraona",
   "private": true,
   "type": "module",
-  "patchedDependencies": {
-    "n8ao@2.1.2": "patches/n8ao@2.1.2.patch"
-  },
   "scripts": {
     "dev": "react-router dev",
     "city": "bun tools/multiplayer/global.ts",
     "play": "bun tools/play.ts build/client 5330",
     "build": "react-router build",
     "typecheck": "bun --bun react-router typegen && bun --bun tsc --noEmit",
+    "lint": "bun run lint:folders && oxlint",
+    "lint:folders": "bun tools/quality/folders.ts",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt --write",
+    "format:check": "oxfmt --check",
+    "check": "bun run typecheck && bun run lint && bun run format:check",
     "test": "bun test ./tests",
     "test:driving": "bun tests/vehicle/driving.ts",
     "test:models": "bun tests/vehicle/models.mjs",
@@ -24,6 +27,7 @@
     "@dimforge/rapier3d-compat": "^0.21.0",
     "@react-router/node": "^8.5.5",
     "@react-three/fiber": "^9.8.2",
+    "drizzle-orm": "^0.45.4",
     "isbot": "^5.2.6",
     "n8ao": "2.1.2",
     "postprocessing": "^6.39.6",
@@ -36,6 +40,7 @@
   },
   "devDependencies": {
     "@react-router/dev": "^8.5.5",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/bun": "^1.3.0",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
@@ -45,11 +50,17 @@
     "flatbush": "^4.4.0",
     "geotiff": "^3.0.5",
     "laz-perf": "^0.0.7",
+    "oxfmt": "^0.84.0",
+    "oxlint": "^1.99.0",
     "playwright-core": "^1.66.1",
     "polygon-clipping": "^0.15.7",
     "sharp": "^0.34.0",
+    "tailwindcss": "^4.3.5",
     "tinfra": "^0.6.0",
-    "typescript": "^5.9.0",
+    "typescript": "7.1.2",
     "vite": "^8.4.5"
+  },
+  "patchedDependencies": {
+    "n8ao@2.1.2": "patches/n8ao@2.1.2.patch"
   }
 }

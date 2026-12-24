@@ -67,7 +67,8 @@ export async function loadWater(ground: Ground): Promise<Body[]> {
   const bodies: Body[] = [];
   for (const { id, tags, geometry, members = [] } of elements) {
     if (tags?.natural !== "water") continue;
-    const rings = (role: string) => stitched(members.flatMap((m) => (m.role === role && m.geometry ? [m.geometry] : [])));
+    const rings = (role: string) =>
+      stitched(members.flatMap((m) => (m.role === role && m.geometry ? [m.geometry] : [])));
     const inner = rings("inner");
     for (const outline of geometry ? [ringOf(geometry)] : rings("outer")) {
       const ring = dense(turned(outline, 1));
@@ -76,7 +77,13 @@ export async function loadWater(ground: Ground): Promise<Body[]> {
       const { each, has } = metresOf(shape);
       if (id === BASSA.relation) {
         const { edge, deepest, reach } = BASSA.depth;
-        bodies.push({ kind: "pool", ...shape, each, level: () => BASSA.level, depth: (d) => edge + (deepest - edge) * Math.min(1, d / reach) });
+        bodies.push({
+          kind: "pool",
+          ...shape,
+          each,
+          level: () => BASSA.level,
+          depth: (d) => edge + (deepest - edge) * Math.min(1, d / reach),
+        });
         continue;
       }
       const bed: number[] = [];
@@ -85,7 +92,14 @@ export async function loadWater(ground: Ground): Promise<Body[]> {
         if (y !== undefined) bed.push(y);
       });
       if (!bed.length) continue;
-      if (tags.water === "river") bodies.push({ kind: "river", ...shape, each, level: riverLevel(has, ground), depth: (d) => Math.min(0.6, 0.12 + 0.12 * d) });
+      if (tags.water === "river")
+        bodies.push({
+          kind: "river",
+          ...shape,
+          each,
+          level: riverLevel(has, ground),
+          depth: (d) => Math.min(0.6, 0.12 + 0.12 * d),
+        });
       else {
         const still = low(bed, 0.25) - 0.05;
         bodies.push({ kind: "pond", ...shape, each, level: () => still, depth: (d) => Math.min(1.2, 0.4 + 0.3 * d) });
@@ -153,7 +167,8 @@ function metresOf({ ring, holes }: Polygon): { each: Body["each"]; has: (x: numb
         if (az > z !== bz > z) cuts.push(r[j]! + ((r[i]! - r[j]!) * (z - az)) / (bz - az));
       }
     cuts.sort((a, b) => a - b);
-    for (let k = 0; k + 1 < cuts.length; k += 2) for (let x = Math.ceil(cuts[k]!); x <= cuts[k + 1]!; x++) mask[row * w + x - x0] = 1;
+    for (let k = 0; k + 1 < cuts.length; k += 2)
+      for (let x = Math.ceil(cuts[k]!); x <= cuts[k + 1]!; x++) mask[row * w + x - x0] = 1;
   }
   return {
     each: (visit) => mask.forEach((v, i) => v && visit(x0 + (i % w), z0 + Math.floor(i / w))),
@@ -162,7 +177,8 @@ function metresOf({ ring, holes }: Polygon): { each: Body["each"]; has: (x: numb
 }
 
 /** Height below which a share of the bed lies. */
-const low = (heights: number[], share: number): number => heights.sort((a, b) => a - b)[Math.floor(heights.length * share)]!;
+const low = (heights: number[], share: number): number =>
+  heights.sort((a, b) => a - b)[Math.floor(heights.length * share)]!;
 
 /** LiDAR sees the banks and the reeds, and little of the water: a low share of the bed around a place is its level. */
 function riverLevel(has: (x: number, z: number) => boolean, ground: Ground): Body["level"] {
@@ -198,7 +214,8 @@ function riverLevel(has: (x: number, z: number) => boolean, ground: Ground): Bod
 }
 
 /** Bottom of the water at a place under it. */
-export const bedAt = (b: Body, x: number, z: number): number => b.level(x, z) - b.depth(Math.min(...[b.ring, ...b.holes].map((r) => ringDistance(r, x, z))));
+export const bedAt = (b: Body, x: number, z: number): number =>
+  b.level(x, z) - b.depth(Math.min(...[b.ring, ...b.holes].map((r) => ringDistance(r, x, z))));
 
 export interface Patch {
   kind: Surface["kind"];
@@ -221,13 +238,23 @@ const within = (rings: Ring[], { x, z }: Centre, grown = 0): Region => {
 export function bedsOf(bodies: Body[], centre: Centre): Patch[] {
   return bodies
     .flatMap((b): Patch[] => {
-      if (b.kind === "river") return [{ kind: "green", material: "soil", region: within([b.ring, ...b.holes], centre) }];
-      if (b.kind === "pond") return [{ kind: "court", material: "concrete", region: within([b.ring, ...b.holes], centre) }];
+      if (b.kind === "river")
+        return [{ kind: "green", material: "soil", region: within([b.ring, ...b.holes], centre) }];
+      if (b.kind === "pond")
+        return [{ kind: "court", material: "concrete", region: within([b.ring, ...b.holes], centre) }];
       const { x, z, radius } = BASSA.planted;
-      const planted: Ring = Array.from({ length: 24 }, (_, k) => [x + radius * Math.cos((k * Math.PI) / 12), z + radius * Math.sin((k * Math.PI) / 12)]).flat();
+      const planted: Ring = Array.from({ length: 24 }, (_, k) => [
+        x + radius * Math.cos((k * Math.PI) / 12),
+        z + radius * Math.sin((k * Math.PI) / 12),
+      ]).flat();
       const terraces = BASSA.terraces.map(({ half: [a, c], turn, ...at }): Ring => {
         const [cos, sin] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
-        return [[-a, -c], [a, -c], [a, c], [-a, c]].flatMap(([u, v]) => [at.x + u! * cos - v! * sin, at.z + u! * sin + v! * cos]);
+        return [
+          [-a, -c],
+          [a, -c],
+          [a, c],
+          [-a, c],
+        ].flatMap(([u, v]) => [at.x + u! * cos - v! * sin, at.z + u! * sin + v! * cos]);
       });
       return [
         { kind: "green", material: "soil", region: within([planted], centre) },
@@ -264,11 +291,15 @@ export function repaint(surfaces: Surface[], patches: Patch[]): Surface[] {
 export function sheetsOf(bodies: Body[], centre: Centre, surfaces: Surface[]): Water[] {
   const roads = surfaces.filter((s) => s.kind === "road").map((s) => regionOf([s.ring, ...s.holes]));
   return bodies.flatMap((b): Water[] => {
-    const wet = roads.reduce<Region>((left, road) => (intersect(left, road).length ? subtract(left, road) : left), within([b.ring, ...b.holes], centre));
+    const wet = roads.reduce<Region>(
+      (left, road) => (intersect(left, road).length ? subtract(left, road) : left),
+      within([b.ring, ...b.holes], centre),
+    );
     return polygonsOf(wet).map(({ ring, holes }) => {
       const levels: number[] = [];
       for (const r of [ring, ...holes])
-        for (let i = 0; i < r.length; i += 2) levels.push(Math.round(b.level(r[i]! + centre.x, r[i + 1]! + centre.z) * 1000) / 1000);
+        for (let i = 0; i < r.length; i += 2)
+          levels.push(Math.round(b.level(r[i]! + centre.x, r[i + 1]! + centre.z) * 1000) / 1000);
       return { kind: b.kind, ring, holes, levels };
     });
   });

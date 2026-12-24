@@ -2,7 +2,21 @@ import type { Marking, PaintColour, Placed, Ring, RoadSymbol } from "../../../ap
 import { type SymbolKind, SYMBOLS } from "../../../app/game/signs/symbols";
 import { type Approach, driverAt, type Halt, type Junction, LONGEST, rankOf } from "./approaches";
 import type { Reserve } from "./city";
-import { around, beside, type City, type Crossing, type Edge, facing, isRoad, kerbAt, offRoad, pathLength, project, type Station, stationAt } from "./map";
+import {
+  around,
+  beside,
+  type City,
+  type Crossing,
+  type Edge,
+  facing,
+  isRoad,
+  kerbAt,
+  offRoad,
+  pathLength,
+  project,
+  type Station,
+  stationAt,
+} from "./map";
 import { reservePlace } from "./plan";
 import { CYCLE_CROSSINGS, ISLANDS, PAINTED } from "./surveyed";
 
@@ -41,18 +55,20 @@ export class Paint {
   ) {
     // Some bays serve two uses by the hour: what forbids most is painted.
     const taken: [x: number, z: number][] = [];
-    this.strips = reserves.toSorted((a, b) => weight(a) - weight(b)).flatMap((reserve) => {
-      const place = reservePlace(city, reserve);
-      if (!place) return [];
-      if (reserve.kind !== "driveway") {
-        const [x, z] = beside(place.station, place.side * place.kerb);
-        if (taken.some((t) => Math.hypot(t[0] - x, t[1] - z) < 5)) return [];
-        taken.push([x, z]);
-      }
-      const other = kerbAt(city, place.station, place.side === 1 ? -1 : 1) ?? 0;
-      const deep = reserve.angled && reserve.kind !== "motorbike" ? DEPTH.across : DEPTH.along;
-      return [{ reserve, ...place, depth: place.kerb + other - deep >= LANE ? deep : 0 }];
-    });
+    this.strips = reserves
+      .toSorted((a, b) => weight(a) - weight(b))
+      .flatMap((reserve) => {
+        const place = reservePlace(city, reserve);
+        if (!place) return [];
+        if (reserve.kind !== "driveway") {
+          const [x, z] = beside(place.station, place.side * place.kerb);
+          if (taken.some((t) => Math.hypot(t[0] - x, t[1] - z) < 5)) return [];
+          taken.push([x, z]);
+        }
+        const other = kerbAt(city, place.station, place.side === 1 ? -1 : 1) ?? 0;
+        const deep = reserve.angled && reserve.kind !== "motorbike" ? DEPTH.across : DEPTH.along;
+        return [{ reserve, ...place, depth: place.kerb + other - deep >= LANE ? deep : 0 }];
+      });
   }
 
   /** `lit`: where lights stop the traffic away from the junctions. */
@@ -92,13 +108,12 @@ export class Paint {
     if (kind !== "dashed") return pieces;
     return pieces.flatMap((m): Marking[] => {
       const near = (x: number, z: number) =>
-        [...around(this.junctions, x, z, 50)].some(
-          (j) =>
-            j.approaches.some((a) => {
-              if (!a.signal) return false;
-              const p = project(a.arm.path, x, z);
-              return p.d < a.arm.edge.way.width / 2 && p.s < a.line + SOLID_BEFORE;
-            }),
+        [...around(this.junctions, x, z, 50)].some((j) =>
+          j.approaches.some((a) => {
+            if (!a.signal) return false;
+            const p = project(a.arm.path, x, z);
+            return p.d < a.arm.edge.way.width / 2 && p.s < a.line + SOLID_BEFORE;
+          }),
         );
       return [
         ...split(m.path, (x, z) => !near(x, z)).map((p) => ({ ...m, path: p })),
@@ -140,7 +155,9 @@ export class Paint {
     const on = (x: number, z: number) => isRoad(this.city.groundAt(x, z));
     const pieces = split(mark.path, on, 0.2);
     if (whole && (pieces.length !== 1 || pathLength(pieces[0]!) < pathLength(mark.path) - 0.5)) return;
-    for (const path of pieces) if (pathLength(path) >= (mark.colour ? 1 : 0.4) && offRoad(this.city, path) < 0.25) this.markings.push({ ...mark, path: path.map(round) });
+    for (const path of pieces)
+      if (pathLength(path) >= (mark.colour ? 1 : 0.4) && offRoad(this.city, path) < 0.25)
+        this.markings.push({ ...mark, path: path.map(round) });
   }
 
   private symbol(kind: SymbolKind, p: Station, colour?: PaintColour): boolean {
@@ -189,7 +206,9 @@ export class Paint {
       const run = forward ? path : [...pairs(path)].reverse().flat();
       const length = pathLength(run);
       const [endX, endZ] = [run.at(-2)!, run.at(-1)!];
-      const own = [...around(this.junctions, endX, endZ, 1)].find((j) => j.node === (forward ? b : a))?.approaches.find((o) => o.arm.edge.way.id === way.id);
+      const own = [...around(this.junctions, endX, endZ, 1)]
+        .find((j) => j.node === (forward ? b : a))
+        ?.approaches.find((o) => o.arm.edge.way.id === way.id);
       const end = length - (own?.line ?? 2);
       const at = (s: number, lane: number): Station => {
         const p = stationAt(run, s);
@@ -204,11 +223,13 @@ export class Paint {
         });
       const buses = way.bus?.[forward ? 0 : 1] ?? 0;
       for (let lane = lanes.length - buses; lane < lanes.length; lane++)
-        for (let s = Math.min(end - 11, length / 2 + BUS_EVERY / 2); s > 3; s -= BUS_EVERY) this.symbol("bus", at(s, lane));
+        for (let s = Math.min(end - 11, length / 2 + BUS_EVERY / 2); s > 3; s -= BUS_EVERY)
+          this.symbol("bus", at(s, lane));
       if (!buses) continue;
       const width = way.width / way.lanes;
       const edge: Ring = [];
-      for (let s = 2; s < end - 1; s += 2) edge.push(...beside(stationAt(run, s), lanes[lanes.length - buses]! - width / 2));
+      for (let s = 2; s < end - 1; s += 2)
+        edge.push(...beside(stationAt(run, s), lanes[lanes.length - buses]! - width / 2));
       if (edge.length >= 4) this.line({ kind: "solid", path: edge, width: LINE.bus });
     }
   }
@@ -242,7 +263,12 @@ export class Paint {
       if (kerb > 3.6) this.symbol("bus", { ...station, x, z }, "yellow");
       return;
     }
-    const colour: PaintColour = r.kind === "blue" || r.kind === "disabled" ? "blue" : r.kind === "loading" || r.kind === "dropoff" ? "yellow" : "white";
+    const colour: PaintColour =
+      r.kind === "blue" || r.kind === "disabled"
+        ? "blue"
+        : r.kind === "loading" || r.kind === "dropoff"
+          ? "yellow"
+          : "white";
     if (!depth) {
       this.line({ kind: "solid", path: [...at(-half, 0.12), ...at(half, 0.12)], width: LINE.edge, colour });
       return;
@@ -252,13 +278,24 @@ export class Paint {
     for (let i = 0; i <= steps; i++) outer.push(...at(-half + (r.length * i) / steps, depth));
     this.line({ kind: "solid", path: outer, width: LINE.bay, colour });
     // A loading bay is one long box; the others have a line between two cars.
-    const boxes = r.kind === "loading" || r.kind === "dropoff" || r.kind === "ambulance" ? 1 : Math.max(1, Math.min(r.places, Math.floor(r.length / (r.angled ? 0.9 : 4))));
+    const boxes =
+      r.kind === "loading" || r.kind === "dropoff" || r.kind === "ambulance"
+        ? 1
+        : Math.max(1, Math.min(r.places, Math.floor(r.length / (r.angled ? 0.9 : 4))));
     for (let i = 0; i <= boxes; i++) {
       const s = -half + (r.length * i) / boxes;
       this.line({ kind: "solid", path: [...at(s, depth), ...at(s, 0.15)], width: LINE.bay, colour });
     }
-    if (r.kind === "loading") for (const flip of [0, 1]) this.line({ kind: "solid", path: [...at(-half, flip ? depth : 0.15), ...at(half, flip ? 0.15 : depth)], width: LINE.bay, colour });
-    const kind: SymbolKind | null = r.kind === "disabled" ? "disabled" : r.kind === "taxi" ? "taxi" : r.kind === "motorbike" ? "motorbike" : null;
+    if (r.kind === "loading")
+      for (const flip of [0, 1])
+        this.line({
+          kind: "solid",
+          path: [...at(-half, flip ? depth : 0.15), ...at(half, flip ? 0.15 : depth)],
+          width: LINE.bay,
+          colour,
+        });
+    const kind: SymbolKind | null =
+      r.kind === "disabled" ? "disabled" : r.kind === "taxi" ? "taxi" : r.kind === "motorbike" ? "motorbike" : null;
     if (!kind) return;
     for (let i = 0; i < Math.min(boxes, kind === "motorbike" ? 1 : 8); i++) {
       const [x, z] = at(-half + (r.length * (i + 0.5)) / (kind === "motorbike" ? 1 : boxes), depth / 2);
@@ -294,13 +331,29 @@ export class Paint {
       cuts.sort((m, n) => m - n);
       for (let k = 0; k + 1 < cuts.length; k += 2) {
         const point = (s: number): [number, number] => [dx * s - dz * o, dz * s + dx * o];
-        if (cuts[k + 1]! - cuts[k]! > 0.7) this.line({ kind: "solid", path: [...point(cuts[k]! + 0.25), ...point(cuts[k + 1]! - 0.25)], width: LINE.hatch });
+        if (cuts[k + 1]! - cuts[k]! > 0.7)
+          this.line({
+            kind: "solid",
+            path: [...point(cuts[k]! + 0.25), ...point(cuts[k + 1]! - 0.25)],
+            width: LINE.hatch,
+          });
       }
     }
   }
 }
 
-const HOLDS: Reserve["kind"][] = ["bus", "raised", "cushion", "disabled", "ambulance", "taxi", "motorbike", "loading", "dropoff", "blue"];
+const HOLDS: Reserve["kind"][] = [
+  "bus",
+  "raised",
+  "cushion",
+  "disabled",
+  "ambulance",
+  "taxi",
+  "motorbike",
+  "loading",
+  "dropoff",
+  "blue",
+];
 const weight = (r: Reserve): number => HOLDS.indexOf(r.kind);
 
 const ARROWS: Record<string, SymbolKind | undefined> = {
@@ -316,7 +369,8 @@ const ARROWS: Record<string, SymbolKind | undefined> = {
   merge_to_left: "merge_left",
 };
 
-const pairs = (path: Ring): [x: number, z: number][] => path.flatMap((v, i): [number, number][] => (i % 2 ? [] : [[v, path[i + 1]!]]));
+const pairs = (path: Ring): [x: number, z: number][] =>
+  path.flatMap((v, i): [number, number][] => (i % 2 ? [] : [[v, path[i + 1]!]]));
 
 /** Whether a point lies on a zebra or within `margin` of it. */
 export function within(c: Crossing, x: number, z: number, margin: number): boolean {
@@ -363,7 +417,10 @@ export function split(path: Ring, keep: (x: number, z: number) => boolean, step 
 
 function straight(run: Ring, x: number, z: number): boolean {
   const [ax, az, bx, bz] = run.slice(-4) as [number, number, number, number];
-  return Math.abs((bx - ax) * (z - az) - (bz - az) * (x - ax)) < 1e-3 * Math.hypot(bx - ax, bz - az) * Math.hypot(x - ax, z - az) + 1e-9;
+  return (
+    Math.abs((bx - ax) * (z - az) - (bz - az) * (x - ax)) <
+    1e-3 * Math.hypot(bx - ax, bz - az) * Math.hypot(x - ax, z - az) + 1e-9
+  );
 }
 
 /** Offset to the right of the middle line of a two-way street at which the lanes of a driver begin. */
@@ -375,7 +432,13 @@ function dividerOf({ way, tags, path }: Edge, driver: Station): number {
 }
 
 /** Middle of each lane of one direction, from its left to its right, as metres to the right of the middle of the road. */
-export function laneOffsets(lanes: number, width: number, oneway: boolean, tags: Record<string, string>, forward: boolean): number[] | null {
+export function laneOffsets(
+  lanes: number,
+  width: number,
+  oneway: boolean,
+  tags: Record<string, string>,
+  forward: boolean,
+): number[] | null {
   if (lanes < 1 || (tags.lanes && Number(tags.lanes) !== lanes)) return null;
   const each = width / lanes;
   const ahead = oneway ? lanes : Number(tags["lanes:forward"] ?? Math.floor(lanes / 2));
@@ -394,6 +457,8 @@ export function busLanes(lanes: number, oneway: boolean, tags: Record<string, st
     while (own.at(-1 - n) === "designated") n++;
     return n;
   };
-  const both: [number, number] = oneway ? [count("psv:lanes"), 0] : [count("psv:lanes:forward"), count("psv:lanes:backward")];
+  const both: [number, number] = oneway
+    ? [count("psv:lanes"), 0]
+    : [count("psv:lanes:forward"), count("psv:lanes:backward")];
   return both[0] || both[1] ? both : null;
 }

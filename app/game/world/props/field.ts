@@ -82,7 +82,10 @@ export class PropField {
       ...shadows.map((level) => this.batch(level, materials, true)),
     ];
     this.species.set(name, {
-      pending: "clean", sources: new Set(), batches, tree,
+      pending: "clean",
+      sources: new Set(),
+      batches,
+      tree,
       reach: Math.max(...batches.map((b) => b.level.until)),
       shadowReach: Math.max(0, ...shadows.map((level) => level.until)),
     });
@@ -229,7 +232,8 @@ export class PropField {
             if (!frustum.intersectsSphere(sphere)) continue;
           }
           for (const batch of batches) {
-            if ((!seen && !batch.shadow) || distance >= batch.level.until || distance <= batch.level.from * (1 - BAND)) continue;
+            if ((!seen && !batch.shadow) || distance >= batch.level.until || distance <= batch.level.from * (1 - BAND))
+              continue;
             let fade = 1;
             if (distance > batch.level.until * (1 - BAND)) {
               fade = -Math.max(1e-3, (distance / batch.level.until - (1 - BAND)) / BAND);
@@ -250,7 +254,11 @@ export class PropField {
             const roundedFade = Math.fround(fade);
             const phase = source.state[i * 2]!;
             const variant = source.state[i * 2 + 1]!;
-            if (batch.state[stateAt] !== roundedFade || batch.state[stateAt + 1] !== phase || batch.state[stateAt + 2] !== variant) {
+            if (
+              batch.state[stateAt] !== roundedFade ||
+              batch.state[stateAt + 1] !== phase ||
+              batch.state[stateAt + 2] !== variant
+            ) {
               batch.state[stateAt] = roundedFade;
               batch.state[stateAt + 1] = phase;
               batch.state[stateAt + 2] = variant;

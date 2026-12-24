@@ -152,7 +152,12 @@ const bytes = (name: string, source: Uint32Array, n: number): Attribute => ({
   size: 4,
   normalized: true,
 });
-const shorts = (name: string, source: Uint16Array, n: number): Attribute => ({ name, array: source.slice(0, n * 4), size: 4, normalized: false });
+const shorts = (name: string, source: Uint16Array, n: number): Attribute => ({
+  name,
+  array: source.slice(0, n * 4),
+  size: 4,
+  normalized: false,
+});
 
 /** What the facade shader draws inside each cell of a panel. */
 export const OPENING = {
@@ -219,9 +224,17 @@ export class FacadeWriter extends Writer {
   }
 
   private stamp(p: Panel, first: number, count: number) {
-    const cellW = mm(p.cellW), cellH = mm(p.cellH), openW = mm(p.openW), openH = mm(p.openH);
-    const sill = mm(p.sill), reveal = mm(p.reveal), arch = mm(p.arch);
-    const ground = cm(p.ground), top = cm(p.top), plinth = cm(p.plinth), seed = p.seed & 0xffff;
+    const cellW = mm(p.cellW),
+      cellH = mm(p.cellH),
+      openW = mm(p.openW),
+      openH = mm(p.openH);
+    const sill = mm(p.sill),
+      reveal = mm(p.reveal),
+      arch = mm(p.arch);
+    const ground = cm(p.ground),
+      top = cm(p.top),
+      plinth = cm(p.plinth),
+      seed = p.seed & 0xffff;
     for (let i = first; i < first + count; i++) {
       const k = i * 4;
       this.cell[k] = cellW;
@@ -336,37 +349,121 @@ export class SolidWriter extends Writer {
       const u = a[i * 3]!;
       const d = a[i * 3 + 2]!;
       const right = i === 1 || i === 2;
-      this.vertex(f.x + f.tx * u + f.nx * d, a[i * 3 + 1]!, f.z + f.tz * u + f.nz * d, n, right ? u1 : u0, i > 1 ? v1 : v0, c);
+      this.vertex(
+        f.x + f.tx * u + f.nx * d,
+        a[i * 3 + 1]!,
+        f.z + f.tz * u + f.nz * d,
+        n,
+        right ? u1 : u0,
+        i > 1 ? v1 : v0,
+        c,
+      );
     }
     this.face4();
   }
 
   /** Box between two extents along the wall, in height and outwards. UVs in metres. */
-  box(f: Frame, u0: number, u1: number, y0: number, y1: number, d0: number, d1: number, color: number, faces: number = ATTACHED) {
+  box(
+    f: Frame,
+    u0: number,
+    u1: number,
+    y0: number,
+    y1: number,
+    d0: number,
+    d1: number,
+    color: number,
+    faces: number = ATTACHED,
+  ) {
     this.reserve(24, 36);
     const s = this.corners;
     if (faces & FACE.front) {
-      s[0] = u0; s[1] = y0; s[2] = d1; s[3] = u1; s[4] = y0; s[5] = d1; s[6] = u1; s[7] = y1; s[8] = d1; s[9] = u0; s[10] = y1; s[11] = d1;
+      s[0] = u0;
+      s[1] = y0;
+      s[2] = d1;
+      s[3] = u1;
+      s[4] = y0;
+      s[5] = d1;
+      s[6] = u1;
+      s[7] = y1;
+      s[8] = d1;
+      s[9] = u0;
+      s[10] = y1;
+      s[11] = d1;
       this.side(f, packNormal(f.nx, 0, f.nz), color, s, u0, y0, u1, y1);
     }
     if (faces & FACE.back) {
-      s[0] = u1; s[1] = y0; s[2] = d0; s[3] = u0; s[4] = y0; s[5] = d0; s[6] = u0; s[7] = y1; s[8] = d0; s[9] = u1; s[10] = y1; s[11] = d0;
+      s[0] = u1;
+      s[1] = y0;
+      s[2] = d0;
+      s[3] = u0;
+      s[4] = y0;
+      s[5] = d0;
+      s[6] = u0;
+      s[7] = y1;
+      s[8] = d0;
+      s[9] = u1;
+      s[10] = y1;
+      s[11] = d0;
       this.side(f, packNormal(-f.nx, 0, -f.nz), color, s, u0, y0, u1, y1);
     }
     if (faces & FACE.top) {
-      s[0] = u0; s[1] = y1; s[2] = d1; s[3] = u1; s[4] = y1; s[5] = d1; s[6] = u1; s[7] = y1; s[8] = d0; s[9] = u0; s[10] = y1; s[11] = d0;
+      s[0] = u0;
+      s[1] = y1;
+      s[2] = d1;
+      s[3] = u1;
+      s[4] = y1;
+      s[5] = d1;
+      s[6] = u1;
+      s[7] = y1;
+      s[8] = d0;
+      s[9] = u0;
+      s[10] = y1;
+      s[11] = d0;
       this.side(f, packNormal(0, 1, 0), color, s, u0, d1, u1, d0);
     }
     if (faces & FACE.bottom) {
-      s[0] = u0; s[1] = y0; s[2] = d0; s[3] = u1; s[4] = y0; s[5] = d0; s[6] = u1; s[7] = y0; s[8] = d1; s[9] = u0; s[10] = y0; s[11] = d1;
+      s[0] = u0;
+      s[1] = y0;
+      s[2] = d0;
+      s[3] = u1;
+      s[4] = y0;
+      s[5] = d0;
+      s[6] = u1;
+      s[7] = y0;
+      s[8] = d1;
+      s[9] = u0;
+      s[10] = y0;
+      s[11] = d1;
       this.side(f, packNormal(0, -1, 0), color, s, u0, d0, u1, d1);
     }
     if (faces & FACE.left) {
-      s[0] = u0; s[1] = y0; s[2] = d0; s[3] = u0; s[4] = y0; s[5] = d1; s[6] = u0; s[7] = y1; s[8] = d1; s[9] = u0; s[10] = y1; s[11] = d0;
+      s[0] = u0;
+      s[1] = y0;
+      s[2] = d0;
+      s[3] = u0;
+      s[4] = y0;
+      s[5] = d1;
+      s[6] = u0;
+      s[7] = y1;
+      s[8] = d1;
+      s[9] = u0;
+      s[10] = y1;
+      s[11] = d0;
       this.side(f, packNormal(-f.tx, 0, -f.tz), color, s, d0, y0, d1, y1);
     }
     if (faces & FACE.right) {
-      s[0] = u1; s[1] = y0; s[2] = d1; s[3] = u1; s[4] = y0; s[5] = d0; s[6] = u1; s[7] = y1; s[8] = d0; s[9] = u1; s[10] = y1; s[11] = d1;
+      s[0] = u1;
+      s[1] = y0;
+      s[2] = d1;
+      s[3] = u1;
+      s[4] = y0;
+      s[5] = d0;
+      s[6] = u1;
+      s[7] = y1;
+      s[8] = d0;
+      s[9] = u1;
+      s[10] = y1;
+      s[11] = d1;
       this.side(f, packNormal(f.tx, 0, f.tz), color, s, d1, y0, d0, y1);
     }
   }
@@ -383,8 +480,18 @@ export class SolidWriter extends Writer {
       const y0 = profile[i + 1]!;
       const d1 = profile[i + 2]!;
       const y1 = profile[i + 3]!;
-      s[0] = -a * d0; s[1] = y0; s[2] = d0; s[3] = L + b * d0; s[4] = y0; s[5] = d0;
-      s[6] = L + b * d1; s[7] = y1; s[8] = d1; s[9] = -a * d1; s[10] = y1; s[11] = d1;
+      s[0] = -a * d0;
+      s[1] = y0;
+      s[2] = d0;
+      s[3] = L + b * d0;
+      s[4] = y0;
+      s[5] = d0;
+      s[6] = L + b * d1;
+      s[7] = y1;
+      s[8] = d1;
+      s[9] = -a * d1;
+      s[10] = y1;
+      s[11] = d1;
       const run = Math.hypot(d1 - d0, y1 - y0);
       this.quad(f, s, [0, 0, L, 0, L, run, 0, run], color);
       // Flush ends are closed back to the wall.
@@ -425,7 +532,8 @@ export class SolidWriter extends Writer {
   triangle(p: readonly number[], nx: number, ny: number, nz: number, uvs: readonly number[], color: number) {
     this.reserve(3, 3);
     const n = packNormal(nx, ny, nz);
-    for (let i = 0; i < 3; i++) this.vertex(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!, n, uvs[i * 2]!, uvs[i * 2 + 1]!, color);
+    for (let i = 0; i < 3; i++)
+      this.vertex(p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!, n, uvs[i * 2]!, uvs[i * 2 + 1]!, color);
     this.face3();
   }
 
@@ -487,6 +595,10 @@ export class RailWriter extends Writer {
   }
 
   protected override attributes() {
-    return [...super.attributes(), shorts("aRail", this.rail, this.vertices), bytes("aColor", this.color, this.vertices)];
+    return [
+      ...super.attributes(),
+      shorts("aRail", this.rail, this.vertices),
+      bytes("aColor", this.color, this.vertices),
+    ];
   }
 }

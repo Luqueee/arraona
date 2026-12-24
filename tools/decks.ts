@@ -27,13 +27,58 @@ interface Bridge {
 const THICKNESS = 1.3;
 const PARAPET = 1.05;
 const BRIDGES: Bridge[] = [
-  { name: "Camí de Torre-romeu, over the Ripoll", way: 131953852, cell: "1_0", from: [1396.9, 308.2], to: [1383.7, 189.2], kerbs: [-4.1, 3.55], edges: [-6.0, 5.4], piers: [30, 60, 90] },
-  { name: "B-140, over the Ripoll", way: 44617518, cell: "2_2", from: [1578.6, 2024.0], to: [1696.4, 2046.3], kerbs: [-4.7, 4.85], edges: [-6.3, 6.1], piers: [16, 46, 76, 106] },
-  { name: "Pont de Sol i Padrís, over the B-140", way: 44617516, cell: "1_2", from: [1100.4, 1558.8], to: [1126.0, 1629.6], kerbs: [-6.2, 2.65], edges: [-6.9, 5.95], piers: [28, 66] },
+  {
+    name: "Camí de Torre-romeu, over the Ripoll",
+    way: 131953852,
+    cell: "1_0",
+    from: [1396.9, 308.2],
+    to: [1383.7, 189.2],
+    kerbs: [-4.1, 3.55],
+    edges: [-6.0, 5.4],
+    piers: [30, 60, 90],
+  },
+  {
+    name: "B-140, over the Ripoll",
+    way: 44617518,
+    cell: "2_2",
+    from: [1578.6, 2024.0],
+    to: [1696.4, 2046.3],
+    kerbs: [-4.7, 4.85],
+    edges: [-6.3, 6.1],
+    piers: [16, 46, 76, 106],
+  },
+  {
+    name: "Pont de Sol i Padrís, over the B-140",
+    way: 44617516,
+    cell: "1_2",
+    from: [1100.4, 1558.8],
+    to: [1126.0, 1629.6],
+    kerbs: [-6.2, 2.65],
+    edges: [-6.9, 5.95],
+    piers: [28, 66],
+  },
   // Pillars every 30 m or so, as at the others.
-  { name: "Carretera de Caldes, over the Ripoll", way: 45262821, cell: "1_-1", from: [829.4, -858.9], to: [912.9, -993.4], kerbs: [-3.7, 3.45], edges: [-5.0, 5.0], piers: [32, 64, 95, 127] },
+  {
+    name: "Carretera de Caldes, over the Ripoll",
+    way: 45262821,
+    cell: "1_-1",
+    from: [829.4, -858.9],
+    to: [912.9, -993.4],
+    kerbs: [-3.7, 3.45],
+    edges: [-5.0, 5.0],
+    piers: [32, 64, 95, 127],
+  },
   // One span on a banked curve; the deck is level across, at the height of its middle.
-  { name: "C-155, over a torrent", way: 44617002, cell: "1_-1", from: [1266.6, -1356.1], to: [1295.0, -1351.3], kerbs: [-5.3, 5.3], edges: [-6.4, 6.7], piers: [] },
+  {
+    name: "C-155, over a torrent",
+    way: 44617002,
+    cell: "1_-1",
+    from: [1266.6, -1356.1],
+    to: [1295.0, -1351.3],
+    kerbs: [-5.3, 5.3],
+    edges: [-6.4, 6.7],
+    piers: [],
+  },
 ];
 
 /** The footbridge of La Bassa: middle line and width from the orthophoto and OpenStreetMap, map coordinates. */
@@ -41,9 +86,22 @@ const FOOTBRIDGE = {
   way: 131953828,
   cell: "2_1" as CellId,
   line: [
-    [1586.4, 1273.0], [1590.9, 1256.0], [1594.2, 1243.1], [1596.3, 1234.1], [1597.1, 1227.2], [1597.0, 1220.7],
-    [1596.9, 1212.0], [1596.0, 1203.9], [1596.0, 1193.5], [1596.4, 1189.3], [1598.2, 1185.4], [1600.9, 1181.6],
-    [1604.4, 1177.9], [1615.5, 1168.3], [1622.0, 1165.7], [1628.4, 1165.3],
+    [1586.4, 1273.0],
+    [1590.9, 1256.0],
+    [1594.2, 1243.1],
+    [1596.3, 1234.1],
+    [1597.1, 1227.2],
+    [1597.0, 1220.7],
+    [1596.9, 1212.0],
+    [1596.0, 1203.9],
+    [1596.0, 1193.5],
+    [1596.4, 1189.3],
+    [1598.2, 1185.4],
+    [1600.9, 1181.6],
+    [1604.4, 1177.9],
+    [1615.5, 1168.3],
+    [1622.0, 1165.7],
+    [1628.4, 1165.3],
   ] as [x: number, z: number][],
   width: 5,
   /** Paving around the pool, where both ends come down. */
@@ -114,7 +172,9 @@ for (const { name, way, cell, from, to, kerbs, edges, piers } of BRIDGES) {
     piers,
     heights,
   });
-  console.log(`${name}: ${length.toFixed(0)} m, asphalt from y ${heights[BEFORE]} to ${heights[Math.round(length) + BEFORE]}`);
+  console.log(
+    `${name}: ${length.toFixed(0)} m, asphalt from y ${heights[BEFORE]} to ${heights[Math.round(length) + BEFORE]}`,
+  );
 }
 
 if (measured && !only?.includes(FOOTBRIDGE.way)) {
@@ -130,7 +190,8 @@ line.slice(1).forEach(([bx, bz], i) => {
   const [ax, az] = line[i]!;
   const length = Math.hypot(bx - ax, bz - az);
   const [tx, tz] = [(bx - ax) / length, (bz - az) / length];
-  for (let s = Math.ceil(run / 2) * 2; s < run + length; s += 2) steps.push({ x: ax + tx * (s - run), z: az + tz * (s - run), tx, tz, s, heights: [] });
+  for (let s = Math.ceil(run / 2) * 2; s < run + length; s += 2)
+    steps.push({ x: ax + tx * (s - run), z: az + tz * (s - run), tx, tz, s, heights: [] });
   run += length;
 });
 readPoints(laz, new Uint8Array(await Bun.file(sheetPath(427, 4598)).arrayBuffer()), (e, north, altitude) => {
@@ -139,7 +200,9 @@ readPoints(laz, new Uint8Array(await Bun.file(sheetPath(427, 4598)).arrayBuffer(
   for (const p of steps) if (Math.hypot(p.x - x, p.z - z) < 1.8) p.heights.push(over);
 });
 // Ramps of 8 m at both ends; between them the deck is where most points lie, awnings and railings left aside.
-const seen = steps.map((p) => (p.heights.length > 5 ? p.heights.sort((a, b) => a - b)[Math.floor(p.heights.length * 0.35)]! : NaN));
+const seen = steps.map((p) =>
+  p.heights.length > 5 ? p.heights.sort((a, b) => a - b)[Math.floor(p.heights.length * 0.35)]! : NaN,
+);
 const heights = steps.map((p, i) => {
   const near = seen.slice(Math.max(0, i - 3), i + 4).filter((v) => !Number.isNaN(v));
   const level = near.length ? near.reduce((a, b) => a + b, 0) / near.length : 1.5;
@@ -160,10 +223,17 @@ const file: DecksFile = {
         walks: [0, 0],
         thickness: 0.35,
         parapet: PARAPET,
-        piers: FOOTBRIDGE.piers.map((s) => ({ x: cm(spot(s).x - centre.x), z: cm(spot(s).z - centre.z), along: 0.4, across: 3.6 })),
+        piers: FOOTBRIDGE.piers.map((s) => ({
+          x: cm(spot(s).x - centre.x),
+          z: cm(spot(s).z - centre.z),
+          along: 0.4,
+          across: 3.6,
+        })),
       },
     },
   ],
 };
-console.log(`La Bassa, footbridge: ${run.toFixed(0)} m, over the water by ${heights.map((h) => (h - ground).toFixed(1)).join(" ")}`);
+console.log(
+  `La Bassa, footbridge: ${run.toFixed(0)} m, over the water by ${heights.map((h) => (h - ground).toFixed(1)).join(" ")}`,
+);
 await Bun.write(MEASURED, JSON.stringify(file));

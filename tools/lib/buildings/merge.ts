@@ -41,7 +41,7 @@ export function mergeLevels(parts: RawPart[], shapes: Shape[]): RawPart[] {
   for (const list of byRef.values()) {
     list.sort((a, b) => netArea(b.part) - netArea(a.part));
     for (let i = 0; i < list.length; i++) {
-      for (let j = i + 1; j < list.length; ) {
+      for (let j = i + 1; j < list.length;) {
         const a = list[i]!;
         const b = list[j]!;
         const p = bounds(a.part.ring);
@@ -53,7 +53,10 @@ export function mergeLevels(parts: RawPart[], shapes: Shape[]): RawPart[] {
           a.part.inside === b.part.inside &&
           a.shape.floors === b.shape.floors &&
           Math.abs(a.shape.y1 - b.shape.y1) < LEVEL &&
-          p.x0 <= q.x1 && q.x0 <= p.x1 && p.z0 <= q.z1 && q.z0 <= p.z1;
+          p.x0 <= q.x1 &&
+          q.x0 <= p.x1 &&
+          p.z0 <= q.z1 &&
+          q.z0 <= p.z1;
         const union = alike ? unite(a.part, b.part) : null;
         if (!union) {
           j++;

@@ -52,7 +52,12 @@ const BROKEN = 3;
  * What closePits has to know about the nodes of a cell: open ground, and streets that may run in a cutting. `reach` is
  * how far from its middle the surfaces go.
  */
-export function nodesOf(surfaces: Surface[], ways: StreetWay[], terrain: Terrain, reach = WIDE): { ground: Uint8Array; cuttings: Uint8Array } {
+export function nodesOf(
+  surfaces: Surface[],
+  ways: StreetWay[],
+  terrain: Terrain,
+  reach = WIDE,
+): { ground: Uint8Array; cuttings: Uint8Array } {
   const covered = new Uint8Array(GRID * GRID);
   for (const s of surfaces) fillRings([s.ring, ...s.holes], (i) => (covered[i] = 1));
   // Zero under buildings only: past the edge of the drawing nothing is known to stand.
@@ -95,7 +100,8 @@ function markEven({ path }: StreetWay, terrain: Terrain, cuttings: Uint8Array): 
   }
   dots.forEach(({ x, z }, i) => {
     let even = true;
-    for (let k = Math.max(0, i - 4); k < Math.min(dots.length - 2, i + 3); k++) if (Math.abs(dots[k + 2]!.y - dots[k]!.y) > 2 * EVEN) even = false;
+    for (let k = Math.max(0, i - 4); k < Math.min(dots.length - 2, i + 3); k++)
+      if (Math.abs(dots[k + 2]!.y - dots[k]!.y) > 2 * EVEN) even = false;
     const [c, r] = [Math.round(x) + REACH, Math.round(z) + REACH];
     if (Math.min(c, r) < 0 || Math.max(c, r) >= N || cuttings[r * N + c] === LISTED) return;
     if (!even) cuttings[r * N + c] = BROKEN;
@@ -110,11 +116,20 @@ function besideBuildings(ground: Uint8Array): Uint8Array {
     for (let line = 0; line < N; line++)
       for (let i = 0; i < N; i++) {
         if (!src[line * across + i * stride]) continue;
-        for (let k = Math.max(0, i - BESIDE); k <= Math.min(N - 1, i + BESIDE); k++) out[line * across + k * stride] = 1;
+        for (let k = Math.max(0, i - BESIDE); k <= Math.min(N - 1, i + BESIDE); k++)
+          out[line * across + k * stride] = 1;
       }
     return out;
   };
-  return spread(spread(ground.map((g) => (g ? 0 : 1)), 1, N), N, 1);
+  return spread(
+    spread(
+      ground.map((g) => (g ? 0 : 1)),
+      1,
+      N,
+    ),
+    N,
+    1,
+  );
 }
 
 /** closePits until nothing is found any more: ground that has been levelled may show a ramp that a cutting hid. */
@@ -167,7 +182,11 @@ function extreme(src: Float32Array, stride: number, across: number, radius: numb
  * Returns a copy of the terrain with every pit and mound replaced by a membrane stretched between its rims. ground is
  * zero under buildings, and cuttings is set along the streets that may really run that deep between walls.
  */
-export function closePits(terrain: Terrain, ground: Uint8Array, cuttings: Uint8Array): { terrain: Terrain; pits: Pit[] } {
+export function closePits(
+  terrain: Terrain,
+  ground: Uint8Array,
+  cuttings: Uint8Array,
+): { terrain: Terrain; pits: Pit[] } {
   const pits: Pit[] = [];
   const beside = besideBuildings(ground);
   let out = level(level(terrain, ground, cuttings, beside, PIT, pits), ground, cuttings, beside, MOUND, pits);
@@ -179,7 +198,15 @@ export function closePits(terrain: Terrain, ground: Uint8Array, cuttings: Uint8A
   return { terrain: out, pits };
 }
 
-function level(terrain: Terrain, ground: Uint8Array, cuttings: Uint8Array, beside: Uint8Array, flaw: Flaw, found: Pit[], stretched = true): Terrain {
+function level(
+  terrain: Terrain,
+  ground: Uint8Array,
+  cuttings: Uint8Array,
+  beside: Uint8Array,
+  flaw: Flaw,
+  found: Pit[],
+  stretched = true,
+): Terrain {
   const { sign, radius } = flaw;
   let closed: Float32Array = extreme(terrain, 1, N, radius, sign);
   closed = extreme(closed, N, 1, radius, sign);

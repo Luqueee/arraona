@@ -6,7 +6,18 @@ import { cellAt, cellCentre, type CellId, type PropsFile, SIGN_VARIANT, type Str
 import { PLATES, PLATES_PER_POST } from "../app/game/signs/plates";
 import { isSymbol, SYMBOLS } from "../app/game/signs/symbols";
 import { DRAWN, MAP } from "./lib/cell";
-import { around, buildCity, isRoad, moved, offRoad, pathLength, project, type Station, stationAt, turnedBack } from "./lib/signs/map";
+import {
+  around,
+  buildCity,
+  isRoad,
+  moved,
+  offRoad,
+  pathLength,
+  project,
+  type Station,
+  stationAt,
+  turnedBack,
+} from "./lib/signs/map";
 
 /** A plate may stand this far from the middle of the street of those who read it, metres. */
 const REACH = 22;
@@ -68,9 +79,18 @@ for (const [id, { items, posts = [] }] of props) {
       complain("sign without plates", at(x, z), item);
       continue;
     }
-    if (!post.plates.length || post.plates.length > PLATES_PER_POST || post.plates.some((p) => !PLATES[p])) complain("unknown plate", `${post.plates.join(" ")} ${at(x, z)}`, item);
+    if (!post.plates.length || post.plates.length > PLATES_PER_POST || post.plates.some((p) => !PLATES[p]))
+      complain("unknown plate", `${post.plates.join(" ")} ${at(x, z)}`, item);
     sources[post.source] = (sources[post.source] ?? 0) + post.plates.length;
-    stands.push({ x, z, fx: -Math.sin(item.heading), fz: -Math.cos(item.heading), plates: post.plates, source: post.source, item });
+    stands.push({
+      x,
+      z,
+      fx: -Math.sin(item.heading),
+      fz: -Math.cos(item.heading),
+      plates: post.plates,
+      source: post.source,
+      item,
+    });
   }
 }
 
@@ -82,7 +102,10 @@ function readers(s: Stand): { along: Station[]; against: Station[] } {
     const p = project(edge.path, s.x, s.z);
     if (p.d > REACH) continue;
     const near = stationAt(edge.path, p.s);
-    for (const [way, legal] of [[near, true], [turnedBack(near), !edge.way.oneway]] as const)
+    for (const [way, legal] of [
+      [near, true],
+      [turnedBack(near), !edge.way.oneway],
+    ] as const)
       if (-(way.dx * s.fx + way.dz * s.fz) > FACING) (legal ? along : against).push(way);
   }
   return { along, against };
@@ -95,16 +118,23 @@ for (const s of stands) {
   if (s.plates.includes("R-101")) {
     if (!against.length && !along.length) complain("plate that nobody reads", where, s.item);
     else if (!against.length) complain("no entry where traffic may enter", where, s.item);
-  } else if (!s.plates.includes("R-100") && !along.length) complain(against.length ? "plate against the traffic" : "plate that nobody reads", where, s.item);
+  } else if (!s.plates.includes("R-100") && !along.length)
+    complain(against.length ? "plate against the traffic" : "plate that nobody reads", where, s.item);
 }
 for (const s of stands) {
   // Nobody can be let in and kept out by the same pole.
-  if (s.plates.includes("R-101") && s.plates.some((p) => !/^(R-101|\+)/.test(p))) complain("plates that contradict each other", `${s.plates.join(" ")} ${at(s.x, s.z)}`, s.item);
+  if (s.plates.includes("R-101") && s.plates.some((p) => !/^(R-101|\+)/.test(p)))
+    complain("plates that contradict each other", `${s.plates.join(" ")} ${at(s.x, s.z)}`, s.item);
   for (const o of around(stands, s.x, s.z, TOGETHER)) {
     if (o.fx * s.fx + o.fz * s.fz < 0.9 || Math.hypot(o.x - s.x, o.z - s.z) > (o === s ? 0 : 3)) continue;
     for (const [a, b] of CONTRADICT) {
       const [one, other] = [s.plates.find((p) => a.test(p)), o.plates.find((p) => b.test(p))];
-      if (one && other && !refused.has(s.item) && !refused.has(o.item)) complain("plates that contradict each other", `${one} and ${other} ${at(s.x, s.z)}`, s.source === "photo" ? o.item : s.item);
+      if (one && other && !refused.has(s.item) && !refused.has(o.item))
+        complain(
+          "plates that contradict each other",
+          `${one} and ${other} ${at(s.x, s.z)}`,
+          s.source === "photo" ? o.item : s.item,
+        );
     }
   }
 }
@@ -129,7 +159,8 @@ for (const [id, file] of files) {
     // A line may touch the kerb.
     if (offRoad(city, moved(m.path, c.x, c.z)) > 0.35) {
       outside++;
-      if ((m.colour || m.kind === "yield" || m.kind === "stop") && pathLength(m.path) > 1) complain("paint outside the roadway", `${m.colour ?? ""} ${m.kind} ${at(x, z)}`, m);
+      if ((m.colour || m.kind === "yield" || m.kind === "stop") && pathLength(m.path) > 1)
+        complain("paint outside the roadway", `${m.colour ?? ""} ${m.kind} ${at(x, z)}`, m);
     }
   }
   for (const s of file.symbols ?? []) {
@@ -142,7 +173,13 @@ for (const [id, file] of files) {
     painted++;
     const { width, length } = SYMBOLS[s.kind];
     const [dx, dz] = [-Math.sin(s.heading), -Math.cos(s.heading)];
-    const corners = [[-0.4, -0.4], [0.4, -0.4], [0.4, 0.4], [-0.4, 0.4], [0, 0]].map(([u, v]) => ground(x - dz * u! * width + dx * v! * length, z + dx * u! * width + dz * v! * length));
+    const corners = [
+      [-0.4, -0.4],
+      [0.4, -0.4],
+      [0.4, 0.4],
+      [-0.4, 0.4],
+      [0, 0],
+    ].map(([u, v]) => ground(x - dz * u! * width + dx * v! * length, z + dx * u! * width + dz * v! * length));
     if (corners.includes(false)) complain("paint outside the roadway", `${s.kind} ${at(x, z)}`, s);
     // Arrows and letters are read by those who may drive that way.
     if (/^(disabled|motorbike|taxi|bus)$/.test(s.kind)) continue;
@@ -154,11 +191,16 @@ for (const [id, file] of files) {
     if (!read) complain("painted sign against the traffic", `${s.kind} ${at(x, z)}`, s);
   }
   const ways = new Set(file.ways.map((w) => w.id));
-  for (const t of file.turns ?? []) if (!ways.has(t.from) || !ways.has(t.to)) complain("rule for a street that is not there", at(t.x + c.x, t.z + c.z), t);
-  for (const z of file.crossings) if (ground(z.x + c.x, z.z + c.z) === false) complain("zebra outside the roadway", at(z.x + c.x, z.z + c.z), z);
+  for (const t of file.turns ?? [])
+    if (!ways.has(t.from) || !ways.has(t.to))
+      complain("rule for a street that is not there", at(t.x + c.x, t.z + c.z), t);
+  for (const z of file.crossings)
+    if (ground(z.x + c.x, z.z + c.z) === false) complain("zebra outside the roadway", at(z.x + c.x, z.z + c.z), z);
 }
 
-console.log(`${stands.length} poles and brackets, plates known from ${JSON.stringify(sources)}; ${painted} lines and painted signs, ${outside} of them partly off the asphalt`);
+console.log(
+  `${stands.length} poles and brackets, plates known from ${JSON.stringify(sources)}; ${painted} lines and painted signs, ${outside} of them partly off the asphalt`,
+);
 for (const [what, where] of problems) {
   console.log(`${what}: ${where.length}`);
   for (const w of where.slice(0, 40)) console.log(`  ${w}`);

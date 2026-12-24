@@ -1,0 +1,210 @@
+@reference "tailwindcss";
+
+/* ---------- focus and pointer with the pad in hand ---------- */
+
+:root[data-device="pad"],
+:root[data-device="pad"] * {
+  @apply [cursor:none]!;
+}
+/* The browser only shows a ring after the keyboard; with a pad there must always be one. */
+:root[data-device="pad"] .ui :is(button, a, input, [tabindex="0"]):focus,
+:root[data-device="pad"] .ui label:has(> input[type="radio"]:focus) {
+  @apply [outline:3px_solid_var(--weld)];
+  @apply [outline-offset:3px];
+}
+/* The chosen one is already weld yellow. */
+:root[data-device="pad"] .ui :is(.levels, .segments, .paints) label:has(> input:focus),
+:root[data-device="pad"] .ui .button-main:focus {
+  @apply z-[1];
+  @apply [outline-color:var(--chalk)];
+}
+:root[data-device="pad"] .ui label > input[type="radio"]:focus,
+:root[data-device="pad"] .ui .menu button:focus {
+  @apply [outline:0];
+}
+/* Inside a box that would cut the ring off. */
+:root[data-device="pad"] .ui :is(.sheet-body, .radio-list button):focus {
+  @apply [outline-offset:-3px];
+}
+
+/* ---------- glyphs ---------- */
+
+.key-help kbd + kbd {
+  @apply ml-[0.25rem];
+}
+
+.pad-glyph {
+  @apply inline-block flex-none size-[1.6em] align-[-0.4em] overflow-visible fill-none stroke-current stroke-[1.9];
+  @apply [stroke-linejoin:round];
+}
+.pad-glyph .pad-solid {
+  @apply [fill:currentColor];
+}
+.pad-glyph text {
+  @apply [fill:currentColor];
+  @apply stroke-none;
+  @apply [font:700_12px_var(--text)];
+  @apply [text-anchor:middle];
+}
+.pad-glyph .pad-on-solid {
+  @apply [fill:var(--ink)];
+}
+.pad-label {
+  @apply inline-block flex-none min-w-[2.1em];
+  @apply [padding:0.14em_0.45em_0.1em];
+  @apply [border:2px_solid_currentColor];
+  @apply rounded-[0.45em];
+  @apply [font:700_0.8em_/_1.1_var(--text)];
+  @apply text-center;
+}
+/* The upper ones are flat at the bottom, the triggers round at the top, as seen from the front. */
+.pad-label:is([data-pad="l1"], [data-pad="r1"]) {
+  @apply [border-radius:0.5em_0.5em_0.15em_0.15em];
+}
+.pad-label:is([data-pad="l2"], [data-pad="r2"]) {
+  @apply [border-radius:0.95em_0.95em_0.15em_0.15em];
+}
+.pad-label:is([data-pad="options"], [data-pad="share"]) {
+  @apply rounded-[1em];
+  @apply text-[0.7em];
+  @apply tracking-[0.03em];
+}
+
+/* Inside a text box, where the key cap would be. */
+:is(.search-field, .radio-search) > .pad-glyph {
+  @apply absolute;
+  @apply top-[50%];
+  @apply right-[0.55rem];
+  @apply [translate:0_-50%];
+  @apply text-[var(--ink)];
+  @apply pointer-events-none;
+}
+
+/* ---------- keyboard on the screen ---------- */
+
+.keyboard {
+  @apply fixed inset-x-0 bottom-6 top-auto grid gap-[0.4rem] w-[40rem] max-w-[calc(100vw-2rem)] h-auto mx-auto my-0 py-3 px-4 text-[var(--chalk)];
+}
+.keyboard::backdrop {
+  @apply [background:none];
+}
+.keyboard-text {
+  @apply min-h-[2.4rem];
+  @apply [padding:0.3rem_0.7rem];
+  @apply [background:var(--chalk)];
+  @apply text-[var(--ink)];
+  @apply [font:700_1.3125rem_/_1.4_var(--text)];
+  @apply whitespace-pre;
+  @apply overflow-hidden;
+}
+.keyboard-text::after {
+  content: "";
+  @apply inline-block;
+  @apply w-[2px];
+  @apply h-[1.1em];
+  @apply ml-px;
+  @apply [background:var(--madder)];
+  @apply [vertical-align:-0.2em];
+}
+.keyboard-text span {
+  @apply text-[#4c616d];
+  @apply [font-weight:500];
+}
+.keyboard-row {
+  @apply grid auto-cols-fr grid-flow-col gap-[0.4rem];
+}
+.ui .keyboard-row .button {
+  @apply justify-center;
+  @apply text-[1.1875rem];
+}
+
+/* ---------- drawing ---------- */
+
+.pad-drawing {
+  @apply block w-full fill-none;
+  @apply [stroke:var(--chalk-soft)];
+  @apply [stroke-width:2.5];
+  @apply [stroke-linejoin:round];
+  @apply [stroke-linecap:round];
+}
+.pad-drawing .pad-body {
+  @apply [fill:var(--ink-raised)];
+}
+.pad-drawing .pad-part {
+  @apply [fill:var(--ink)];
+}
+.pad-drawing .pad-part[data-on] {
+  @apply [fill:var(--weld)];
+  @apply [stroke:var(--weld)];
+}
+.pad-drawing .pad-part[data-on] + .pad-mark {
+  @apply [stroke:var(--ink)];
+}
+.pad-drawing .pad-travel {
+  @apply [fill:var(--weld)];
+  @apply stroke-none;
+}
+.pad-drawing text {
+  @apply [fill:var(--chalk)];
+  @apply stroke-none;
+  @apply [font:700_15px_var(--text)];
+  @apply [text-anchor:middle];
+}
+
+/* ---------- controls page ---------- */
+
+.controls-tabs {
+  @apply [margin:0_0_1.25rem];
+}
+/* Keeps the tabs in view when it gets the focus. */
+.controls-page {
+  @apply [scroll-margin-top:6rem];
+}
+/* Taller than the box it is in, which wears the ring in its place. */
+:is(:root, :root[data-device]) .ui .controls-page:focus {
+  @apply [outline:0];
+}
+.ui .sheet-body:has(> .controls-page:focus-visible),
+:root[data-device="pad"] .ui .sheet-body:has(> .controls-page:focus) {
+  @apply [outline:3px_solid_var(--weld)];
+  @apply [outline-offset:-3px];
+}
+.controls-page > .pad-drawing {
+  @apply [margin:0.75rem_0_1.25rem];
+}
+:is(.controls td, .note) > .pad-glyph + .pad-glyph,
+:is(.controls td, .note) > .pad-label + .pad-label,
+:is(.controls td, .note) > .pad-glyph + .pad-label {
+  @apply ml-[0.35rem];
+}
+.pad-test dl {
+  @apply grid;
+  @apply [grid-template-columns:auto_1fr];
+  @apply [gap:0.15rem_1rem];
+}
+.pad-test dt {
+  @apply text-[var(--chalk-soft)];
+}
+.pad-test dd {
+  @apply [font-variant-numeric:tabular-nums];
+  @apply wrap-anywhere;
+}
+.pad-test .pad-buttons {
+  @apply flex flex-wrap gap-[0.35rem];
+}
+
+/* ---------- notice ---------- */
+
+.pad-notice {
+  @apply fixed;
+  @apply [inset:auto_0_6.5rem];
+  @apply w-fit;
+  @apply max-w-[34rem];
+  @apply h-auto;
+  @apply [margin:0_auto];
+  @apply [padding:0.3rem_1rem];
+  @apply text-[var(--chalk)];
+  @apply text-[1.1875rem];
+  @apply [font-weight:700];
+  @apply pointer-events-none;
+}

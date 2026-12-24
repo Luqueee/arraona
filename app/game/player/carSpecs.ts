@@ -64,7 +64,15 @@ const CARS_DYNAMICS: Record<CarId, CarDynamics> = {
       turbos: [],
       friction: [12, 0.0062],
       inertia: 0.13,
-      backfire: { from: 4300, chance: 0.3, pops: [1, 1], strength: [0.12, 0.25], upshift: 0, limiter: 0, flames: false },
+      backfire: {
+        from: 4300,
+        chance: 0.3,
+        pops: [1, 1],
+        strength: [0.12, 0.25],
+        upshift: 0,
+        limiter: 0,
+        flames: false,
+      },
     },
     gearbox: {
       gears: [3.1, 2.1, 1.55, 1.19, 0.93],

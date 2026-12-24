@@ -47,7 +47,8 @@ export function publicSpace(osm: OsmFeature[]): { areas: Ring[]; streets: Ring[]
   const streets: Ring[] = [];
   for (const { tags, path, closed } of osm) {
     if (tags.access === "private" || tags.access === "no") continue;
-    const open = tags.place === "square" || tags.leisure === "park" || (tags.highway === "pedestrian" && tags.area === "yes");
+    const open =
+      tags.place === "square" || tags.leisure === "park" || (tags.highway === "pedestrian" && tags.area === "yes");
     if (closed && open) areas.push(path);
     else if (STREETS[tags.highway ?? ""] && !tags.tunnel) streets.push(closed ? [...path, path[0]!, path[1]!] : path);
   }

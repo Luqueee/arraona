@@ -39,9 +39,24 @@ export function addFence({ solid, rail }: Sink, fence: Fence, groundHeight: Heig
     /** A bar from post to post, between two heights above the ground. */
     const bar = (y0: number, y1: number, thick: number, color: number) => {
       const t = thick / 2;
-      solid.quad(frame, [0, a + y0, t, length, b + y0, t, length, b + y1, t, 0, a + y1, t], [0, y0, length, y0, length, y1, 0, y1], color);
-      solid.quad(frame, [length, b + y0, -t, 0, a + y0, -t, 0, a + y1, -t, length, b + y1, -t], [0, y0, length, y0, length, y1, 0, y1], color);
-      solid.quad(frame, [0, a + y1, t, length, b + y1, t, length, b + y1, -t, 0, a + y1, -t], [0, 0, length, 0, length, thick, 0, thick], color);
+      solid.quad(
+        frame,
+        [0, a + y0, t, length, b + y0, t, length, b + y1, t, 0, a + y1, t],
+        [0, y0, length, y0, length, y1, 0, y1],
+        color,
+      );
+      solid.quad(
+        frame,
+        [length, b + y0, -t, 0, a + y0, -t, 0, a + y1, -t, length, b + y1, -t],
+        [0, y0, length, y0, length, y1, 0, y1],
+        color,
+      );
+      solid.quad(
+        frame,
+        [0, a + y1, t, length, b + y1, t, length, b + y1, -t, 0, a + y1, -t],
+        [0, 0, length, 0, length, thick, 0, thick],
+        color,
+      );
     };
     const post = (top: number, thick: number, color: number) =>
       solid.box(frame, -thick / 2, thick / 2, a - 0.2, a + top, -thick / 2, thick / 2, color, STANDING);
@@ -55,13 +70,27 @@ export function addFence({ solid, rail }: Sink, fence: Fence, groundHeight: Heig
       bar(height - 0.31, height, 0.08, POST.guard);
     } else {
       post(height + 0.05, 0.06, POST[kind]);
-      rail.panel(frame, 0, 0, length, 0, a + 0.05, height - 0.05, RAIL.bars, kind === "mesh" ? GALVANISED : IRON, b - a);
+      rail.panel(
+        frame,
+        0,
+        0,
+        length,
+        0,
+        a + 0.05,
+        height - 0.05,
+        RAIL.bars,
+        kind === "mesh" ? GALVANISED : IRON,
+        b - a,
+      );
     }
   });
 }
 
 /** Both faces and the top of every fence, for the car. */
-export function fenceCollision(fences: readonly Fence[], groundHeight: Height): { positions: number[]; indices: number[] } {
+export function fenceCollision(
+  fences: readonly Fence[],
+  groundHeight: Height,
+): { positions: number[]; indices: number[] } {
   const positions: number[] = [];
   const indices: number[] = [];
   for (const fence of fences) {
@@ -72,7 +101,11 @@ export function fenceCollision(fences: readonly Fence[], groundHeight: Height): 
         const [qx, qz] = [px + tx * length, pz + tz * length];
         positions.push(px, a - FOOT, pz, qx, b - FOOT, qz, qx, b + fence.height, qz, px, a + fence.height, pz);
       }
-      for (const [p, q, r, s] of [[0, 1, 2, 3], [5, 4, 7, 6], [3, 2, 6, 7]] as const) {
+      for (const [p, q, r, s] of [
+        [0, 1, 2, 3],
+        [5, 4, 7, 6],
+        [3, 2, 6, 7],
+      ] as const) {
         indices.push(k + p, k + q, k + r, k + p, k + r, k + s);
       }
     });

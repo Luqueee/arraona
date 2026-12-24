@@ -94,27 +94,58 @@ export async function survey(cache: string, [e0, n0, e1, n1]: Box): Promise<Surv
     for (let n = n0; n < n1; n += TILE) {
       const corners = [toLatLon(e, n), toLatLon(e + TILE, n), toLatLon(e, n + TILE), toLatLon(e + TILE, n + TILE)];
       const [lat, lon] = [corners.map((c) => c[0]), corners.map((c) => c[1])];
-      boxes.push([Math.min(...lon), Math.min(...lat), Math.max(...lon), Math.max(...lat)].map((v) => v.toFixed(7)).join());
+      boxes.push(
+        [Math.min(...lon), Math.min(...lat), Math.max(...lon), Math.max(...lat)].map((v) => v.toFixed(7)).join(),
+      );
     }
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {
       for (let bbox = boxes.pop(); bbox; bbox = boxes.pop()) {
         const [features, images] = await Promise.all([
-          ask("map_features", { fields: "id,object_value,geometry,aligned_direction,first_seen_at,last_seen_at,images", bbox, limit: String(LIMIT) }, token),
-          ask("images", { fields: "id,geometry,computed_geometry,compass_angle,computed_compass_angle,captured_at,is_pano", bbox, limit: String(LIMIT) }, token),
+          ask(
+            "map_features",
+            {
+              fields: "id,object_value,geometry,aligned_direction,first_seen_at,last_seen_at,images",
+              bbox,
+              limit: String(LIMIT),
+            },
+            token,
+          ),
+          ask(
+            "images",
+            {
+              fields: "id,geometry,computed_geometry,compass_angle,computed_compass_angle,captured_at,is_pano",
+              bbox,
+              limit: String(LIMIT),
+            },
+            token,
+          ),
         ]);
-        if (features.length === LIMIT || images.length === LIMIT) console.warn(`Mapillary: more than ${LIMIT} in ${bbox}`);
+        if (features.length === LIMIT || images.length === LIMIT)
+          console.warn(`Mapillary: more than ${LIMIT} in ${bbox}`);
         for (const f of features) {
           const at = place(f.geometry);
           if (!at) continue;
           const seen = isRecord(f.images) && Array.isArray(f.images.data) ? f.images.data.length : 0;
-          const [id, value, first, last] = [text(f.id), text(f.object_value), date(f.first_seen_at), date(f.last_seen_at)];
+          const [id, value, first, last] = [
+            text(f.id),
+            text(f.object_value),
+            date(f.first_seen_at),
+            date(f.last_seen_at),
+          ];
           found.set(id, { id, value, ...at, bearing: number(f.aligned_direction), first, last, images: seen });
         }
         for (const s of images) {
           const at = place(s.computed_geometry) ?? place(s.geometry);
           const bearing = number(s.computed_compass_angle) ?? number(s.compass_angle);
-          if (at) shots.set(text(s.id), { id: text(s.id), ...at, bearing, date: date(s.captured_at), pano: s.is_pano === true });
+          if (at)
+            shots.set(text(s.id), {
+              id: text(s.id),
+              ...at,
+              bearing,
+              date: date(s.captured_at),
+              pano: s.is_pano === true,
+            });
         }
       }
     }),

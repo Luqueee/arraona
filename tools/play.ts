@@ -22,7 +22,11 @@ const server = Bun.serve({
     }
     if (path.startsWith("/race/")) {
       const room = path.slice(6);
-      if (!ROOM.test(room) || request.headers.get("origin") !== url.origin || request.headers.get("upgrade") !== "websocket")
+      if (
+        !ROOM.test(room) ||
+        request.headers.get("origin") !== url.origin ||
+        request.headers.get("upgrade") !== "websocket"
+      )
         return new Response("Invalid room or origin", { status: 403 });
       await prepareTrack(ROOT);
       if (host.upgrade(request, { data: { room, lane: 0, received: 0, reset: false } })) return;
@@ -36,7 +40,8 @@ const server = Bun.serve({
     const file = Bun.file(`${ROOT}${path}`);
     // Hashed bundles never change; everything else is checked on every visit so a new release shows up at once.
     const cache = path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache";
-    if (!path.endsWith("/") && (await file.exists())) return new Response(file, { headers: { "Cache-Control": cache } });
+    if (!path.endsWith("/") && (await file.exists()))
+      return new Response(file, { headers: { "Cache-Control": cache } });
     if (path.includes(".")) return new Response("Not found", { status: 404 });
     return new Response(Bun.file(`${ROOT}/index.html`), { headers: { "Cache-Control": "no-cache" } });
   },

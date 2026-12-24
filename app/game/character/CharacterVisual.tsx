@@ -3,9 +3,9 @@ import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useState } from 
 import { type AnimationAction, type Bone, MathUtils, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { CarState, PersonState } from "../contracts";
-import type { Bystander } from "../player/pedestrianImpact";
+import type { Bystander } from "../player/physics/pedestrianImpact";
 import { useGame } from "../state";
-import { usePlayerFittings } from "../vehicle/CarVisual";
+import { type CarFittings, usePlayerFittings } from "../vehicle/CarVisual";
 import { Driving } from "./driving";
 import { type ClipName, Figure, setWeight } from "./figure";
 import { modelOf } from "./people";
@@ -155,32 +155,52 @@ const LOCOMOTION_CLIPS: ClipName[] = ["idle", "walk", "run", "air"];
 let warmedFrame = -1;
 
 /** The chosen person on foot, or `person` where another one is to be shown. */
-export function CharacterVisual({ state, person, pedestrian }: { state: PersonState; person?: string; pedestrian?: boolean }) {
+export function CharacterVisual({
+  state,
+  person,
+  pedestrian,
+}: {
+  state: PersonState;
+  person?: string;
+  pedestrian?: boolean;
+}) {
   const figure = useFigure(LOCOMOTION_CLIPS, person);
   const locomotion = useMemo(() => figure && new Locomotion(figure), [figure]);
-  const pending = useMemo(() => pedestrian && figure ? figure.textures.slice() : null, [figure, pedestrian]);
-  useFrame(({ gl }, delta) => {
-    // While the city is loading, each model can upload one map per frame.
-    if (pending?.length && (warmedFrame !== gl.info.render.frame || useGame.getState().phase === "loading")) {
-      const texture = pending[pending.length - 1]!;
-      if (texture.image) {
-        gl.initTexture(texture);
-        pending.pop();
-        warmedFrame = gl.info.render.frame;
+  const pending = useMemo(() => (pedestrian && figure ? figure.textures.slice() : null), [figure, pedestrian]);
+  useFrame(
+    ({ gl }, delta) => {
+      // While the city is loading, each model can upload one map per frame.
+      if (pending?.length && (warmedFrame !== gl.info.render.frame || useGame.getState().phase === "loading")) {
+        const texture = pending[pending.length - 1]!;
+        if (texture.image) {
+          gl.initTexture(texture);
+          pending.pop();
+          warmedFrame = gl.info.render.frame;
+        }
       }
-    }
-    locomotion?.update(state, Math.min(delta, 0.1));
-  }, pedestrian ? 0.97 : 0);
+      locomotion?.update(state, Math.min(delta, 0.1));
+    },
+    pedestrian ? 0.97 : 0,
+  );
   return figure && <primitive object={figure.root} />;
 }
 
 const DRIVING_CLIPS: ClipName[] = ["drive"];
 
 /** The chosen person at the wheel of `car`. */
-export function Driver({ car }: { car: CarState }) {
-  const figure = useFigure(DRIVING_CLIPS);
+export function Driver({
+  car,
+  person,
+  fittings: remoteFittings,
+}: {
+  car: CarState;
+  person?: string;
+  fittings?: CarFittings;
+}) {
+  const figure = useFigure(DRIVING_CLIPS, person);
   const driving = useMemo(() => figure && new Driving(figure), [figure]);
-  const fittings = usePlayerFittings((player) => player.fittings);
+  const localFittings = usePlayerFittings((player) => player.fittings);
+  const fittings = remoteFittings ?? localFittings;
   useLayoutEffect(() => driving?.sit(fittings), [driving, fittings]);
   useFrame(({ camera }, delta) => driving?.update(car, camera, Math.min(delta, 0.1)));
   return figure && <primitive object={figure.root} />;

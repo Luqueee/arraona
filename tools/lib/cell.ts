@@ -1,6 +1,14 @@
 // Paths and coordinates of the cell a tool works on: its first argument that is not an option (`2_1`), or the centre.
 import { existsSync } from "node:fs";
-import { CELL, cellAt, cellCentre, type CellId, HALF, ORIGIN as MAP_ORIGIN, TERRAIN_MARGIN } from "../../app/game/contracts";
+import {
+  CELL,
+  cellAt,
+  cellCentre,
+  type CellId,
+  HALF,
+  ORIGIN as MAP_ORIGIN,
+  TERRAIN_MARGIN,
+} from "../../app/game/contracts";
 
 /**
  * Every cell of the map. Where two of them meet, the one listed first decides what the ground looks like, so new cells
@@ -9,9 +17,36 @@ import { CELL, cellAt, cellCentre, type CellId, HALF, ORIGIN as MAP_ORIGIN, TERR
 export const CELLS: CellId[] = [
   ...(["0_0", "1_0", "2_1", "3_1", "2_2", "3_2", "1_1", "2_0", "3_0", "0_1", "0_2", "1_2"] as const),
   // The rest of the municipality, in the order in which it is built: rings around the centre, streets before fields.
-  ...(["0_-1", "-1_0", "1_-1", "-1_-1", "-1_1", "2_-1", "0_-2", "1_-2", "-1_-2", "-2_0", "-2_-1", "-2_1", "-1_2"] as const),
+  ...([
+    "0_-1",
+    "-1_0",
+    "1_-1",
+    "-1_-1",
+    "-1_1",
+    "2_-1",
+    "0_-2",
+    "1_-2",
+    "-1_-2",
+    "-2_0",
+    "-2_-1",
+    "-2_1",
+    "-1_2",
+  ] as const),
   ...(["3_-1", "2_-2", "-2_-2", "0_3", "-1_3", "1_3", "0_-3", "1_-3", "-1_-3", "-2_-3", "2_-3"] as const),
-  ...(["-3_0", "-3_-1", "-3_-2", "-3_1", "-3_-3", "0_-4", "1_-4", "-1_-4", "-2_-4", "-3_-4", "-4_-4", "-5_-4"] as const),
+  ...([
+    "-3_0",
+    "-3_-1",
+    "-3_-2",
+    "-3_1",
+    "-3_-3",
+    "0_-4",
+    "1_-4",
+    "-1_-4",
+    "-2_-4",
+    "-3_-4",
+    "-4_-4",
+    "-5_-4",
+  ] as const),
   ...(["0_4", "-1_4", "-4_-3", "-4_-2", "-4_-1", "-4_0", "0_-5", "1_-5", "-5_-5", "0_5", "4_1"] as const),
 ];
 
@@ -52,7 +87,9 @@ export const CACHE = "data/cache";
 export const cacheOf = (id: CellId): string => `${CACHE}/cells/${id}`;
 const wanted = process.env.WORLD_CELLS?.split(",");
 /** The cells the map is made of: those whose ground tools/streets.ts has drawn, or fewer to publish only a part. */
-export const DRAWN = CELLS.filter((id) => existsSync(`${cacheOf(id)}/drawing.json`) && (!wanted || wanted.includes(id)));
+export const DRAWN = CELLS.filter(
+  (id) => existsSync(`${cacheOf(id)}/drawing.json`) && (!wanted || wanted.includes(id)),
+);
 /** Whether a point in the cell's own coordinates belongs to a cell that is part of the map. */
 export const onMap = (x: number, z: number): boolean => DRAWN.includes(cellAt(CENTRE.x + x, CENTRE.z + z));
 const middles = CELLS.map(cellCentre);

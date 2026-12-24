@@ -111,7 +111,8 @@ function route(graph: Graph, start: Edge, goals: Set<Edge>, cost: (from: Edge, t
       }
     }
     let pick = -1;
-    for (let i = 0; i < best.length; i++) if (!done[i] && best[i]! < Infinity && (pick < 0 || best[i]! < best[pick]!)) pick = i;
+    for (let i = 0; i < best.length; i++)
+      if (!done[i] && best[i]! < Infinity && (pick < 0 || best[i]! < best[pick]!)) pick = i;
     if (pick < 0) return null;
     done[pick] = 1;
     at = graph.edges[pick]!;
@@ -141,7 +142,8 @@ function edgesAt(graph: Graph, x: number, z: number): Set<Edge> {
 
 /** Strings the waypoints together along the quickest legal streets. */
 export function follow(graph: Graph, via: [x: number, z: number][], closed: boolean): Edge[] {
-  const cost = (a: Edge, b: Edge) => b.length + 12 * Math.abs(turnAngle(a, b)) + (b.way.highway === "living_street" ? 30 : 0);
+  const cost = (a: Edge, b: Edge) =>
+    b.length + 12 * Math.abs(turnAngle(a, b)) + (b.way.highway === "living_street" ? 30 : 0);
   const starts = [...edgesAt(graph, ...via[0]!)];
   let best: Edge[] | null = null;
   let shortest = Infinity;

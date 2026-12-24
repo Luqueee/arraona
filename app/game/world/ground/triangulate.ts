@@ -67,9 +67,7 @@ export class Triangulator {
         return -1;
       }
     }
-    return (
-      area / ((bx - ax) ** 2 + (bn - an) ** 2 + (cx - bx) ** 2 + (cn - bn) ** 2 + (ax - cx) ** 2 + (an - cn) ** 2)
-    );
+    return area / ((bx - ax) ** 2 + (bn - an) ** 2 + (cx - bx) ** 2 + (cn - bn) ** 2 + (ax - cx) ** 2 + (an - cn) ** 2);
   }
 }
 

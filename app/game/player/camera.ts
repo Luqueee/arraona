@@ -2,8 +2,8 @@ import type RapierModule from "@dimforge/rapier3d-compat";
 import { Euler, Quaternion, Vector3 } from "three";
 import type { PerspectiveCamera } from "three";
 import type { CarSize, Runtime } from "../contracts";
-import { GROUPS } from "./colliders";
-import type { Rapier } from "./colliders";
+import { GROUPS } from "./physics/colliders";
+import type { Rapier } from "./physics/colliders";
 import type { Vehicle } from "./vehicle";
 
 /** Where the lenses fixed to a car sit, in the car's frame. */
@@ -229,7 +229,9 @@ export class CameraRig {
     const driving = this.mode === "car";
     const speed = driving ? Math.hypot(vehicle.velocity.x, vehicle.velocity.z) : 0;
     const sliding = driving ? smoothstep((Math.abs(vehicle.slide) - 0.12) / 0.35) : 0;
-    const target = driving ? FOV_SLOW + (FOV_FAST - FOV_SLOW) * smoothstep(speed / FAST) + FOV_SLIDE * sliding : FOV_SLOW;
+    const target = driving
+      ? FOV_SLOW + (FOV_FAST - FOV_SLOW) * smoothstep(speed / FAST) + FOV_SLIDE * sliding
+      : FOV_SLOW;
     this.fov += (target - this.fov) * ease(3, dt);
 
     const { view } = this;
@@ -264,7 +266,8 @@ export class CameraRig {
     const { time: t, beat } = this;
     const x = speed * wobble(t * 7.3) + rumble * Math.sin(beat) + knock * wobble(t * 11 + 40);
     const y = speed * wobble(t * 6.1 + 9) + rumble * 0.4 * Math.sin(beat * 0.73 + 1) + knock * wobble(t * 10 + 80);
-    const z = speed * 0.7 * wobble(t * 5.2 + 21) + rumble * 0.6 * Math.sin(beat * 0.61 + 2) + knock * 0.8 * wobble(t * 9 + 5);
+    const z =
+      speed * 0.7 * wobble(t * 5.2 + 21) + rumble * 0.6 * Math.sin(beat * 0.61 + 2) + knock * 0.8 * wobble(t * 9 + 5);
     camera.quaternion.multiply(this.lookRotation.setFromEuler(this.euler.set(x, y, z)));
   }
 
@@ -377,7 +380,8 @@ export class CameraRig {
     const { lift, swing } = this;
     const rate = this.started ? 1 : Infinity;
     this.lift += (this.liftGoal - lift) * ease((this.liftGoal > lift ? 5 : 1.8) * rate, dt);
-    this.swing += wrap(this.swingGoal - swing) * ease((Math.abs(this.swingGoal) > Math.abs(swing) ? 4.5 : 1.8) * rate, dt);
+    this.swing +=
+      wrap(this.swingGoal - swing) * ease((Math.abs(this.swingGoal) > Math.abs(swing) ? 4.5 : 1.8) * rate, dt);
     this.probeArm(this.lift, this.swing, wanted);
     // On its way to the goal the arm must not cross anything either, so it skips what does not fit.
     for (let i = 1; i <= 4 && this.free < this.clear; i++) {

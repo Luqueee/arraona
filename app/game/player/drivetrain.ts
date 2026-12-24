@@ -1,5 +1,5 @@
 import type { CarDynamics } from "../contracts";
-import { Backfire } from "./backfire";
+import { Backfire } from "./effects/backfire";
 import { GearHand } from "./gearHand";
 
 type EngineSpec = CarDynamics["engine"];
@@ -194,7 +194,8 @@ export class Drivetrain {
     const next = this.gear + step === 0 ? this.gear + 2 * step : this.gear + step;
     if (next < -1 || next > gears.length) return false;
     if (next * this.gear < 0 && Math.abs(speed) > REVERSE_SPEED) return false;
-    const over = step < 0 && next > 0 && (this.coupledRpm * gears[next - 1]!) / gears[this.gear - 1]! > this.engine.redline;
+    const over =
+      step < 0 && next > 0 && (this.coupledRpm * gears[next - 1]!) / gears[this.gear - 1]! > this.engine.redline;
     if (over) return false;
     this.shift(next);
     return true;
@@ -246,7 +247,14 @@ export class Drivetrain {
       if (this.gear === 0) {
         if (throttle > 0) this.shift(1);
       } else if (this.standing > REST_AFTER) this.shift(0);
-      else if (!this.manual && !pressed && this.gear > 0) this.autoShift(dt, throttle, roadSpeed * this.gearRatio() * RPM_PER_RADS, sliding, Math.abs(steer) > BUSY_HANDS);
+      else if (!this.manual && !pressed && this.gear > 0)
+        this.autoShift(
+          dt,
+          throttle,
+          roadSpeed * this.gearRatio() * RPM_PER_RADS,
+          sliding,
+          Math.abs(steer) > BUSY_HANDS,
+        );
     }
     const ratio = this.gearRatio();
     this.ratio = ratio;
@@ -329,7 +337,8 @@ export class Drivetrain {
         wanted -= handOver.loss * throttle * Math.sin(Math.PI * along);
       }
       const now = this.spooled[i]!;
-      this.spooled[i] = now + (Math.max(0, wanted) - now) * (1 - Math.exp(-dt / (wanted > now ? lag / haste : RUN_DOWN)));
+      this.spooled[i] =
+        now + (Math.max(0, wanted) - now) * (1 - Math.exp(-dt / (wanted > now ? lag / haste : RUN_DOWN)));
     }
   }
 

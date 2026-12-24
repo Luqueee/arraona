@@ -1,6 +1,22 @@
 import type { Placed } from "../../../app/game/contracts";
 import { bounds } from "../buildings/geom";
-import { type Arm, armsOf, around, beside, type City, type Crossing, type Edge, facing, inBox, kerbAt, mouthOf, project, type Station, stationAt, turnedBack } from "./map";
+import {
+  type Arm,
+  armsOf,
+  around,
+  beside,
+  type City,
+  type Crossing,
+  type Edge,
+  facing,
+  inBox,
+  kerbAt,
+  mouthOf,
+  project,
+  type Station,
+  stationAt,
+  turnedBack,
+} from "./map";
 
 export type Source = "photo" | "osm" | "city" | "rule";
 export type Rule = "stop" | "yield";
@@ -37,7 +53,15 @@ const SERVICE = /^service/;
 /** Junctions closer than this along a street are one to a driver; the legs of a roundabout are short. */
 const INNER = { street: 24, round: 10 };
 
-const RANK: Record<string, number> = { primary: 5, secondary: 4, tertiary: 3, unclassified: 2, residential: 2, living_street: 1, service: 0 };
+const RANK: Record<string, number> = {
+  primary: 5,
+  secondary: 4,
+  tertiary: 3,
+  unclassified: 2,
+  residential: 2,
+  living_street: 1,
+  service: 0,
+};
 export const rankOf = (arm: Arm): number => {
   const { highway } = arm.edge.way;
   return RANK[highway.replace("_link", "")]! - (highway.endsWith("_link") ? 0.5 : 0);
@@ -71,7 +95,10 @@ export function junctionsOf(city: City): Junction[] {
         const mouth = mouthOf(city, arm);
         const zebra = zebrasOn(city, arm.path, Math.min(arm.length, mouth + ZEBRA_REACH))[0] ?? null;
         const line = zebra ? zebra.s + zebra.crossing.width / 2 + BEFORE_ZEBRA : mouth + 0.6;
-        const inner = !!arm.edge.way.roundabout || arm.length < line + 2 || (city.at.get(arm.far)!.edges.length > 2 && arm.length < (round ? INNER.round : INNER.street));
+        const inner =
+          !!arm.edge.way.roundabout ||
+          arm.length < line + 2 ||
+          (city.at.get(arm.far)!.edges.length > 2 && arm.length < (round ? INNER.round : INNER.street));
         return { arm, mouth, zebra, line, inner, signal: null, rule: null };
       });
     out.push({ node, x, z, arms: streets, approaches, round });
@@ -92,7 +119,10 @@ export function driverAt(a: Approach, s = a.line): Station {
 function awayFrom(c: Crossing, x: number, z: number): number {
   const [ax, az] = [-Math.sin(c.heading), -Math.cos(c.heading)];
   const [dx, dz] = [x - c.x, z - c.z];
-  return Math.hypot(Math.max(0, Math.abs(dx * ax + dz * az) - c.length / 2), Math.max(0, Math.abs(dx * -az + dz * ax) - c.width / 2));
+  return Math.hypot(
+    Math.max(0, Math.abs(dx * ax + dz * az) - c.length / 2),
+    Math.max(0, Math.abs(dx * -az + dz * ax) - c.width / 2),
+  );
 }
 
 /** Roundabouts, each as the junctions around it. */
@@ -125,7 +155,12 @@ export interface Halt {
 }
 
 /** Marks the approaches that lights rule: those of the streets file, then those that have a post of the city's map. */
-export function applySignals(city: City, junctions: Junction[], known: Placed[], posts: { x: number; z: number }[]): { lights: Placed[]; halts: Halt[] } {
+export function applySignals(
+  city: City,
+  junctions: Junction[],
+  known: Placed[],
+  posts: { x: number; z: number }[],
+): { lights: Placed[]; halts: Halt[] } {
   for (const s of known) {
     const [fx, fz] = [-Math.sin(s.heading), -Math.cos(s.heading)];
     let best: { a: Approach; d: number } | null = null;
@@ -133,23 +168,31 @@ export function applySignals(city: City, junctions: Junction[], known: Placed[],
       for (const a of j.approaches) {
         const p = project(a.arm.path, s.x, s.z);
         // Its front looks at those who come: away from the junction.
-        if (p.station.dx * fx + p.station.dz * fz < 0.7 || p.s > a.line + 14 || p.d > a.arm.edge.way.width / 2 + 5) continue;
+        if (p.station.dx * fx + p.station.dz * fz < 0.7 || p.s > a.line + 14 || p.d > a.arm.edge.way.width / 2 + 5)
+          continue;
         if (!best || p.d + p.s * 0.2 < best.d) best = { a, d: p.d + p.s * 0.2 };
       }
     }
     if (best) best.a.signal = "osm";
   }
   const free = posts.filter((p) => !known.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < 8));
-  const lit = new Set(city.crossings.filter((c) => [...around(free, c.x, c.z, LONGEST)].some((p) => awayFrom(c, p.x, p.z) < 3.5)));
+  const lit = new Set(
+    city.crossings.filter((c) => [...around(free, c.x, c.z, LONGEST)].some((p) => awayFrom(c, p.x, p.z) < 3.5)),
+  );
   for (const j of junctions)
     for (const a of j.approaches) {
       if (a.signal || a.inner) continue;
       const half = a.arm.edge.way.width / 2;
-      const beside = [...around(free, j.x, j.z, a.line + 30)].map((p) => project(a.arm.path, p.x, p.z)).filter((at) => at.s > 1.5 && at.s < a.arm.length && at.d > half * 0.6 && at.d < half + 4.5);
-      if (a.zebra ? lit.has(a.zebra.crossing) : beside.some((at) => at.s > a.mouth - 3 && at.s < a.line + 5)) a.signal = "city";
+      const beside = [...around(free, j.x, j.z, a.line + 30)]
+        .map((p) => project(a.arm.path, p.x, p.z))
+        .filter((at) => at.s > 1.5 && at.s < a.arm.length && at.d > half * 0.6 && at.d < half + 4.5);
+      if (a.zebra ? lit.has(a.zebra.crossing) : beside.some((at) => at.s > a.mouth - 3 && at.s < a.line + 5))
+        a.signal = "city";
       if (a.zebra) continue;
       // Two posts face to face stand at a crossing that no map has: cars wait before it.
-      const pair = beside.find((r) => r.side > 0 && r.s < a.line + 14 && beside.some((l) => l.side < 0 && Math.abs(l.s - r.s) < 4));
+      const pair = beside.find(
+        (r) => r.side > 0 && r.s < a.line + 14 && beside.some((l) => l.side < 0 && Math.abs(l.s - r.s) < 4),
+      );
       if (!pair) continue;
       a.signal = "city";
       a.line = Math.min(pair.s + 2.5, a.arm.length - 1);
@@ -168,14 +211,17 @@ export function applySignals(city: City, junctions: Junction[], known: Placed[],
   const put = (p: Station, width: number): boolean => {
     const [ax, az] = beside(p, Math.min(kerbAt(city, p, 1) ?? Infinity, width / 2 + 2.5) + 0.5);
     // Where the city's map has the very post, there.
-    const post = free.filter((o) => Math.hypot(o.x - ax, o.z - az) < 5 && (o.x - p.x) * -p.dz + (o.z - p.z) * p.dx > 1).sort((a, b) => Math.hypot(a.x - ax, a.z - az) - Math.hypot(b.x - ax, b.z - az))[0];
+    const post = free
+      .filter((o) => Math.hypot(o.x - ax, o.z - az) < 5 && (o.x - p.x) * -p.dz + (o.z - p.z) * p.dx > 1)
+      .sort((a, b) => Math.hypot(a.x - ax, a.z - az) - Math.hypot(b.x - ax, b.z - az))[0];
     const [x, z] = post ? [post.x, post.z] : [ax, az];
     const near = (s: Placed) => Math.hypot(s.x - x, s.z - z) < 7 && Math.cos(s.heading - facing(-p.dx, -p.dz)) > 0.5;
     if (known.some(near) || added.some(near)) return false;
     added.push({ x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100, heading: facing(-p.dx, -p.dz) });
     return true;
   };
-  for (const j of junctions) for (const a of j.approaches) if (a.signal && a.signal !== "osm") put(driverAt(a), a.arm.edge.way.width);
+  for (const j of junctions)
+    for (const a of j.approaches) if (a.signal && a.signal !== "osm") put(driverAt(a), a.arm.edge.way.width);
 
   // Crossings with a light where none of the ways into a junction has stopped the traffic yet.
   const ruled = junctions.filter((j) => j.approaches.some((a) => a.signal));
@@ -200,7 +246,8 @@ export function applySignals(city: City, junctions: Junction[], known: Placed[],
   for (const c of lit)
     for (const edge of city.near(c.x, c.z, 2)) {
       const p = project(edge.path, c.x, c.z);
-      if (p.d > 2 || Math.abs(p.station.dx * -Math.sin(c.heading) + p.station.dz * -Math.cos(c.heading)) > 0.6) continue;
+      if (p.d > 2 || Math.abs(p.station.dx * -Math.sin(c.heading) + p.station.dz * -Math.cos(c.heading)) > 0.6)
+        continue;
       halt(edge, p.station, c.width / 2 + BEFORE_ZEBRA);
       break;
     }
@@ -215,9 +262,20 @@ export function applySignals(city: City, junctions: Junction[], known: Placed[],
         const l = project(edge.path, o.x, o.z);
         return flanks(-l.side) && Math.abs(l.s - r.s) < 4;
       });
-      if (!faced || zebrasOn(city, edge.path, Infinity).some((o) => lit.has(o.crossing) && Math.abs(o.s - r.s) < 8)) continue;
+      if (!faced || zebrasOn(city, edge.path, Infinity).some((o) => lit.has(o.crossing) && Math.abs(o.s - r.s) < 8))
+        continue;
       if (halts.some((h) => Math.hypot(h.station.x - r.station.x, h.station.z - r.station.z) < 14)) continue;
-      if ([...around(junctions, right.x, right.z, 60)].some((j) => j.approaches.some((a) => a.signal && a.arm.edge === edge && Math.hypot(driverAt(a).x - r.station.x, driverAt(a).z - r.station.z) < 14))) continue;
+      if (
+        [...around(junctions, right.x, right.z, 60)].some((j) =>
+          j.approaches.some(
+            (a) =>
+              a.signal &&
+              a.arm.edge === edge &&
+              Math.hypot(driverAt(a).x - r.station.x, driverAt(a).z - r.station.z) < 14,
+          ),
+        )
+      )
+        continue;
       halt(edge, r.station, 2.5);
     }
   return { lights: added, halts };

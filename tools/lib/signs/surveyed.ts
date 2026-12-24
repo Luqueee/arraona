@@ -38,8 +38,27 @@ export const CYCLE_CROSSINGS: { from: [number, number]; to: [number, number]; wi
 
 /** Hatched islands: outline and direction of the bars (degrees clockwise from north). */
 export const ISLANDS: { outline: [number, number][]; bars: number }[] = [
-  { outline: [[1100.5, 276.3], [1101.3, 282.3], [1100.1, 287.1], [1097.9, 285.6], [1096.8, 280.8]], bars: 60 },
-  { outline: [[-194.8, 69.2], [-192.2, 66.3], [-186.9, 65.1], [-183.4, 67.1], [-187.5, 68.6], [-192.2, 69.8]], bars: 20 },
+  {
+    outline: [
+      [1100.5, 276.3],
+      [1101.3, 282.3],
+      [1100.1, 287.1],
+      [1097.9, 285.6],
+      [1096.8, 280.8],
+    ],
+    bars: 60,
+  },
+  {
+    outline: [
+      [-194.8, 69.2],
+      [-192.2, 66.3],
+      [-186.9, 65.1],
+      [-183.4, 67.1],
+      [-187.5, 68.6],
+      [-192.2, 69.8],
+    ],
+    bars: 20,
+  },
 ];
 
 /** Signs on the asphalt that no data has. */

@@ -10,7 +10,7 @@ import { CARS } from "../../app/game/contracts";
 import type { CarId, CarMod } from "../../app/game/contracts";
 import { specOf } from "../../app/game/player/carSpecs";
 import type { CarSpec } from "../../app/game/player/carSpecs";
-import type { CellPhysics } from "../../app/game/player/cellPhysics";
+import type { CellPhysics } from "../../app/game/player/physics/cellPhysics";
 import { STEP, Simulation, idleControls } from "../../app/game/player/simulation";
 import type { Controls } from "../../app/game/player/simulation";
 import { packStreets } from "../../app/game/player/streetIndex";
@@ -127,8 +127,13 @@ function report(row: Row) {
   const [low, high] = typeof wanted === "number" ? [wanted, wanted] : (wanted ?? [NaN, NaN]);
   const off = measured < low ? measured / low - 1 : measured > high ? measured / high - 1 : 0;
   const target = wanted === undefined ? "" : low === high ? `${low}` : `${low}-${high}`;
-  const verdict = wanted === undefined ? "" : `${off >= 0 ? "+" : ""}${(off * 100).toFixed(1)} % ${Math.abs(off) <= TOLERANCE ? "ok" : "OFF"}`;
-  console.log(`${name.padEnd(38)}${measured.toFixed(2).padStart(8)} ${unit.padEnd(6)}${target.padStart(12)}  ${verdict.padEnd(12)}${note}`);
+  const verdict =
+    wanted === undefined
+      ? ""
+      : `${off >= 0 ? "+" : ""}${(off * 100).toFixed(1)} % ${Math.abs(off) <= TOLERANCE ? "ok" : "OFF"}`;
+  console.log(
+    `${name.padEnd(38)}${measured.toFixed(2).padStart(8)} ${unit.padEnd(6)}${target.padStart(12)}  ${verdict.padEnd(12)}${note}`,
+  );
 }
 const wanted = (name: string) => reference?.export[name]?.value;
 const runs = (name: string) => name.includes(only);
@@ -234,7 +239,10 @@ function homeMarket(car: CarSpec): CarSpec {
   // Finely enough for the curve of constant power.
   const torque = Array.from({ length: 72 }, (_, i): readonly [number, number] => {
     const rpm = i * 100;
-    const after = Math.max(1, engine.torque.findIndex(([at]) => at >= rpm));
+    const after = Math.max(
+      1,
+      engine.torque.findIndex(([at]) => at >= rpm),
+    );
     const [r0, t0] = engine.torque[after - 1]!;
     const [r1, t1] = engine.torque[after]!;
     const most = (power * 735.5) / (Math.max(1, rpm) * (Math.PI / 30)) / full;
@@ -246,7 +254,10 @@ function homeMarket(car: CarSpec): CarSpec {
 console.log(`${mod?.name ?? which}: ${spec.size.mass} kg and a driver of 75, ${spec.engine.power} CV\n`);
 
 if (runs("sprint")) {
-  const { times, quarter, trap } = sprint(spec, [50, 100, 60 * MPH, 150, 200].map((v) => v / KMH));
+  const { times, quarter, trap } = sprint(
+    spec,
+    [50, 100, 60 * MPH, 150, 200].map((v) => v / KMH),
+  );
   report({ name: "0-50 km/h", measured: times[0]!, unit: "s" });
   report({ name: "0-100 km/h", measured: times[1]!, unit: "s", wanted: wanted("0_100_kmh_s") });
   report({ name: "0-60 mph", measured: times[2]!, unit: "s", wanted: wanted("0_60_mph_s") });
@@ -267,8 +278,18 @@ if (runs("top")) {
   sim.dispose();
 }
 if (runs("brake")) {
-  report({ name: "Braking 70-0 mph", measured: brake(spec, (70 * MPH) / KMH), unit: "m", wanted: wanted("brake_70_0_mph_m") });
-  report({ name: "Braking 100-0 km/h", measured: brake(spec, 100 / KMH), unit: "m", wanted: reference?.japanese.brake_100_0_kmh_m });
+  report({
+    name: "Braking 70-0 mph",
+    measured: brake(spec, (70 * MPH) / KMH),
+    unit: "m",
+    wanted: wanted("brake_70_0_mph_m"),
+  });
+  report({
+    name: "Braking 100-0 km/h",
+    measured: brake(spec, 100 / KMH),
+    unit: "m",
+    wanted: reference?.japanese.brake_100_0_kmh_m,
+  });
 }
 if (runs("skidpad")) {
   const steers: [number, number][] = [];
@@ -282,14 +303,29 @@ if (runs("skidpad")) {
     const used = points.filter(([g]) => g >= from && g <= to);
     const mx = used.reduce((sum, [g]) => sum + g, 0) / used.length;
     const my = used.reduce((sum, [, y]) => sum + y, 0) / used.length;
-    return used.reduce((sum, [g, y]) => sum + (g - mx) * (y - my), 0) / used.reduce((sum, [g]) => sum + (g - mx) ** 2, 0);
+    return (
+      used.reduce((sum, [g, y]) => sum + (g - mx) * (y - my), 0) / used.reduce((sum, [g]) => sum + (g - mx) ** 2, 0)
+    );
   };
-  report({ name: "Understeer gradient, 0.2-0.6 g", measured: slope(steers, 0.2, 0.6), unit: "deg/g", note: "1-3 is usual for a sports car" });
-  report({ name: "Roll angle, 0.2-0.8 g", measured: slope(rolls, 0.2, 0.8), unit: "deg/g", note: "3-4 is usual for a sports car" });
+  report({
+    name: "Understeer gradient, 0.2-0.6 g",
+    measured: slope(steers, 0.2, 0.6),
+    unit: "deg/g",
+    note: "1-3 is usual for a sports car",
+  });
+  report({
+    name: "Roll angle, 0.2-0.8 g",
+    measured: slope(rolls, 0.2, 0.8),
+    unit: "deg/g",
+    note: "3-4 is usual for a sports car",
+  });
 }
 if (reference && runs("japanese")) {
   const home = homeMarket(spec);
-  const { times } = sprint(home, [60, 80, 100, 120].map((v) => v / KMH));
+  const { times } = sprint(
+    home,
+    [60, 80, 100, 120].map((v) => v / KMH),
+  );
   [60, 80, 100, 120].forEach((v, i) =>
     report({ name: `0-${v} km/h, 280 hp`, measured: times[i]!, unit: "s", wanted: reference.japanese[`0_${v}_kmh_s`] }),
   );
@@ -312,7 +348,10 @@ if (reference && runs("japanese")) {
   }
 }
 if (runs("step steer")) {
-  for (const [kmh, gear, steer] of [[80, 4, 0.06], [120, 5, 0.038]] as const) {
+  for (const [kmh, gear, steer] of [
+    [80, 4, 0.06],
+    [120, 5, 0.038],
+  ] as const) {
     const sim = track(spec);
     const { vehicle } = sim;
     cruise(sim, kmh / KMH, gear);
@@ -324,8 +363,18 @@ if (runs("step steer")) {
     });
     const settled = rates.slice(-120).reduce((sum, r) => sum + r, 0) / 120;
     const reached = rates.findIndex((r) => r >= 0.9 * settled) * STEP;
-    report({ name: `Step steer ${kmh} km/h, yaw to 90 %`, measured: reached, unit: "s", note: `${((settled * kmh) / KMH / G).toFixed(2)} g; 0.15-0.3 is usual` });
-    report({ name: `Step steer ${kmh} km/h, overshoot`, measured: (Math.max(...rates) / settled - 1) * 100, unit: "%", note: "grows with speed and understeer" });
+    report({
+      name: `Step steer ${kmh} km/h, yaw to 90 %`,
+      measured: reached,
+      unit: "s",
+      note: `${((settled * kmh) / KMH / G).toFixed(2)} g; 0.15-0.3 is usual`,
+    });
+    report({
+      name: `Step steer ${kmh} km/h, overshoot`,
+      measured: (Math.max(...rates) / settled - 1) * 100,
+      unit: "%",
+      note: "grows with speed and understeer",
+    });
     sim.dispose();
   }
 }
@@ -364,7 +413,12 @@ if (runs("lift")) {
     const { before, tightest, widest } = upset(lateral, 3, 2.5, (c) => {
       c.forward = 0;
     });
-    report({ name: `Lift-off at ${lateral} g, yaw rate`, measured: (tightest / before.rate - 1) * 100, unit: "%", note: `tightens its line; slides up to ${widest.toFixed(1)} deg` });
+    report({
+      name: `Lift-off at ${lateral} g, yaw rate`,
+      measured: (tightest / before.rate - 1) * 100,
+      unit: "%",
+      note: `tightens its line; slides up to ${widest.toFixed(1)} deg`,
+    });
   }
 }
 if (runs("power")) {
@@ -377,7 +431,12 @@ if (runs("power")) {
     when = t;
     return false;
   }
-  report({ name: "Power oversteer in 2nd from 0.6 g", measured: widest, unit: "deg", note: `wheel held still, full throttle for ${when.toFixed(1)} s` });
+  report({
+    name: "Power oversteer in 2nd from 0.6 g",
+    measured: widest,
+    unit: "deg",
+    note: `wheel held still, full throttle for ${when.toFixed(1)} s`,
+  });
 }
 if (runs("drift")) {
   const sim = track(spec);
@@ -404,7 +463,12 @@ if (runs("drift")) {
     }
     return Math.abs(angle) > 80;
   });
-  report({ name: "Drift held with the wheel", measured: held, unit: "s", note: `of 11; angle ${least.toFixed(0)}-${most.toFixed(0)} deg at ${(vehicle.speed * KMH).toFixed(0)} km/h` });
+  report({
+    name: "Drift held with the wheel",
+    measured: held,
+    unit: "s",
+    note: `of 11; angle ${least.toFixed(0)}-${most.toFixed(0)} deg at ${(vehicle.speed * KMH).toFixed(0)} km/h`,
+  });
   sim.dispose();
 }
 

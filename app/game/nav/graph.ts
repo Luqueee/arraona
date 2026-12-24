@@ -1,5 +1,5 @@
 import { CELL, type CellId, cellAt, cellCentre, HALF, type Ring } from "../contracts";
-import type { MapFile } from "../../ui/mapFile";
+import type { MapFile } from "../../ui/map/mapFile";
 
 /*
  * The streets of the whole map as a graph for routes. It is made of the same ways as the network of the traffic, joined
@@ -146,7 +146,16 @@ export function buildGraph(cells: ReadonlyMap<CellId, Roads>): Graph {
       const there = edges.length;
       edges.push(
         { ...shared, from, to, pts, heads, wrong: false, twin: there + 1, open: [lo, hi] },
-        { ...shared, from: to, to: from, pts: reversed(pts), heads: back, wrong: oneway, twin: there, open: [length - hi, length - lo] },
+        {
+          ...shared,
+          from: to,
+          to: from,
+          pts: reversed(pts),
+          heads: back,
+          wrong: oneway,
+          twin: there,
+          open: [length - hi, length - lo],
+        },
       );
       out[from]!.push(there);
       arriving[to]!.push(there);

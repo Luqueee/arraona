@@ -16,7 +16,9 @@ export async function overpass(
   const corners = [toLatLon(e0, n0), toLatLon(e1, n0), toLatLon(e0, n1), toLatLon(e1, n1)];
   const lat = corners.map((c) => c[0]);
   const lon = corners.map((c) => c[1]);
-  const box = [Math.min(...lat), Math.min(...lon), Math.max(...lat), Math.max(...lon)].map((v) => v.toFixed(7)).join(",");
+  const box = [Math.min(...lat), Math.min(...lon), Math.max(...lat), Math.max(...lon)]
+    .map((v) => v.toFixed(7))
+    .join(",");
   const query = `[out:json][timeout:180][bbox:${box}];${what}`;
   const failures: string[] = [];
   for (const host of ["overpass-api.de", "overpass.kumi.systems", "overpass-api.de"]) {

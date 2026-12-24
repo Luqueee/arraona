@@ -1,4 +1,13 @@
-import { type Group, type IUniform, LinearFilter, LinearMipmapLinearFilter, type MeshStandardMaterial, SRGBColorSpace, Texture, type WebGLRenderer } from "three";
+import {
+  type Group,
+  type IUniform,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  type MeshStandardMaterial,
+  SRGBColorSpace,
+  Texture,
+  type WebGLRenderer,
+} from "three";
 import type { CellId } from "../../contracts";
 import { type ChunkOptions, ChunkMesh } from "../chunkMesh";
 import type { Photo } from "../ground/materials";
@@ -33,10 +42,21 @@ export class FarView {
   }
 
   /** land: how to draw ground with the photograph on it. */
-  static async load(gl: WebGLRenderer, parent: Group, land: ChunkOptions, photo: Photo, props: PropsView, night: IUniform<number>) {
+  static async load(
+    gl: WebGLRenderer,
+    parent: Group,
+    land: ChunkOptions,
+    photo: Photo,
+    props: PropsView,
+    night: IUniform<number>,
+  ) {
     const response = await fetch(PHOTO_URL);
     if (!response.ok) throw new Error(`${PHOTO_URL}: HTTP ${response.status}`);
-    const image = await createImageBitmap(await response.blob(), { imageOrientation: "flipY", premultiplyAlpha: "none", colorSpaceConversion: "none" });
+    const image = await createImageBitmap(await response.blob(), {
+      imageOrientation: "flipY",
+      premultiplyAlpha: "none",
+      colorSpaceConversion: "none",
+    });
     const texture = new Texture(image);
     texture.flipY = false;
     texture.colorSpace = SRGBColorSpace;
@@ -87,7 +107,10 @@ export class FarView {
   private sort() {
     const { far } = this;
     if (!far) return;
-    for (const [mesh, ids] of [[this.ground, far.groundIds], [this.volumes, far.buildingIds]] as const) {
+    for (const [mesh, ids] of [
+      [this.ground, far.groundIds],
+      [this.volumes, far.buildingIds],
+    ] as const) {
       if (!mesh) continue;
       mesh.hidden.clear();
       ids.forEach((id, i) => {

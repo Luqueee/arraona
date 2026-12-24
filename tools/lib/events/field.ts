@@ -52,7 +52,7 @@ export class Field {
 
   /** Distance from an inside point to the edge along a unit direction, at most `limit`. */
   reach(x: number, z: number, dx: number, dz: number, limit: number): number {
-    for (let d = 0; d < limit; ) {
+    for (let d = 0; d < limit;) {
       const gap = this.at(x + dx * d, z + dz * d);
       if (gap <= 0.02) return d;
       d += Math.max(0.05, gap * 0.9);
@@ -141,7 +141,16 @@ export function rectangle(p: Placed, length: number, width: number): Ring {
   const fz = (-Math.cos(p.heading) * length) / 2;
   const rx = (Math.cos(p.heading) * width) / 2;
   const rz = (-Math.sin(p.heading) * width) / 2;
-  return [p.x + fx + rx, p.z + fz + rz, p.x + fx - rx, p.z + fz - rz, p.x - fx - rx, p.z - fz - rz, p.x - fx + rx, p.z - fz + rz];
+  return [
+    p.x + fx + rx,
+    p.z + fz + rz,
+    p.x + fx - rx,
+    p.z + fz - rz,
+    p.x - fx - rx,
+    p.z - fz - rz,
+    p.x - fx + rx,
+    p.z - fz + rz,
+  ];
 }
 
 export interface RoadFields {

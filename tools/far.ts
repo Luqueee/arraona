@@ -34,7 +34,8 @@ const AREA = { x0: -7500, z0: -7500, x1: 6500, z1: 7500 };
 const STEP = 20;
 /** Metres per pixel of the photograph, and pixels of the side of one request. */
 const PHOTO = { scale: 5, tile: 500 };
-const DTM_URL = "https://datacloud.icgc.cat/datacloud/model-elevacions-terreny/tif_unzip/model-elevacions-terreny-lidar-catalunya-50cm-2021-2023.tif";
+const DTM_URL =
+  "https://datacloud.icgc.cat/datacloud/model-elevacions-terreny/tif_unzip/model-elevacions-terreny-lidar-catalunya-50cm-2021-2023.tif";
 const TREES = 1500;
 /** Positions are whole steps of this, metres. */
 const UNIT = 0.05;
@@ -68,7 +69,8 @@ const columns = (AREA.x1 - AREA.x0) / STEP + 1;
 const rows = (AREA.z1 - AREA.z0) / STEP + 1;
 
 const terrains = new Map<CellId, Terrain>();
-for (const { id } of cells) terrains.set(id, readTerrain(await Bun.file(`${MAP}/cells/${id}/terrain.bin`).arrayBuffer()));
+for (const { id } of cells)
+  terrains.set(id, readTerrain(await Bun.file(`${MAP}/cells/${id}/terrain.bin`).arrayBuffer()));
 const heights = await loadHeights();
 for (let r = 0; r < rows; r++)
   for (let c = 0; c < columns; c++) {
@@ -90,7 +92,9 @@ for (const { id } of cells) {
   }
   const tallest = trees.toSorted((a, b) => b.height - a.height).slice(0, TREES);
   pieces.push({ id, shapes: shapes!, trees: treeBytes(tallest), treeCount: tallest.length });
-  console.log(`${id}: ${parts.length} parts, ${shapes!.indices.length / 3} triangles at level ${level}, ${tallest.length} trees`);
+  console.log(
+    `${id}: ${parts.length} parts, ${shapes!.indices.length / 3} triangles at level ${level}, ${tallest.length} trees`,
+  );
 }
 
 await write();
@@ -100,8 +104,15 @@ async function loadHeights(): Promise<Float32Array> {
   const path = `${CACHE}/far-dtm-${AREA.x0}_${AREA.z0}_${AREA.x1}_${AREA.z1}.bin`;
   if (!existsSync(path)) {
     const half = STEP / 2;
-    const raster = await (await fromUrl(DTM_URL)).readRasters({
-      bbox: [ORIGIN.e + AREA.x0 - half, ORIGIN.n - AREA.z1 - half, ORIGIN.e + AREA.x1 + half, ORIGIN.n - AREA.z0 + half],
+    const raster = await (
+      await fromUrl(DTM_URL)
+    ).readRasters({
+      bbox: [
+        ORIGIN.e + AREA.x0 - half,
+        ORIGIN.n - AREA.z1 - half,
+        ORIGIN.e + AREA.x1 + half,
+        ORIGIN.n - AREA.z0 + half,
+      ],
       width: columns,
       height: rows,
       samples: [0],
@@ -132,8 +143,11 @@ function volumesOf(parts: BuildingsFile["parts"], detail: (typeof DETAIL)[number
   for (const group of groups.values()) {
     const area = (p: Polygon) => Math.abs(signedArea(p.ring));
     const whole = group.reduce((sum, p) => sum + area(p), 0) || 1;
-    const mean = (of: (p: BuildingsFile["parts"][number]) => number) => group.reduce((sum, p) => sum + of(p) * area(p), 0) / whole;
-    const [r, g, b] = [0, 1, 2].map((k) => Math.round(mean((p) => channels(Number.parseInt(p.roof.color.slice(1), 16))[k]!)));
+    const mean = (of: (p: BuildingsFile["parts"][number]) => number) =>
+      group.reduce((sum, p) => sum + of(p) * area(p), 0) / whole;
+    const [r, g, b] = [0, 1, 2].map((k) =>
+      Math.round(mean((p) => channels(Number.parseInt(p.roof.color.slice(1), 16))[k]!)),
+    );
     const largest = group.reduce((a, p) => (area(p) > area(a) ? p : a));
     // The style keeps its colours for the graphics card, red in the lowest byte.
     const packed = styleFor(largest, largest.floors).wall;
@@ -144,9 +158,18 @@ function volumesOf(parts: BuildingsFile["parts"], detail: (typeof DETAIL)[number
       if (Math.abs(signedArea(ring)) < detail.area) continue;
       const outline = turned(simplified(ring, detail.tolerance), -1);
       if (outline.length < 6) continue;
-      const yards = holes.filter((h) => Math.abs(signedArea(h)) > 2 * detail.area).map((h) => turned(simplified(h, detail.tolerance), 1));
+      const yards = holes
+        .filter((h) => Math.abs(signedArea(h)) > 2 * detail.area)
+        .map((h) => turned(simplified(h, detail.tolerance), 1));
       const foot = Math.min(...group.map((p) => p.y0));
-      volumes.push({ ring: outline, holes: yards.filter((h) => h.length >= 6), foot, top: mean((p) => (p.y1 + p.roof.ridgeY) / 2), wall, roof: (r! << 16) | (g! << 8) | b! });
+      volumes.push({
+        ring: outline,
+        holes: yards.filter((h) => h.length >= 6),
+        foot,
+        top: mean((p) => (p.y1 + p.roof.ridgeY) / 2),
+        wall,
+        roof: (r! << 16) | (g! << 8) | b!,
+      });
     }
   }
   return volumes;
@@ -168,7 +191,10 @@ function simplified(ring: Ring, tolerance: number): Ring {
   const p = Array.from({ length: ring.length / 2 }, (_, i): [number, number] => [ring[2 * i]!, ring[2 * i + 1]!]);
   const off = (i: number) => {
     const [a, b, c] = [p[(i + p.length - 1) % p.length]!, p[i]!, p[(i + 1) % p.length]!];
-    return Math.abs((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) / (Math.hypot(c[0] - a[0], c[1] - a[1]) || 1e-6);
+    return (
+      Math.abs((c[0] - a[0]) * (b[1] - a[1]) - (c[1] - a[1]) * (b[0] - a[0])) /
+      (Math.hypot(c[0] - a[0], c[1] - a[1]) || 1e-6)
+    );
   };
   while (p.length > 3) {
     let least = 0;
@@ -215,7 +241,9 @@ function shapesOf(volumes: Volume[]): Shapes {
         put(bx, v.top, bz, wall, v.wall);
         indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
       }
-    const points = rings.map((ring) => Array.from({ length: ring.length / 2 }, (_, i) => new Vector2(ring[2 * i]!, ring[2 * i + 1]!)));
+    const points = rings.map((ring) =>
+      Array.from({ length: ring.length / 2 }, (_, i) => new Vector2(ring[2 * i]!, ring[2 * i + 1]!)),
+    );
     const flat = points.flat();
     const first = colours.length;
     for (const { x, y } of flat) put(x, v.top, y, -1, v.roof);
@@ -248,7 +276,8 @@ function eachMetre({ ring, holes }: Polygon, visit: (index: number) => void): vo
       }
     cuts.sort((a, b) => a - b);
     for (let k = 0; k + 1 < cuts.length; k += 2)
-      for (let c = Math.max(0, Math.ceil(cuts[k]! - 0.5)); c <= Math.min(CELL - 1, cuts[k + 1]! - 0.5); c++) visit(row * CELL + c);
+      for (let c = Math.max(0, Math.ceil(cuts[k]! - 0.5)); c <= Math.min(CELL - 1, cuts[k + 1]! - 0.5); c++)
+        visit(row * CELL + c);
   }
 }
 
@@ -268,9 +297,20 @@ function treeBytes(trees: PropsFile["trees"]): Uint8Array {
 async function write(): Promise<void> {
   const header: FarHeader = {
     terrain: { offset: 0, x0: AREA.x0, z0: AREA.z0, step: STEP, columns, rows },
-    cells: pieces.map(({ id, shapes, treeCount }) => ({ id, positions: 0, vertices: shapes.count, indices: 0, count: shapes.indices.length, trees: 0, treeCount })),
+    cells: pieces.map(({ id, shapes, treeCount }) => ({
+      id,
+      positions: 0,
+      vertices: shapes.count,
+      indices: 0,
+      count: shapes.indices.length,
+      trees: 0,
+      treeCount,
+    })),
   };
-  const sections = [heights, ...pieces.flatMap((p) => [p.shapes.vertices, Uint32Array.from(p.shapes.indices), p.trees])];
+  const sections = [
+    heights,
+    ...pieces.flatMap((p) => [p.shapes.vertices, Uint32Array.from(p.shapes.indices), p.trees]),
+  ];
   // Room for the offsets, which are still to be written into it.
   const room = Math.ceil((JSON.stringify(header).length + sections.length * 10) / 4) * 4;
   let at = 4 + room;
@@ -316,7 +356,10 @@ async function photograph(): Promise<void> {
     }
   // The last column hangs over the edge: put together first, cut afterwards.
   const [w, h] = [Math.ceil(width / PHOTO.tile) * PHOTO.tile, Math.ceil(height / PHOTO.tile) * PHOTO.tile];
-  const sheet = await sharp({ create: { width: w, height: h, channels: 3, background: "#808070" } }).composite(tiles).png().toBuffer();
+  const sheet = await sharp({ create: { width: w, height: h, channels: 3, background: "#808070" } })
+    .composite(tiles)
+    .png()
+    .toBuffer();
   await sharp(sheet).extract({ left: 0, top: 0, width, height }).webp({ quality: 78 }).toFile(`${MAP}/far.webp.tmp`);
   await rename(`${MAP}/far.webp.tmp`, `${MAP}/far.webp`);
   console.log(`far.webp: ${width} x ${height}, ${(Bun.file(`${MAP}/far.webp`).size / 1e6).toFixed(1)} MB`);

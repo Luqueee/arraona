@@ -1,4 +1,12 @@
-import { CELL, cellCentre, type CellId, HALF, type Ring, type StreetsFile, type Surface } from "../../../app/game/contracts";
+import {
+  CELL,
+  cellCentre,
+  type CellId,
+  HALF,
+  type Ring,
+  type StreetsFile,
+  type Surface,
+} from "../../../app/game/contracts";
 import { gridAxis } from "../../../app/game/world/ground/arrangement";
 import { bounds, signedArea } from "../buildings/geom";
 import { intersect, polygonsOf, type Region, regionOf, subtract } from "./region";
@@ -23,7 +31,12 @@ export interface Rect {
   z0: number;
   z1: number;
 }
-const square = (x: number, z: number, half: number): Rect => ({ x0: x - half, x1: x + half, z0: z - half, z1: z + half });
+const square = (x: number, z: number, half: number): Rect => ({
+  x0: x - half,
+  x1: x + half,
+  z0: z - half,
+  z1: z + half,
+});
 const common = (a: Rect, b: Rect): Rect => ({
   x0: Math.max(a.x0, b.x0),
   x1: Math.min(a.x1, b.x1),
@@ -50,7 +63,7 @@ function split(ring: Ring, kerbs: Set<string>): Ring {
     if (kerbs.has(key(ring[i & ~1]!, ring[i | 1]!))) return snapped(v);
     // A parcel edge coincident with the cut would put two different materials on
     // the seam. Keep it just inside the deciding cell, before clipping either half.
-    return Math.abs(Math.abs(v) - HALF) < ON_LINE ? Math.sign(v) * (HALF - .12) : v;
+    return Math.abs(Math.abs(v) - HALF) < ON_LINE ? Math.sign(v) * (HALF - 0.12) : v;
   });
   const out: Ring = [];
   for (let i = 0; i < r.length; i += 2) {
@@ -80,11 +93,17 @@ function split(ring: Ring, kerbs: Set<string>): Ring {
 export function splitSurfaces(surfaces: Surface[]): Surface[] {
   // Kerbs and their matching pavement vertices must move together.
   const kerbs = new Set<string>();
-  for (const s of surfaces) if (s.kind === "road") for (const r of [s.ring, ...s.holes]) for (let i = 0; i < r.length; i += 2) kerbs.add(key(r[i]!, r[i + 1]!));
+  for (const s of surfaces)
+    if (s.kind === "road")
+      for (const r of [s.ring, ...s.holes]) for (let i = 0; i < r.length; i += 2) kerbs.add(key(r[i]!, r[i + 1]!));
   const prepared = surfaces.map((s) => {
     const b = bounds(s.ring);
-    const whole = LINES.every((l) => (b.x1 < l - ON_LINE || b.x0 > l + ON_LINE) && (b.z1 < l - ON_LINE || b.z0 > l + ON_LINE));
-    return whole ? s : { ...s, axis: gridAxis(s.ring), ring: split(s.ring, kerbs), holes: s.holes.map((r) => split(r, kerbs)) };
+    const whole = LINES.every(
+      (l) => (b.x1 < l - ON_LINE || b.x0 > l + ON_LINE) && (b.z1 < l - ON_LINE || b.z0 > l + ON_LINE),
+    );
+    return whole
+      ? s
+      : { ...s, axis: gridAxis(s.ring), ring: split(s.ring, kerbs), holes: s.holes.map((r) => split(r, kerbs)) };
   });
   // A tiny triangular fragment cut off by a border is dropped as a crumb on one side but can be substantial on the
   // other. Collapse its short border edge in the source drawing, for both cells, before either one cuts it.
@@ -92,22 +111,29 @@ export function splitSurfaces(surfaces: Surface[]): Surface[] {
   const frame = square(0, 0, HALF);
   for (const surface of prepared) {
     const b = bounds(surface.ring);
-    if (!(b.x0 < -HALF && b.x1 > -HALF || b.x0 < HALF && b.x1 > HALF ||
-          b.z0 < -HALF && b.z1 > -HALF || b.z0 < HALF && b.z1 > HALF)) continue;
+    if (!(
+      (b.x0 < -HALF && b.x1 > -HALF) ||
+      (b.x0 < HALF && b.x1 > HALF) ||
+      (b.z0 < -HALF && b.z1 > -HALF) ||
+      (b.z0 < HALF && b.z1 > HALF)
+    ))
+      continue;
     // A clipped tip can be on the neighbour's side, including a rounded kerb with several vertices.
     for (const piece of [...cutTo([surface], frame), ...cutAway([surface], frame)]) {
       if (piece.holes.length || signedArea(piece.ring) >= 0.05) continue;
       const points: [number, number][] = [];
       for (let i = 0; i < piece.ring.length; i += 2) points.push([piece.ring[i]!, piece.ring[i + 1]!]);
-      for (const axis of [0, 1] as const) for (const line of [-HALF, HALF]) {
-        const on = points.filter((p) => p[axis] === line);
-        const off = points.filter((p) => p[axis] !== line);
-        if (on.length !== 2 || !off.length || Math.hypot(on[0]![0] - on[1]![0], on[0]![1] - on[1]![1]) > BAND / 2) continue;
-        const tip = off.reduce((a, b) => Math.abs(a[axis] - line) >= Math.abs(b[axis] - line) ? a : b);
-        const distance = (p: [number, number]) => Math.hypot(p[0] - tip[0], p[1] - tip[1]);
-        const [keep, drop] = distance(on[0]!) <= distance(on[1]!) ? on : [on[1]!, on[0]!];
-        moved.set(key(drop![0], drop![1]), keep!);
-      }
+      for (const axis of [0, 1] as const)
+        for (const line of [-HALF, HALF]) {
+          const on = points.filter((p) => p[axis] === line);
+          const off = points.filter((p) => p[axis] !== line);
+          if (on.length !== 2 || !off.length || Math.hypot(on[0]![0] - on[1]![0], on[0]![1] - on[1]![1]) > BAND / 2)
+            continue;
+          const tip = off.reduce((a, b) => (Math.abs(a[axis] - line) >= Math.abs(b[axis] - line) ? a : b));
+          const distance = (p: [number, number]) => Math.hypot(p[0] - tip[0], p[1] - tip[1]);
+          const [keep, drop] = distance(on[0]!) <= distance(on[1]!) ? on : [on[1]!, on[0]!];
+          moved.set(key(drop![0], drop![1]), keep!);
+        }
     }
   }
   if (!moved.size) return prepared;
@@ -148,8 +174,7 @@ export function cutAway(surfaces: Surface[], r: Rect): Surface[] {
 export function continueAcross(own: Surface[], taken: Surface[]): Surface[] {
   const edges = new Map<string, Surface>();
   for (const s of taken)
-    for (const r of [s.ring, ...s.holes])
-      for (let i = 0; i < r.length; i += 2) edges.set(`${r[i]},${r[i + 1]}`, s);
+    for (const r of [s.ring, ...s.holes]) for (let i = 0; i < r.length; i += 2) edges.set(`${r[i]},${r[i + 1]}`, s);
   const onLine = (v: number) => Math.abs(Math.abs(v) - (HALF - BAND)) < 0.005;
   return own.map((s) => {
     const votes = new Map<Surface, number>();

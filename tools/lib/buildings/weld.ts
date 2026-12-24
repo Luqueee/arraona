@@ -42,7 +42,7 @@ function closest(p: Polygon, x: number, z: number): Hit {
 /** Drops repeated points and the zero-width spikes that snapping leaves. */
 function tidy(r: Ring): Ring {
   let out = r;
-  for (let changed = true; changed && out.length >= 6; ) {
+  for (let changed = true; changed && out.length >= 6;) {
     changed = false;
     const n = out.length / 2;
     for (let i = 0; i < n; i++) {
@@ -77,7 +77,9 @@ export function weld(parts: RawPart[]): { parts: RawPart[]; moved: number; kept:
   for (const i of order) {
     const p = parts[i]!;
     const b = bounds(p.ring);
-    const near = [...done.query({ x0: b.x0 - 0.5, x1: b.x1 + 0.5, z0: b.z0 - 0.5, z1: b.z1 + 0.5 })].map((k) => out[k]!);
+    const near = [...done.query({ x0: b.x0 - 0.5, x1: b.x1 + 0.5, z0: b.z0 - 0.5, z1: b.z1 + 0.5 })].map(
+      (k) => out[k]!,
+    );
     const snapped: Ring = [];
     let changed = false;
     for (let v = 0; v < p.ring.length; v += 2) {

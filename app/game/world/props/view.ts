@@ -85,15 +85,23 @@ function crossedCards(): BufferGeometry {
     "position",
     new Float32BufferAttribute(
       [
-        -0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0,
-        0, 0, 0.5, 0, 0, -0.5, 0, 1, -0.5, 0, 1, 0.5,
-        -0.5, 0.62, 0.5, 0.5, 0.62, 0.5, 0.5, 0.62, -0.5, -0.5, 0.62, -0.5,
+        -0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0, 0, 0, 0.5, 0, 0, -0.5, 0, 1, -0.5, 0, 1, 0.5, -0.5, 0.62, 0.5,
+        0.5, 0.62, 0.5, 0.5, 0.62, -0.5, -0.5, 0.62, -0.5,
       ],
       3,
     ),
   );
-  geometry.setAttribute("normal", new Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-  geometry.setAttribute("uv", new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 2, 0, 3, 0, 3, 1, 2, 1, 4, 0, 5, 0, 5, 1, 4, 1], 2));
+  geometry.setAttribute(
+    "normal",
+    new Float32BufferAttribute(
+      [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
+      3,
+    ),
+  );
+  geometry.setAttribute(
+    "uv",
+    new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 2, 0, 3, 0, 3, 1, 2, 1, 4, 0, 5, 0, 5, 1, 4, 1], 2),
+  );
   geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11]);
   return geometry;
 }
@@ -127,7 +135,9 @@ function twinLamp(source: BufferGeometry) {
   const index = post.index!;
   const upper: number[] = [];
   for (let i = 0; i < index.count; i += 3) {
-    const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2);
+    const a = index.getX(i),
+      b = index.getX(i + 1),
+      c = index.getX(i + 2);
     if (Math.min(p.getY(a), p.getY(b), p.getY(c)) > 7.6) upper.push(a, b, c);
   }
   arm.setIndex(upper);
@@ -172,7 +182,11 @@ export class PropsView implements StreetView {
     const meshes = new Map([...collect(trees.scene), ...collect(furniture.scene), ...pieces]);
     /** What can lie about. */
     const movable = ["cards"];
-    const level = (name: string, from: number, until: number): Level => ({ geometry: meshes.get(name)!.geometry, from, until });
+    const level = (name: string, from: number, until: number): Level => ({
+      geometry: meshes.get(name)!.geometry,
+      from,
+      until,
+    });
 
     for (const name of meshes.keys()) {
       if (!name.endsWith("_lod2")) continue;
@@ -186,9 +200,13 @@ export class PropsView implements StreetView {
       );
       movable.push(`tree:${model}`);
     }
-    field.define("cards", [{ geometry: cards, from: TREE_REACH[2], until: HORIZON }], cardMaterials, [
-      { geometry: cards, from: SHADOW_REACH[1], until: SHADOW_REACH[2] },
-    ], true);
+    field.define(
+      "cards",
+      [{ geometry: cards, from: TREE_REACH[2], until: HORIZON }],
+      cardMaterials,
+      [{ geometry: cards, from: SHADOW_REACH[1], until: SHADOW_REACH[2] }],
+      true,
+    );
     for (const [type, { near, far, shadow }] of Object.entries(FURNITURE)) {
       field.define(type, [level(`${type}_lod0`, 0, near), level(`${type}_lod1`, near, far)], itemMaterials, [
         level(`${type}_lod1`, 0, shadow),
@@ -200,10 +218,15 @@ export class PropsView implements StreetView {
     ]);
     movable.push("lamp_eix");
     const twin = twinLamp(meshes.get("lamp_post_lod1")!.geometry);
-    field.define("paraires", [
-      { geometry: twinLamp(meshes.get("lamp_post_lod0")!.geometry), from: 0, until: 32 },
-      { geometry: twin, from: 32, until: FURNITURE.lamp_post.far },
-    ], itemMaterials, [{ geometry: twin, from: 0, until: FURNITURE.lamp_post.shadow }]);
+    field.define(
+      "paraires",
+      [
+        { geometry: twinLamp(meshes.get("lamp_post_lod0")!.geometry), from: 0, until: 32 },
+        { geometry: twin, from: 32, until: FURNITURE.lamp_post.far },
+      ],
+      itemMaterials,
+      [{ geometry: twin, from: 0, until: FURNITURE.lamp_post.shadow }],
+    );
     movable.push("paraires");
     for (const name of pieces.keys()) {
       if (!name.endsWith("_lod0")) continue;
@@ -214,7 +237,12 @@ export class PropsView implements StreetView {
       ]);
       movable.push(`piece:${model}`);
     }
-    field.define(GLASS, [level("bus_shelter_glass_lod0", 0, FURNITURE.bus_shelter.far)], { lit: glass, depth: null }, []);
+    field.define(
+      GLASS,
+      [level("bus_shelter_glass_lod0", 0, FURNITURE.bus_shelter.far)],
+      { lit: glass, depth: null },
+      [],
+    );
     const plates = plateGeometry();
     field.define("plates", [{ geometry: plates, from: 0, until: FURNITURE.sign.far }], plateMaterials, [
       { geometry: plates, from: 0, until: FURNITURE.sign.shadow },
@@ -311,7 +339,10 @@ export class PropsView implements StreetView {
       const y = matrices[at + 13]!;
       const z = matrices[at + 14]!;
       upright(matrices, i);
-      matrix.premultiply(spin.makeRotationAxis(axis.set(dz, 0, -dx), angle)).setPosition(x, y, z).toArray(matrices, at);
+      matrix
+        .premultiply(spin.makeRotationAxis(axis.set(dz, 0, -dx), angle))
+        .setPosition(x, y, z)
+        .toArray(matrices, at);
       this.field.invalidate(name, "instances");
       if (name === "bus_shelter") this.field.invalidate(GLASS, "instances");
     }
@@ -370,7 +401,8 @@ export class PropsView implements StreetView {
   /** Sorts the copies in view by level of detail. Call it once the camera has moved for good. */
   update(camera: Camera, time: number, timeOfDay: number, quality: Quality) {
     this.uniforms.uTime.value = time;
-    this.uniforms.uNight.value = 1 - MathUtils.smoothstep(timeOfDay, 6.75, 7.25) * (1 - MathUtils.smoothstep(timeOfDay, 19.75, 20.25));
+    this.uniforms.uNight.value =
+      1 - MathUtils.smoothstep(timeOfDay, 6.75, 7.25) * (1 - MathUtils.smoothstep(timeOfDay, 19.75, 20.25));
     if (this.signals.size && updateLamps(this.signals, trafficSignals(), worldClock())) {
       this.field.invalidate("signal", "visibility");
     }

@@ -10,7 +10,16 @@ export const HANDLINGS: readonly GameState["handling"][] = ["real", "easy"];
 const KEY = "arraona.preferences";
 type Preferences = Pick<
   GameState,
-  "quality" | "transmission" | "handling" | "timeOfDay" | "volume" | "showFps" | "vibration" | "carId" | "modId" | "personId"
+  | "quality"
+  | "transmission"
+  | "handling"
+  | "timeOfDay"
+  | "volume"
+  | "showFps"
+  | "vibration"
+  | "carId"
+  | "modId"
+  | "personId"
 >;
 type Stored = Preferences & { paints: Paints };
 
@@ -69,7 +78,8 @@ function openStorage(): Storage | null {
 
 function saveChanges(storage: Storage, saved: string | null) {
   const save = () => {
-    const { quality, transmission, handling, timeOfDay, volume, showFps, vibration, carId, modId, personId } = useGame.getState();
+    const { quality, transmission, handling, timeOfDay, volume, showFps, vibration, carId, modId, personId } =
+      useGame.getState();
     const next = JSON.stringify({
       quality,
       transmission,

@@ -125,7 +125,13 @@ class Gate {
     for (const mesh of [this.poles, this.lanterns, this.stitches]) mesh.dispose();
   }
 
-  place(index: number, spot: Checkpoint, ring: boolean, finish: boolean, groundHeight: (x: number, z: number) => number) {
+  place(
+    index: number,
+    spot: Checkpoint,
+    ring: boolean,
+    finish: boolean,
+    groundHeight: (x: number, z: number) => number,
+  ) {
     this.index = index;
     this.farewell = 0;
     this.group.visible = true;
@@ -135,8 +141,7 @@ class Gate {
     const leftFoot = groundHeight(spot.x - cos * half, spot.z + sin * half);
     const rightFoot = groundHeight(spot.x + cos * half, spot.z - sin * half);
     /** Height of the rope, u from -1 at the left pole to 1 at the right one. */
-    const rope = (u: number) =>
-      leftFoot + ((rightFoot - leftFoot) * (u + 1)) / 2 + POLE_HEIGHT + RISE * (1 - u * u);
+    const rope = (u: number) => leftFoot + ((rightFoot - leftFoot) * (u + 1)) / 2 + POLE_HEIGHT + RISE * (1 - u * u);
 
     const position = this.band.geometry.getAttribute("position") as BufferAttribute;
     const uv = this.band.geometry.getAttribute("uv") as BufferAttribute;

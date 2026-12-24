@@ -86,7 +86,9 @@ const CATALOGUE: Record<string, Plate> = {
 
 export const PLATES: Record<string, Plate> = {
   ...CATALOGUE,
-  ...Object.fromEntries(Object.entries(PANELS).map(([code, boards]) => [code, { width: BOARD.width, height: panelHeight(boards) }])),
+  ...Object.fromEntries(
+    Object.entries(PANELS).map(([code, boards]) => [code, { width: BOARD.width, height: panelHeight(boards) }]),
+  ),
 };
 export const PLATE_CODES = Object.keys(PLATES);
 

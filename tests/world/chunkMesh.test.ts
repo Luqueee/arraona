@@ -4,9 +4,14 @@ import { ChunkMesh, chunkSettings } from "../../app/game/world/chunkMesh";
 
 test("render lists reject distant cells independently for the camera and the sun", () => {
   const material = new MeshBasicMaterial();
-  const mesh = new ChunkMesh(new BufferGeometry(), {
-    ranges: new Uint32Array([0, 3]), boxes: new Float32Array([-1, 0, -11, 1, 2, -9]),
-  }, { material, depth: material });
+  const mesh = new ChunkMesh(
+    new BufferGeometry(),
+    {
+      ranges: new Uint32Array([0, 3]),
+      boxes: new Float32Array([-1, 0, -11, 1, 2, -9]),
+    },
+    { material, depth: material },
+  );
   const camera = new PerspectiveCamera(60, 1, 1, 100);
   const sun = new OrthographicCamera(-50, 50, 50, -50, 1, 100);
   const listed = (view: PerspectiveCamera | OrthographicCamera) => {
@@ -15,7 +20,11 @@ test("render lists reject distant cells independently for the camera and the sun
     return !mesh.frustumCulled || mesh.intersectsFrustum(new Frustum().setFromProjectionMatrix(projection));
   };
   try {
-    for (const [x, visible, casts] of [[20, false, true], [1000, false, false], [0, true, true]] as const) {
+    for (const [x, visible, casts] of [
+      [20, false, true],
+      [1000, false, false],
+      [0, true, true],
+    ] as const) {
       mesh.position.x = x;
       mesh.updateMatrix();
       mesh.updateMatrixWorld(true);
@@ -30,16 +39,23 @@ test("render lists reject distant cells independently for the camera and the sun
 
 test("offscreen chunks disappear and reappear in the camera and shadow passes", () => {
   const material = new MeshBasicMaterial();
-  const mesh = new ChunkMesh(new BufferGeometry(), {
-    ranges: new Uint32Array([0, 3]), boxes: new Float32Array([-1, -1, -11, 1, 1, -9]),
-  }, { material, depth: material });
+  const mesh = new ChunkMesh(
+    new BufferGeometry(),
+    {
+      ranges: new Uint32Array([0, 3]),
+      boxes: new Float32Array([-1, -1, -11, 1, 1, -9]),
+    },
+    { material, depth: material },
+  );
   const camera = new PerspectiveCamera(60, 1, 1, 100);
   camera.updateMatrixWorld();
   mesh.updateMatrixWorld();
   // Three's private draw count is the actual range list submitted to the renderer.
   const draws = mesh as unknown as { _multiDrawCount: number };
-  const render = () => mesh.onBeforeRender(null as never, null as never, camera, null as never, null as never, null as never);
-  const shadow = () => mesh.onBeforeShadow(null as never, null as never, camera, camera, null as never, null as never, null as never);
+  const render = () =>
+    mesh.onBeforeRender(null as never, null as never, camera, null as never, null as never, null as never);
+  const shadow = () =>
+    mesh.onBeforeShadow(null as never, null as never, camera, camera, null as never, null as never, null as never);
   const previous = chunkSettings.shadowDistance;
   try {
     chunkSettings.shadowDistance = 100;
@@ -70,10 +86,14 @@ test("offscreen chunks disappear and reappear in the camera and shadow passes", 
 
 test("distance limits exclude the boundary and keep visible chunks nearest first", () => {
   const material = new MeshBasicMaterial();
-  const mesh = new ChunkMesh(new BufferGeometry(), {
-    ranges: new Uint32Array([0, 3, 3, 3, 6, 3]),
-    boxes: new Float32Array([-1, -1, -10, 1, 1, -9, -1, -1, -11, 1, 1, -10, -1, -1, -6, 1, 1, -5]),
-  }, { material, depth: material, drawn: 10, casts: 5 });
+  const mesh = new ChunkMesh(
+    new BufferGeometry(),
+    {
+      ranges: new Uint32Array([0, 3, 3, 3, 6, 3]),
+      boxes: new Float32Array([-1, -1, -10, 1, 1, -9, -1, -1, -11, 1, 1, -10, -1, -1, -6, 1, 1, -5]),
+    },
+    { material, depth: material, drawn: 10, casts: 5 },
+  );
   const camera = new PerspectiveCamera(60, 1, 1, 100);
   camera.updateMatrixWorld();
   mesh.updateMatrixWorld();
@@ -91,20 +111,38 @@ test("distance limits exclude the boundary and keep visible chunks nearest first
 
 test("colour ranges join only forward neighbours after distance sorting", () => {
   const material = new MeshBasicMaterial();
-  const mesh = new ChunkMesh(new BufferGeometry(), {
-    ranges: Uint32Array.of(0, 3, 3, 6, 9, 3, 12, 3),
-    boxes: Float32Array.from([8, 9, 10, 5].flatMap(z => [-1, 0, -z - 1, 1, 1, -z])),
-  }, { material });
+  const mesh = new ChunkMesh(
+    new BufferGeometry(),
+    {
+      ranges: Uint32Array.of(0, 3, 3, 6, 9, 3, 12, 3),
+      boxes: Float32Array.from([8, 9, 10, 5].flatMap((z) => [-1, 0, -z - 1, 1, 1, -z])),
+    },
+    { material },
+  );
   const camera = new PerspectiveCamera(60, 1, 1, 100);
-  const draws = mesh as unknown as { _multiDrawCount: number; _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array };
+  const draws = mesh as unknown as {
+    _multiDrawCount: number;
+    _multiDrawStarts: Int32Array;
+    _multiDrawCounts: Int32Array;
+  };
   const render = () => {
     mesh.onBeforeRender(null as never, null as never, camera, null as never, null as never, null as never);
-    return Array.from({ length: draws._multiDrawCount }, (_, i) => [draws._multiDrawStarts[i], draws._multiDrawCounts[i]]);
+    return Array.from({ length: draws._multiDrawCount }, (_, i) => [
+      draws._multiDrawStarts[i],
+      draws._multiDrawCounts[i],
+    ]);
   };
   try {
-    expect(render()).toEqual([[48, 3], [0, 12]]);
+    expect(render()).toEqual([
+      [48, 3],
+      [0, 12],
+    ]);
     mesh.hidden.add(1);
-    expect(render()).toEqual([[48, 3], [0, 3], [36, 3]]);
+    expect(render()).toEqual([
+      [48, 3],
+      [0, 3],
+      [36, 3],
+    ]);
   } finally {
     mesh.dispose();
     material.dispose();
@@ -114,25 +152,42 @@ test("colour ranges join only forward neighbours after distance sorting", () => 
 test("fully visible shadow groups preserve holes, source order and partial distance cutoffs", () => {
   const material = new MeshBasicMaterial();
   const indices = Array.from({ length: 12 }, (_, i) => i);
-  const mesh = new ChunkMesh(new BufferGeometry(), {
-    ranges: Uint32Array.from(indices.flatMap((i) => [3 * i, 3])),
-    boxes: Float32Array.from(indices.flatMap((i) => [-1, 0, -11 - i, 1, 1, -10 - i])),
-  }, { material, depth: material });
+  const mesh = new ChunkMesh(
+    new BufferGeometry(),
+    {
+      ranges: Uint32Array.from(indices.flatMap((i) => [3 * i, 3])),
+      boxes: Float32Array.from(indices.flatMap((i) => [-1, 0, -11 - i, 1, 1, -10 - i])),
+    },
+    { material, depth: material },
+  );
   const camera = new PerspectiveCamera(60, 1, 1, 100);
   camera.updateMatrixWorld();
   mesh.updateMatrixWorld();
-  const draws = mesh as unknown as { _multiDrawCount: number; _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array };
+  const draws = mesh as unknown as {
+    _multiDrawCount: number;
+    _multiDrawStarts: Int32Array;
+    _multiDrawCounts: Int32Array;
+  };
   const shadow = (distance: number) => {
     chunkSettings.shadowDistance = distance;
     mesh.onBeforeShadow(null as never, null as never, camera, camera, null as never, null as never, null as never);
-    return Array.from({ length: draws._multiDrawCount }, (_, i) => [draws._multiDrawStarts[i], draws._multiDrawCounts[i]]);
+    return Array.from({ length: draws._multiDrawCount }, (_, i) => [
+      draws._multiDrawStarts[i],
+      draws._multiDrawCounts[i],
+    ]);
   };
   const previous = chunkSettings.shadowDistance;
   try {
     expect(shadow(100)).toEqual([[0, 36]]);
     mesh.hidden.add(2);
-    expect(shadow(100)).toEqual([[0, 6], [36, 27]]);
-    expect(shadow(15)).toEqual([[0, 6], [36, 6]]);
+    expect(shadow(100)).toEqual([
+      [0, 6],
+      [36, 27],
+    ]);
+    expect(shadow(15)).toEqual([
+      [0, 6],
+      [36, 6],
+    ]);
     expect(shadow(10)).toEqual([]);
   } finally {
     chunkSettings.shadowDistance = previous;
@@ -143,10 +198,14 @@ test("fully visible shadow groups preserve holes, source order and partial dista
 
 test("a group outside the view still casts into it through its tallest piece", () => {
   const material = new MeshBasicMaterial();
-  const mesh = new ChunkMesh(new BufferGeometry(), {
-    ranges: new Uint32Array([0, 3, 3, 3]),
-    boxes: new Float32Array([8, 0, -11, 9, 8, -9, 12, 0, -11, 13, 1, -9]),
-  }, { material, depth: material });
+  const mesh = new ChunkMesh(
+    new BufferGeometry(),
+    {
+      ranges: new Uint32Array([0, 3, 3, 3]),
+      boxes: new Float32Array([8, 0, -11, 9, 8, -9, 12, 0, -11, 13, 1, -9]),
+    },
+    { material, depth: material },
+  );
   const camera = new PerspectiveCamera(60, 1, 1, 100);
   camera.updateMatrixWorld();
   const sun = new OrthographicCamera(-100, 100, 100, -100, 1, 200);
