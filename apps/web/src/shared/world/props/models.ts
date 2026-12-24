@@ -1,7 +1,7 @@
 export const TREES_URL = "/models/props_trees.glb";
-export const FURNITURE_URL = "/models/props_furniture.glb";
+export const FURNITURE_URL = import.meta.env?.VITE_FURNITURE_URL ?? "/models/props_furniture.glb";
 /** What is left of the furniture when it breaks. */
-export const PIECES_URL = "/models/props_pieces.glb";
+export const PIECES_URL = import.meta.env?.VITE_PIECES_URL ?? "/models/props_pieces.glb";
 
 export interface TreeModel {
   name: string;

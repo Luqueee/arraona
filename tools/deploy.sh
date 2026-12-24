@@ -13,7 +13,20 @@ client=apps/web/build/client
 expected=$(ssh websites 'sha256sum /srv/arraona/public/index.html' | cut -d' ' -f1)
 [[ $expected =~ ^[0-9a-f]{64}$ ]]
 bun run check
+# Keep the client and its furniture geometry in sync without replacing shared models.
+asset_url() {
+  local hash
+  hash=$(shasum -a 256 "public/$1" | cut -c1-16)
+  printf '/assets/%s-%s.%s' "$(basename "${1%.*}")" "$hash" "${1##*.}"
+}
+VITE_FURNITURE_URL=$(asset_url models/props_furniture.glb)
+VITE_PIECES_URL=$(asset_url models/props_pieces.glb)
+VITE_FURNITURE_COLOR_URL=$(asset_url textures/props/furniture_color.webp)
+export VITE_FURNITURE_URL VITE_PIECES_URL VITE_FURNITURE_COLOR_URL
 bun run build
+cp "$client/models/props_furniture.glb" "$client$VITE_FURNITURE_URL"
+cp "$client/models/props_pieces.glb" "$client$VITE_PIECES_URL"
+cp "$client/textures/props/furniture_color.webp" "$client$VITE_FURNITURE_COLOR_URL"
 files=(cars.json toyota-{sera,corolla-bz}/{car.kn5,car.kn5.json,distant.kn5,side.webp} toyota-corolla-bz/shadow.kn5)
 for file in "${files[@]}"; do test -s "mods/$file" || { echo "Missing mods/$file" >&2; exit 1; }; done
 bun -e 'import cars from "./mods/cars.json";

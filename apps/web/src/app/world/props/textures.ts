@@ -26,7 +26,8 @@ export interface Surfaces {
 }
 
 async function decode(name: string): Promise<ImageBitmap> {
-  const url = `/textures/props/${name}.webp`;
+  const atlas = name === "furniture_color" && import.meta.env.VITE_FURNITURE_COLOR_URL;
+  const url = atlas || `/textures/props/${name}.webp`;
   const response = await fetch(url);
   if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
   return createImageBitmap(await response.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
