@@ -1,0 +1,17 @@
+schema: spec-driven
+
+context: |
+  Language: Spanish
+  All artifacts must be written in Spanish.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  Arraona es un juego de conducción en navegador basado en Sabadell.
+  Usa Bun, TypeScript, React Three Fiber, Three.js y Rapier WASM.
+  Distingue la pista de pruebas de la ciudad y la simulación del renderizado.
+skillsScope: project
+
+rules:
+  proposal:
+    - Indica el alcance y qué queda fuera del cambio.
+  tasks:
+    - Incluye una comprobación reproducible por comportamiento afectado.
+    - Para rendimiento, compara antes y después en la misma escena, dispositivo y configuración.
