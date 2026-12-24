@@ -13,6 +13,7 @@ export {
   motion,
   outgoing,
   spawn,
+  telemetry,
   validated,
 } from "./network";
 export type { Correction, Input, Marker, Motion, Output, Publish, Snapshot } from "./network";

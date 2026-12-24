@@ -7,6 +7,7 @@ services:
       - "127.0.0.1:2567:2567"
     environment:
       ARRAONA_ORIGINS: ${ARRAONA_ORIGINS:-}
+      ARRAONA_ADMIN_PASSWORD: ${ARRAONA_ADMIN_PASSWORD:-}
     volumes:
       - ../../data/dedicated-host:/app/data
       - ${ARRAONA_WORLD_ROOT:?Set ARRAONA_WORLD_ROOT to the directory containing world}:/world-root:ro

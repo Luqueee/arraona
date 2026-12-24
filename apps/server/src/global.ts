@@ -7,6 +7,8 @@ import { chooseStart, fillBays } from "@arraona/simulation";
 import RAPIER from "@dimforge/rapier3d-compat";
 import { openDrivers } from "@arraona/database";
 import { City } from "./application/city";
+import { Observatory } from "./application/observatory";
+import { installDashboard } from "./adapters/bun/dashboard";
 import { cityRoom } from "./adapters/colyseus/city-room";
 import { Authority } from "./adapters/rapier/authority";
 import { damageLog } from "./adapters/files/damage-log";
@@ -71,13 +73,15 @@ export async function serveCity(root: string, port = CITY_PORT) {
   const hostname = process.env.ARRAONA_HOST ?? "localhost";
   const { transport, markReady } = cityTransport();
   const server = new Server({ transport, greet: false });
+  const monitor = new Observatory();
+  installDashboard(transport, monitor, () => matchMaker.getLocalRoomById(CITY)?.clients.length ?? 0);
   matchMaker.controller.exposedMethods = ["joinById", "reconnect"];
   const { events }: EventsFile = await Bun.file(`${root}/world/events.json`).json();
 
   const courses = events.filter((event) => event.kind === "sprint");
   server.define(
     CITY,
-    cityRoom((room) => {
+    cityRoom(monitor, (room) => {
       const store = openDrivers();
       const movement = new Authority();
       try {

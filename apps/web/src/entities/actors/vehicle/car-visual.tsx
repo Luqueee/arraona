@@ -654,22 +654,28 @@ function merge(list: Piece[], palette: Palette | null) {
   return geometry;
 }
 
+/** The pixels are identical for every car; each texture still has its own GPU lifetime. */
+let flakePixels: Uint8Array | undefined;
+
 /** Normal map of tiny randomly tilted flakes, seen under the clear coat. */
 function flakeTexture() {
   const size = 256;
-  const data = new Uint8Array(size * size * 4);
-  let seed = 1;
-  const random = () => {
-    seed = (seed * 48271) % 2147483647;
-    return seed / 2147483647;
-  };
-  for (let i = 0; i < data.length; i += 4) {
-    data[i] = 128 + (random() - 0.5) * 150;
-    data[i + 1] = 128 + (random() - 0.5) * 150;
-    data[i + 2] = 235;
-    data[i + 3] = 255;
+  if (!flakePixels) {
+    const data = new Uint8Array(size * size * 4);
+    let seed = 1;
+    const random = () => {
+      seed = (seed * 48271) % 2147483647;
+      return seed / 2147483647;
+    };
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = 128 + (random() - 0.5) * 150;
+      data[i + 1] = 128 + (random() - 0.5) * 150;
+      data[i + 2] = 235;
+      data[i + 3] = 255;
+    }
+    flakePixels = data;
   }
-  const texture = new DataTexture(data, size, size, RGBAFormat);
+  const texture = new DataTexture(flakePixels, size, size, RGBAFormat);
   texture.wrapS = texture.wrapT = RepeatWrapping;
   // The body's UVs are in metres: one tile covers 14 cm.
   texture.repeat.set(7, 7);

@@ -42,9 +42,16 @@ export async function compileOffscreen(gl: WebGLRenderer, scene: Scene, camera: 
   }
   const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
   const previous = gl.getRenderTarget();
-  gl.setRenderTarget(target);
-  const compiled = gl.compileAsync(object, camera, scene);
-  gl.setRenderTarget(previous);
-  await compiled;
-  target.dispose();
+  try {
+    let compiled: Promise<unknown>;
+    try {
+      gl.setRenderTarget(target);
+      compiled = gl.compileAsync(object, camera, scene);
+    } finally {
+      gl.setRenderTarget(previous);
+    }
+    await compiled;
+  } finally {
+    target.dispose();
+  }
 }

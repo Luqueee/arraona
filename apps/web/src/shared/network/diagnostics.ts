@@ -1,8 +1,30 @@
 import type { Room } from "@colyseus/sdk";
 
-// Sample application messages, not WebSocket bytes. Only probe while the HUD is visible.
+import { telemetry } from "@arraona/protocol";
+
+// Optional shared measurements use their own probe, independent of HUD rates.
 class Diagnostics {
   private connection?: Room;
+  private profileStamp = -1;
+  private profilePing: number | null = null;
+  private lastIncident = -Infinity;
+
+  probeProfile() {
+    this.profilePing = null;
+    this.profileStamp = performance.now();
+    this.connection?.send("probe", this.profileStamp);
+  }
+
+  share(payload: { kind: string; [key: string]: unknown }) {
+    if (!this.connection) return;
+    const profile = payload.kind === "profile";
+    const now = performance.now();
+    if (!profile && now - this.lastIncident < 500) return;
+    const report = telemetry.safeParse(profile ? { ...payload, ping: this.profilePing } : payload);
+    if (!report.success) return;
+    if (!profile) this.lastIncident = now;
+    this.connection.send("telemetry", report.data);
+  }
   private since = 0;
   private sent = -1;
   private ping = -1;
@@ -15,6 +37,8 @@ class Diagnostics {
 
   connect(room?: Room) {
     this.connection = room;
+    this.profileStamp = -1;
+    this.profilePing = null;
     this.sent = this.ping = -1;
     this.jitter = 0;
     this.resetWindow(performance.now());
@@ -26,6 +50,10 @@ class Diagnostics {
   }
 
   reply(stamp: number, interval: number, cost: number) {
+    if (stamp === this.profileStamp) {
+      this.profilePing = performance.now() - stamp;
+      this.profileStamp = -1;
+    }
     if (stamp !== this.sent) return;
     const ping = performance.now() - stamp;
     if (this.ping >= 0) this.jitter += (Math.abs(ping - this.ping) - this.jitter) / 4;

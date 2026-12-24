@@ -52,6 +52,8 @@ export class CityClient {
 
   private clear(status: string) {
     this.ready = false;
+    this.sent = -Infinity;
+    this.vehicle = undefined;
     diagnostics.connect();
     this.reconciliation.reset(performance.now());
     this.closeSocial?.();
@@ -189,6 +191,11 @@ export class CityClient {
       } else {
         const previous = peer.after;
         if (values.some((value, i) => value !== previous[i])) advanceMotion(peer, values, now);
+        else if (now - peer.received >= peer.duration) {
+          // A parked car still receives packets; its next movement is not a stall.
+          peer.before = previous.slice();
+          peer.received = now;
+        }
       }
       peer.sequence = sequence;
       peer.car.paint = paint;

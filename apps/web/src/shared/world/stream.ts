@@ -4,7 +4,6 @@ import {
   type CellsFile,
   type EventsFile,
   HALF,
-  cellAt,
   cellCentre,
   cellId,
   profile,
@@ -12,7 +11,7 @@ import {
 } from "@arraona/shared";
 import type { Order, Report, Visuals } from "./cell-worker";
 import type { Far } from "./far/build";
-import { addCell, cells, heldCells, removeCell, setFarTerrain, useCells } from "./cells";
+import { addCell, cells, heldCells, removeCell, resetVisibility, setFarTerrain, useCells } from "./cells";
 import type { Joined } from "@arraona/engine";
 
 /** Cells closer than this to the player, or to where the car will be soon, are loaded, metres. */
@@ -61,6 +60,7 @@ export function distanceTo(id: CellId, x: number, z: number): number {
 }
 
 const starts = new WeakMap<Thread, number>();
+const rebuild = new Set<CellId>();
 
 /** Loads what the whole map shares. Cells follow with `follow`. */
 export async function openMap(signal: AbortSignal): Promise<void> {
@@ -78,6 +78,10 @@ export async function openMap(signal: AbortSignal): Promise<void> {
 /** From now on cells are shown on this stage. Returns what ends it. */
 export function setStage(next: Stage): () => void {
   stage = next;
+  // The retired stage owned every uploaded mesh. Keep physics alive while workers rebuild them.
+  resetVisibility();
+  rebuild.clear();
+  for (const id of cells.loaded.keys()) if (!pending.has(id)) rebuild.add(id);
   if (far) next.setFar(far);
   for (const [id, visuals] of pending) next.arrive(id, visuals);
   pending.clear();
@@ -134,6 +138,7 @@ export function follow(x: number, z: number, vx: number, vz: number): void {
   let excess = cells.loaded.size - MOST;
   for (const id of spare) {
     if (distanceTo(id, x, z) < FAR && excess-- <= 0) continue;
+    rebuild.delete(id);
     if (!pending.delete(id)) stage?.leave(id);
     removeCell(id);
   }
@@ -143,9 +148,17 @@ export function follow(x: number, z: number, vx: number, vz: number): void {
     thread.cancelled = true;
     send(thread, { type: "cancel", id });
   }
+  schedule(wanted);
+
+  const held = new Set(heldCells());
+  const loading = wanted.filter((id) => !cells.loaded.has(id) && (held.has(id) || distanceTo(id, x, z) < WAITING));
+  if (loading.join() !== useCells.getState().loading.join()) useCells.setState({ loading });
+}
+
+function schedule(wanted: CellId[]) {
   for (const id of wanted) {
     if (
-      cells.loaded.has(id) ||
+      (cells.loaded.has(id) && !rebuild.has(id)) ||
       threads.some((t) => t.building === id) ||
       (failedUntil.get(id) ?? 0) > performance.now()
     )
@@ -156,10 +169,6 @@ export function follow(x: number, z: number, vx: number, vz: number): void {
     if (profile) starts.set(thread, performance.now());
     send(thread, { type: "build", id, joined: joinedOf(id) });
   }
-
-  const held = new Set(heldCells());
-  const loading = wanted.filter((id) => !cells.loaded.has(id) && (held.has(id) || distanceTo(id, x, z) < WAITING));
-  if (loading.join() !== useCells.getState().loading.join()) useCells.setState({ loading });
 }
 
 /** Lets go of everything, for when the game goes away. */
@@ -174,6 +183,7 @@ export function closeMap(): void {
   setFarTerrain(null);
   failedUntil.clear();
   for (const id of [...cells.loaded.keys()]) {
+    rebuild.delete(id);
     if (!pending.delete(id)) stage?.leave(id);
     removeCell(id);
   }
@@ -206,14 +216,18 @@ function loadFar() {
   worker.postMessage({ type: "far", known: useCells.getState().known } satisfies Order);
 }
 
+function receiveGround(thread: Thread, report: Extract<Report, { type: "ground" }>) {
+  const { id, heights, decks, water, physics, traffic } = report;
+  if (thread.cancelled || cells.loaded.has(id)) return;
+  addCell(id, { heights, decks, water, physics, traffic });
+  if (profile) record(profile.groundReady, starts.get(thread)!);
+}
+
 function receive(thread: Thread, report: Report) {
   if (report.type === "far") return;
   const { id } = report;
   if (report.type === "ground") {
-    if (thread.cancelled) return;
-    const { heights, decks, water, physics, traffic } = report;
-    addCell(id, { heights, decks, water, physics, traffic });
-    if (profile) record(profile.groundReady, starts.get(thread)!);
+    receiveGround(thread, report);
     return;
   }
   const { cancelled } = thread;
@@ -224,15 +238,19 @@ function receive(thread: Thread, report: Report) {
     // It can have left again while its visuals were still being built.
     if (!cells.loaded.has(id)) return;
     if (profile) record(profile.visualsReady, starts.get(thread)!);
+    rebuild.delete(id);
     if (stage) stage.arrive(id, report.visuals);
     else pending.set(id, report.visuals);
   } else if (report.type === "failed") {
-    console.error(`Cell ${id}: ${report.message}`);
-    // Ground without a city on it: the next attempt builds both.
-    if (cells.loaded.has(id)) removeCell(id);
-    failedUntil.set(id, performance.now() + RETRY);
-    for (const listener of failures) listener(report.message);
+    failCell(id, report.message);
   }
+}
+
+function failCell(id: CellId, message: string) {
+  console.error(`Cell ${id}: ${message}`);
+  if (!rebuild.has(id) && cells.loaded.has(id)) removeCell(id);
+  failedUntil.set(id, performance.now() + RETRY);
+  for (const listener of failures) listener(message);
 }
 
 const failures = new Set<(message: string) => void>();

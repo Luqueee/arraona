@@ -1,5 +1,5 @@
-import { Canvas, useFrame } from "@react-three/fiber";
-import { Suspense, useRef } from "react";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Suspense, useEffect, useRef, useState } from "react";
 import { PCFShadowMap } from "three";
 import { Effects } from "./env/effects";
 import { Environment } from "./env/environment";
@@ -24,18 +24,36 @@ function SceneReady() {
   const elapsed = useRef(0);
   const smooth = useRef(0);
   const shaders = useRef<"waiting" | "compiling" | "ready">("waiting");
+  const generation = useRef(0);
+  useContextRecovery(() => {
+    generation.current++;
+    elapsed.current = 0;
+    smooth.current = 0;
+    shaders.current = "waiting";
+  });
+  function steadyFrames() {
+    return elapsed.current > (onTrack ? 0.25 : 2) && smooth.current >= SMOOTH_FRAMES;
+  }
   useFrame(({ gl, scene, camera }, delta) => {
-    if (useGame.getState().phase !== "loading" || !isSettled()) return;
+    if (useGame.getState().phase !== "loading" || !isSettled() || gl.getContext().isContextLost()) return;
     elapsed.current += delta;
     smooth.current = delta < 0.1 ? smooth.current + 1 : 0;
-    const steady = elapsed.current > (onTrack ? 0.25 : 2) && smooth.current >= SMOOTH_FRAMES;
+    const steady = steadyFrames();
     if (steady && shaders.current === "waiting") {
       shaders.current = "compiling";
-      // Also what is out of sight.
-      void compileOffscreen(gl, scene, camera).then(() => {
-        shaders.current = "ready";
-        smooth.current = 0;
-      });
+      const current = generation.current;
+      void compileOffscreen(gl, scene, camera).then(
+        () => {
+          if (current !== generation.current) return;
+          shaders.current = "ready";
+          smooth.current = 0;
+        },
+        (error: unknown) => {
+          if (current !== generation.current) return;
+          console.error("[Arraona] Shader warmup failed", error);
+          shaders.current = "ready";
+        },
+      );
       return;
     }
     if ((steady && shaders.current === "ready") || elapsed.current > MAX_WARMUP_SECONDS) {
@@ -43,6 +61,20 @@ function SceneReady() {
     }
   });
   return null;
+}
+
+function useContextRecovery(lost: () => void) {
+  const gl = useThree((state) => state.gl);
+  const invalidate = useThree((state) => state.invalidate);
+  useEffect(() => {
+    const restored = () => invalidate();
+    gl.domElement.addEventListener("webglcontextlost", lost);
+    gl.domElement.addEventListener("webglcontextrestored", restored);
+    return () => {
+      gl.domElement.removeEventListener("webglcontextlost", lost);
+      gl.domElement.removeEventListener("webglcontextrestored", restored);
+    };
+  }, [gl, invalidate, lost]);
 }
 
 /** Plaça del Doctor Robert, between the town hall and Sant Fèlix. */
@@ -66,6 +98,24 @@ function MenuCamera() {
   return null;
 }
 
+// City meshes live only in WebGL buffers. Reopen the stage and regenerate lighting
+// after a context reset without remounting gameplay or losing the network session.
+function WorldGraphics() {
+  const canvas = useThree((s) => s.gl.domElement);
+  const [generation, setGeneration] = useState(0);
+  useEffect(() => {
+    const restore = () => setGeneration((n) => n + 1);
+    canvas.addEventListener("webglcontextrestored", restore);
+    return () => canvas.removeEventListener("webglcontextrestored", restore);
+  }, [canvas]);
+  return (
+    <>
+      <Environment key={`lighting-${generation}`} />
+      {onTrack ? <TestTrack /> : <City key={generation} />}
+    </>
+  );
+}
+
 export default function GameCanvas() {
   const quality = useGame((s) => s.quality);
   return (
@@ -84,8 +134,7 @@ export default function GameCanvas() {
         gl.debug.checkShaderErrors = import.meta.env.DEV;
       }}
     >
-      <Environment />
-      {onTrack ? <TestTrack /> : <City />}
+      <WorldGraphics />
       <Suspense fallback={null}>
         <Gameplay />
       </Suspense>

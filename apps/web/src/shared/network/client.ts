@@ -22,6 +22,7 @@ export class TrackClient {
   private socket?: WebSocket;
   private sent = -Infinity;
   private received = 0;
+  private reconnectAt = 0;
   private previous: Pose | null = null;
   private current: Pose | null = null;
   private update: Update | null = null;
@@ -31,9 +32,11 @@ export class TrackClient {
   reset = false;
 
   disconnect() {
-    if (!this.socket) return;
-    this.socket.close();
+    const socket = this.socket;
     this.socket = undefined;
+    socket?.close();
+    this.reconnectAt = 0;
+    this.sent = -Infinity;
     this.update = this.current = this.previous = null;
     useRace.setState({ status: "", rival: null });
   }
@@ -45,6 +48,8 @@ export class TrackClient {
     useRace.setState({ status: "Conectando…" });
     socket.onclose = ({ code }) => {
       if (socket !== this.socket) return;
+      this.socket = undefined;
+      this.reconnectAt = code === 4001 ? Infinity : performance.now() + 3000;
       this.current = this.previous = this.update = null;
       useRace.setState({
         rival: null,
@@ -68,8 +73,8 @@ export class TrackClient {
   }
 
   frame(sim: Simulation, controls: DriveControls) {
-    if (!this.socket) this.connect();
     const now = performance.now();
+    if (!this.socket && now >= this.reconnectAt) this.connect();
     const { carId, modId } = useGame.getState();
     const { vehicle } = sim;
     if (this.socket?.readyState === WebSocket.OPEN && now - this.sent >= 30 && this.socket.bufferedAmount < 2048) {
@@ -106,6 +111,10 @@ export class TrackClient {
       body.setLinvel(this.vector.copy(vehicle.velocity).lerp(velocity, blend), true);
       body.setRotation(this.q.copy(vehicle.rotation).slerp(this.target.copy(rotation), blend), true);
     }
+    this.interpolateRival(now);
+  }
+
+  private interpolateRival(now: number) {
     const a = this.previous,
       b = this.current;
     if (!a || !b) return;

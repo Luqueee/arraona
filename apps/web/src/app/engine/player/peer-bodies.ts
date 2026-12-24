@@ -8,6 +8,9 @@ interface PeerBody {
   body: RapierModule.RigidBody;
   size: CarSize;
   seen: number;
+  x: number;
+  y: number;
+  z: number;
 }
 
 /** Kinematic representations of remote cars; the remote player remains authoritative over its pose. */
@@ -58,12 +61,11 @@ export class PeerBodies {
             .setCollisionGroups(((GROUPS.traffic & 0xffff0000) | (GROUPS.car >>> 16) | (GROUPS.person >>> 16)) >>> 0),
           body,
         );
-        slot = { body, size, seen: generation };
+        slot = { body, size, seen: generation, x, y, z };
         this.bodies.set(peer.id, slot);
       } else {
         slot.seen = generation;
-        slot.body.setNextKinematicTranslation(position);
-        slot.body.setNextKinematicRotation(rotation);
+        this.move(slot);
       }
     }
     for (const [id, slot] of this.bodies) {
@@ -71,6 +73,20 @@ export class PeerBodies {
       this.physics.removeRigidBody(slot.body);
       this.bodies.delete(id);
     }
+  }
+
+  private move(slot: PeerBody) {
+    const { x, y, z } = this.position;
+    if ((slot.x - x) ** 2 + (slot.y - y) ** 2 + (slot.z - z) ** 2 > 144) {
+      // Teleports must not sweep a kinematic collider through the local player.
+      slot.body.setTranslation(this.position, false);
+      slot.body.setRotation(this.rotation, false);
+    }
+    slot.x = x;
+    slot.y = y;
+    slot.z = z;
+    slot.body.setNextKinematicTranslation(this.position);
+    slot.body.setNextKinematicRotation(this.rotation);
   }
 
   /** Remove the bodies before freeing the Rapier world. */

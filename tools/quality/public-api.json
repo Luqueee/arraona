@@ -101,6 +101,7 @@
     "spawn",
     "sprintAction",
     "sprintBoard",
+    "telemetry",
     "type Correction",
     "type Drive",
     "type DriverSnapshot",

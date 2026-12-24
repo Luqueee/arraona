@@ -17,5 +17,6 @@ export {
 } from "./city-protocol";
 export type { Correction, Input, Marker, Motion, Output, Publish, Snapshot } from "./city-protocol";
 export { CarsDecoder, CarsEncoder } from "./cars-binary";
+export { telemetry } from "./telemetry";
 export { RANGE, ROOM } from "./track-protocol";
 export type { Drive, Pose, Update } from "./track-protocol";

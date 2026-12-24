@@ -47,6 +47,10 @@ const sights = new Map<CellId, PromiseWithResolvers<void>>();
 /** Loaded cells with everything there is to see on the screen. */
 const complete = new Set<CellId>();
 
+export function resetVisibility() {
+  complete.clear();
+}
+
 function when(id: CellId, done: { has(id: CellId): boolean }, pending: Map<CellId, PromiseWithResolvers<void>>) {
   if (done.has(id)) return;
   let entry = pending.get(id);
