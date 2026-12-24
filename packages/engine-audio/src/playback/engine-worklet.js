@@ -46,6 +46,7 @@ const firings = {
   "bmw-m8-competition": 4,
   "honda-nsx": 3,
   "nissan-skyline-r34": 3,
+  "toyota-supra-rz": 3,
   "mercedes-amg-gt3": 4,
   "lamborghini-gallardo-lp560": 5,
   "ferrari-599xx": 6,

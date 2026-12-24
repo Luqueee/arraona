@@ -49,6 +49,11 @@ static constexpr Motor rb26{6, .086, .0737, .1215, 8.5, .009, .0087,
     {2, .0345, .030, 256, 113, 113, {15, 15, 20, 24, 19, 20, 23, 25}, .045},
     {0, 4, 2, 5, 1, 3}, {.24, .12, .21, .22, .13, .25},
     .29, .32, 2.72, .016, .34, .17, {.5f, .5f, 3200, 3650}};
+// JZA80 RZ: square-bore 2JZ-GTE VVT-i, common plenum and sequential turbos.
+static constexpr Motor jzGte{6, .086, .086, .142, 8.5, .00825, .0084,
+    {2, .0336, .029, 236, 119, 112, {10, 14, 19, 17, 15, 17, 21, 24}, 0, 25},
+    {0, 4, 2, 5, 1, 3}, {.29, .2, .14, .16, .21, .3},
+    .36, .29, 2.96, .009, .21, .075, {.6f, .2f, 2350, 2980}};
 // NSX circuit build: use the 3,493 cc JNC1 long block, not the hybrid system.
 // https://global.honda/en/technical-review/PDF/029-2/Vol.29-2e.pdf
 static constexpr Motor nsx{6, .091, .0895, .153, 10, .0105, .010,

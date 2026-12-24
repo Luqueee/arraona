@@ -1,6 +1,7 @@
 import { setEngineSpeed } from "./engine-speed";
 
 interface Profile {
+  turbos?: boolean;
   /** Cut-off of the low-pass, Hz: closed throttle at rest, what the load adds, and what each rpm does. */
   tone: readonly [base: number, load: number, rpm: number];
   /** Level: always, at idle, with load and with revs. */
@@ -8,7 +9,7 @@ interface Profile {
 }
 
 const four: Profile = { tone: [1100, 2400, 0.46], level: [0.29, 0.36, 0.36, 0.09] };
-const boosted: Profile = { tone: [1450, 2700, 0.48], level: [0.33, 0.46, 0.45, 0.09] };
+const boosted: Profile = { turbos: true, tone: [1450, 2700, 0.48], level: [0.33, 0.46, 0.45, 0.09] };
 const race: Profile = { tone: [1250, 2900, 0.5], level: [0.31, 0.42, 0.41, 0.09] };
 const profiles = new Map<string, Profile>([
   ["vallesa", four],
@@ -19,6 +20,7 @@ const profiles = new Map<string, Profile>([
   ["bmw-m8-competition", boosted],
   ["honda-nsx", boosted],
   ["nissan-skyline-r34", boosted],
+  ["toyota-supra-rz", { turbos: true, tone: [830, 2150, 0.39], level: [0.34, 0.49, 0.4, 0.1] }],
   ["mazda-787b", race],
   ["mercedes-amg-gt3", race],
   ["ferrari-599xx", race],
@@ -98,7 +100,7 @@ export class EngineVoice {
 
   get simulatesTurbos() {
     const id = this.current;
-    return !!this.module && id !== null && !this.failed.has(id) && profiles.get(id) === boosted;
+    return !!this.module && id !== null && !this.failed.has(id) && profiles.get(id)?.turbos === true;
   }
 
   pop(strength: number, now: number) {

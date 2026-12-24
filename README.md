@@ -31,6 +31,10 @@ Run `bun run deploy` from the checkout with the two authorized Toyota mods and t
 
 The public garage is available at `https://arraona.luqueee.dev/?pista`. For direct access over SSH, run `bun run garage` and keep the tunnel open while using `http://127.0.0.1:4187/?pista`.
 
+## Local Toyota Supra RZ (1997)
+
+For the [OUTPISTON model](https://sketchfab.com/3d-models/1997-toyota-supra-rz-d6ed1376d91e4fd3b8e6fc061065c44f), put your own `source/1997 Toyota Supra RZ.glb` in `data/cache/supra/source.glb`. Run `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/blender/driving/japan/driving-toyota-supra-rz.py` and open `/?pista` with `bun run play`. The importer adds the car to **Coche** without replacing other cars. The model and generated assets are for private noncommercial use only. Keep them and the local catalog out of deployments.
+
 ## Local KN5 cars
 
 In `mods/cars.json`, set a local car's `model` to `/mods/<id>/car.kn5` instead of a GLB. Keep its size, dynamics, thumbnail and credits in the catalog. Use the dev server or `bun run play`. The normal build excludes `mods/`; the deployment script separately publishes the catalog and the two authorized Toyota models. Only use files you have permission to use.

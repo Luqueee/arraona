@@ -5,7 +5,7 @@ const MODS_URL = "/mods/cars.json";
 const RACE_CARS_URL = "/race-cars/cars.json";
 
 interface Mods {
-  mods: readonly (CarMod & { default?: boolean })[];
+  mods: readonly (CarMod & { default?: boolean; paint?: string })[];
   /** True once the request has ended, with or without cars. */
   ready: boolean;
 }
