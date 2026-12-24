@@ -141,9 +141,10 @@ export function dressBody(source: MeshStandardMaterial, plate: number[] | undefi
   return material;
 }
 
-/** Normal map of tiny randomly tilted flakes, seen under the clear coat. */
-export function flakeTexture() {
-  const size = 256;
+/** Share pixels across cars, but keep independent GPU texture lifetimes. */
+let flakePixels: Uint8Array | undefined;
+
+function makeFlakes(size: number) {
   const data = new Uint8Array(size * size * 4);
   let seed = 1;
   const random = () => {
@@ -156,7 +157,14 @@ export function flakeTexture() {
     data[i + 2] = 235;
     data[i + 3] = 255;
   }
-  const texture = new DataTexture(data, size, size, RGBAFormat);
+  return data;
+}
+
+/** Normal map of tiny randomly tilted flakes, seen under the clear coat. */
+export function flakeTexture() {
+  const size = 256;
+  flakePixels ??= makeFlakes(size);
+  const texture = new DataTexture(flakePixels, size, size, RGBAFormat);
   texture.wrapS = texture.wrapT = RepeatWrapping;
   // The body's UVs are in metres: one tile covers 14 cm.
   texture.repeat.set(7, 7);
