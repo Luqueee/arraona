@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import { type CarId, type CarMod, useGame } from "@arraona/shared";
 import { toggleFavorite, useDriverProfile } from "../model/profile";
 import { specOf } from "@arraona/vehicles";
@@ -75,10 +75,85 @@ function CarCard({ entry: { carId, mod }, group, chosen }: { entry: Entry; group
   );
 }
 
+const searchable = (text: string) =>
+  text
+    .normalize("NFD")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+
+function useCatalog(query: string) {
+  const mods = useMods((state) => state.mods);
+  const cars = useMemo(() => {
+    const entries = [...BUILT_IN, ...mods.map((mod): Entry => ({ carId: mod.base, mod }))];
+    return entries.map((entry) => ({ entry, key: searchable(entry.mod?.name ?? CAR_COPY[entry.carId].name) }));
+  }, [mods]);
+  const terms = query.split(/\s+/).map(searchable).filter(Boolean);
+  const matches = terms.length ? cars.filter(({ key }) => terms.every((term) => key.includes(term))) : cars;
+  return { matches, total: cars.length };
+}
+
+function SearchIcon() {
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+      <circle cx="10" cy="10" r="7" />
+      <path d="m15 15 6 6" />
+    </svg>
+  );
+}
+
+function CarList({ carId, modId }: { carId: CarId; modId: string | null }) {
+  const group = useId();
+  const [query, setQuery] = useState("");
+  const { matches, total } = useCatalog(query);
+
+  return (
+    <>
+      <div className="garage-search">
+        <SearchIcon />
+        <input
+          type="text"
+          role="searchbox"
+          aria-label="Buscar coche"
+          placeholder="Buscar marca o modelo"
+          autoComplete="off"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            event.target.form?.scrollIntoView({ block: "start" });
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && query) {
+              event.preventDefault();
+              setQuery("");
+            }
+          }}
+        />
+        {query && (
+          <button type="button" className="button" onClick={() => setQuery("")}>
+            Limpiar
+          </button>
+        )}
+        <span role="status">{`${matches.length} de ${total}`}</span>
+      </div>
+      <fieldset>
+        <legend className="unseen">Coche</legend>
+        {!matches.length && <p className="note">No hay coches que coincidan con tu búsqueda.</p>}
+        {matches.map(({ entry }) => (
+          <CarCard
+            key={entry.mod ? `mod:${entry.mod.id}` : entry.carId}
+            entry={entry}
+            group={group}
+            chosen={entry.mod ? entry.mod.id === modId : modId === null && entry.carId === carId}
+          />
+        ))}
+      </fieldset>
+    </>
+  );
+}
+
 export function CarScreen() {
   const carId = useGame((state) => state.carId);
   const modId = useGame((state) => state.modId);
-  const mods = useMods((state) => state.mods);
   const paint = usePaints((paints) => paintOf(paints, carId, modId));
   const name = useId();
   const favoriteId = modId ? `mod:${modId}` : `car:${carId}`;
@@ -87,17 +162,7 @@ export function CarScreen() {
 
   return (
     <form className="garage" onSubmit={(event) => event.preventDefault()}>
-      <fieldset>
-        <legend className="unseen">Coche</legend>
-        {[...BUILT_IN, ...mods.map((mod): Entry => ({ carId: mod.base, mod }))].map((entry) => (
-          <CarCard
-            key={entry.mod ? `mod:${entry.mod.id}` : entry.carId}
-            entry={entry}
-            group={`${name}car`}
-            chosen={entry.mod ? entry.mod.id === modId : modId === null && entry.carId === carId}
-          />
-        ))}
-      </fieldset>
+      <CarList carId={carId} modId={modId} />
       <button
         className="button garage-favorite my-3"
         type="button"

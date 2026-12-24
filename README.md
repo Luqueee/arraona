@@ -23,6 +23,41 @@ Append `?pista` to the URL printed by Vite, for example `http://localhost:5173/?
 | R | Reset the vehicle |
 | V | Drone mode |
 
+In **Coche**, search by make or model. Filtering keeps your current selection. Press Escape to clear the search, then again to close the garage.
+
+## Existing websites deployment
+
+Run `bun run deploy` from the checkout with the two authorized Toyota mods and the `websites` SSH alias. Requires Bash, rsync, shasum and curl. It checks and builds the client, stages and verifies the bundles and both Toyota models, then publishes them on the existing Nginx installation. It leaves the city server, world, database and shared static models alone. The previous page stays in the printed release directory.
+
+The public garage is available at `https://arraona.luqueee.dev/?pista`. For direct access over SSH, run `bun run garage` and keep the tunnel open while using `http://127.0.0.1:4187/?pista`.
+
+## Local KN5 cars
+
+In `mods/cars.json`, set a local car's `model` to `/mods/<id>/car.kn5` instead of a GLB. Keep its size, dynamics, thumbnail and credits in the catalog. Use the dev server or `bun run play`. The normal build excludes `mods/`; the deployment script separately publishes the catalog and the two authorized Toyota models. Only use files you have permission to use.
+
+Set `"default": true` on one entry in `mods/cars.json` to select it when there is no saved car or the saved mod is missing. A saved car takes precedence.
+
+The browser reads unencrypted KN5 v5/v6 cars with embedded textures, four `WHEEL_RF/LF/RR/LR` hubs and `STEER_HR`. Skinned meshes are static. It does not load Assetto Corsa scripts, sound, physics or custom shaders.
+
+Optional `car.kn5.json` alongside the model:
+
+```json
+{
+  "lod": "distant.kn5",
+  "shadow": "shadow.kn5",
+  "eye": [0.31, 1.1, 0.15],
+  "materials": {
+    "BodyPaint": { "name": "paint" },
+    "Window": { "name": "glass" },
+    "DamageOnly": null
+  }
+}
+```
+
+LOD files are siblings of the main file. Positions are metres from the ground midway between axles, +X right, −Z forward. See `apps/web/src/entities/actors/vehicle/kn5/settings.ts` for the Zod schema. Reload after editing.
+
+To animate a console shifter, set `shifter` in the sidecar with `meshes` (KN5 mesh names), `pivot` and `knob` (neutral positions), and `rigidAbove` (height above ground where the flexible boot ends). Set `dynamics.gearbox.selector` to `"automatic"` for an R/N/D selector instead of an H-pattern lever. Reverse opens the parking camera; its guides predict the rear bumper's path at the current steering angle on level ground.
+
 ## Explore the city
 
 Git does not track `public/world/`. To play at `/` without `?pista`, place a complete copy of the generated world there, including `cells.json`, `events.json` and the corresponding cells. Each worktree needs its own local data.

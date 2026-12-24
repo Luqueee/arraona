@@ -157,8 +157,9 @@ function locate({ line, at }: Plan, x: number, z: number, from: number, to: numb
   let distance = Infinity;
   let along = live.along;
   let point = live.point;
-  let dirX = 0;
-  let dirZ = 0;
+  let bestDX = 0;
+  let bestDZ = 0;
+  let bestSpan = 1;
   let i = live.point;
   while (i > 0 && at[i]! > from) i--;
   for (; i < at.length - 1 && at[i]! <= to; i++) {
@@ -174,10 +175,11 @@ function locate({ line, at }: Plan, x: number, z: number, from: number, to: numb
     distance = d;
     along = at[i]! + span * f;
     point = i;
-    dirX = dx / span;
-    dirZ = dz / span;
+    bestDX = dx;
+    bestDZ = dz;
+    bestSpan = span;
   }
-  return { distance, along, point, dirX, dirZ };
+  return { distance, along, point, dirX: bestDX / bestSpan, dirZ: bestDZ / bestSpan };
 }
 
 /** Once per frame. Cheap, and without a route it does nothing. `now` in milliseconds. */

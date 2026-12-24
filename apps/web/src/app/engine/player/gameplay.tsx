@@ -97,7 +97,7 @@ declare global {
     __arraona?: {
       capture?: typeof capture;
       teleport(x: number, z: number, heading: number): Promise<void>;
-      state(): typeof runtime & { phase: string; profile: typeof profile };
+      state(): typeof runtime & { phase: string; profile: typeof profile; carModel: string | null };
       frame(x: number, z: number, height: number, targetX: number, targetZ: number, rise: number): Promise<void>;
       input(partial: Partial<InputState>, seconds: number): Promise<void>;
     };
@@ -282,23 +282,26 @@ class Session {
         this.rig.snap(heading);
         request.release();
       },
-      state: () => {
-        const { phase, hint, streetName } = useGame.getState();
-        const online = this.city
-          ? useRace.getState()
-          : this.online && { ...useRace.getState(), position: this.online.car.position };
-        return structuredClone({
-          ...runtime,
-          phase,
-          hint,
-          streetName,
-          online,
-          profile,
-          pedestrians: this.crowd?.people ?? [],
-        });
-      },
+      state: () => this.snapshot(),
       input: (partial, seconds) => this.input.play(partial, seconds),
     };
+  }
+
+  private snapshot() {
+    const { phase, hint, streetName } = useGame.getState();
+    const online = this.city
+      ? useRace.getState()
+      : this.online && { ...useRace.getState(), position: this.online.car.position };
+    return structuredClone({
+      ...runtime,
+      carModel: Actors.usePlayerFittings.getState().model,
+      phase,
+      hint,
+      streetName,
+      online,
+      profile,
+      pedestrians: this.crowd?.people ?? [],
+    });
   }
 
   dispose() {

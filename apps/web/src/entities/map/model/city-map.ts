@@ -1,4 +1,4 @@
-import { CELL, type CellId, cellCentre, CHUNKS, chunkIndex, HALF, type Ring } from "@arraona/shared";
+import { CELL, type CellId, cellCentre, chunkIndex, HALF, type Ring } from "@arraona/shared";
 import {
   eachPoint,
   type Layer,
@@ -8,6 +8,7 @@ import {
   type OutlinesFile,
 } from "@arraona/world";
 import { isAvenue, type MapTheme } from "~/shared/map-theme";
+import { drawAvenues } from "./draw-avenues";
 
 // Drawing and lettering of the map. The heavy part runs in mapWorker.ts.
 
@@ -71,7 +72,7 @@ export function drawingOf(id: CellId, layers: OutlinesFile, streets: MapStreet[]
   const { x, z } = cellCentre(id);
   const tiles = Object.fromEntries(
     LAYERS.map((layer) => {
-      const byChunk = new Array<Tile>(CHUNKS * CHUNKS);
+      const byChunk: Tile[] = [];
       for (const shape of layers[layer] ?? []) {
         let tile: Tile | undefined;
         for (const packed of shape) {
@@ -150,24 +151,6 @@ export function drawCells(
       ctx.stroke(path);
     });
     if (layer === "road") drawAvenues(ctx, cells, theme);
-  }
-}
-
-/** The colour of the main roads, kept within the carriageway. */
-function drawAvenues(ctx: Context, cells: CellDrawing[], theme: MapTheme) {
-  for (const { tiles, avenues } of cells) {
-    if (avenues.length === 0) continue;
-    const road = new Path2D();
-    for (const { path } of tiles.road) road.addPath(path);
-    ctx.save();
-    ctx.clip(road);
-    ctx.strokeStyle = theme.avenue;
-    for (const { path, width } of avenues) {
-      // A little wider than measured, for the clip to cut.
-      ctx.lineWidth = width + 1.5;
-      ctx.stroke(path);
-    }
-    ctx.restore();
   }
 }
 

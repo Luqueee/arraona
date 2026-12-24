@@ -26,6 +26,14 @@ type Stored = Preferences & { paints: Paints };
 const inRange = (value: unknown, max: number): value is number =>
   typeof value === "number" && value >= 0 && value <= max;
 
+function savedCar(stored: Record<keyof Stored, unknown>, valid: Partial<Preferences>) {
+  if (typeof stored.modId === "string" && stored.modId) return stored.modId;
+  const carId = CAR_IDS.find((id) => id === stored.carId);
+  if (!carId) return;
+  valid.carId = carId;
+  return null;
+}
+
 function restoreQuality(stored: Record<keyof Stored, unknown>): Partial<Preferences> {
   const quality = QUALITIES.find((option) => option === stored.quality);
   // Older saves wrote "high" even when the player never opened settings.
@@ -33,15 +41,15 @@ function restoreQuality(stored: Record<keyof Stored, unknown>): Partial<Preferen
   return quality && automatic === false ? { quality, automaticQuality: false } : {};
 }
 
-/** Applies what is still valid and returns the mod last driven, which can only be looked up once the list is in. */
-function restore(text: string): string | null {
+/** A mod id needs the catalog. Null means a saved built-in car; undefined means no choice yet. */
+function restore(text: string): string | null | undefined {
   let raw: unknown;
   try {
     raw = JSON.parse(text);
   } catch {
-    return null;
+    return;
   }
-  if (typeof raw !== "object" || raw === null) return null;
+  if (typeof raw !== "object" || raw === null) return;
   const stored = raw as Record<keyof Stored, unknown>;
   const valid = restoreQuality(stored);
   const transmission = TRANSMISSIONS.find((option) => option === stored.transmission);
@@ -63,10 +71,7 @@ function restore(text: string): string | null {
       ),
     );
 
-  const modId = typeof stored.modId === "string" ? stored.modId : null;
-  const carId = CAR_IDS.find((id) => id === stored.carId);
-  // The base of a mod is not a choice of its own: should the mod be gone, the first car takes its place.
-  if (carId && !modId) valid.carId = carId;
+  const modId = savedCar(stored, valid);
   useGame.setState(valid);
   return modId;
 }
@@ -109,20 +114,21 @@ function saveChanges(storage: Storage, saved: string | null) {
 
 // Runs on import, so the stored values are in place before React renders anything.
 const storage = openStorage();
-if (storage) {
-  const text = storage.getItem(KEY);
-  const modId = text && restore(text);
-  if (modId) {
-    // Nothing is saved until then, or the mod would be forgotten while its list loads.
-    const settle = () => {
-      const { mods, ready } = useMods.getState();
-      if (!ready) return;
-      stop();
-      const mod = mods.find(({ id }) => id === modId);
-      if (mod) useGame.setState({ carId: mod.base, modId });
-      saveChanges(storage, text);
-    };
-    const stop = useMods.subscribe(settle);
-    settle();
-  } else saveChanges(storage, text);
+if (typeof window !== "undefined") {
+  const text = storage?.getItem(KEY) ?? null;
+  const modId = text ? restore(text) : undefined;
+  const initial = useGame.getState();
+  // Never save a temporary base car or overwrite a profile loaded while the catalog was pending.
+  const settle = ({ mods, ready }: ReturnType<typeof useMods.getState>) => {
+    if (!ready) return;
+    stop();
+    const { carId, modId: current } = useGame.getState();
+    if (modId !== null && carId === initial.carId && current === initial.modId) {
+      const mod = mods.find(({ id }) => id === modId) ?? mods.find((car) => car.default === true);
+      if (mod) useGame.setState({ carId: mod.base, modId: mod.id });
+    }
+    if (storage) saveChanges(storage, text);
+  };
+  const stop = useMods.subscribe(settle);
+  settle(useMods.getState());
 }

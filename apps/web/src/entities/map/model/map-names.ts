@@ -28,25 +28,19 @@ export function drawNames(
 ) {
   const cos = Math.cos(heading);
   const sin = Math.sin(heading);
+  const top = -rowHeight / 2;
   for (const sprite of sprites) {
     const dx = sprite.x - x;
     const dz = sprite.z - z;
-    const margin = reach + sprite.sw / 2 / scale;
+    const halfWidth = sprite.sw / 2;
+    const margin = reach + halfWidth / scale;
     if (dx * dx + dz * dz > margin * margin) continue;
-    const upright = Math.cos(sprite.angle + heading) < 0 ? -1 : 1;
-    const a = Math.cos(sprite.angle + heading) * upright;
-    const b = Math.sin(sprite.angle + heading) * upright;
+    const angle = sprite.angle + heading;
+    const angleCos = Math.cos(angle);
+    const upright = angleCos < 0 ? -1 : 1;
+    const a = angleCos * upright;
+    const b = Math.sin(angle) * upright;
     ctx.setTransform(a, b, -b, a, cx + (dx * cos - dz * sin) * scale, cy + (dx * sin + dz * cos) * scale);
-    ctx.drawImage(
-      image,
-      sprite.sx,
-      sprite.sy,
-      sprite.sw,
-      rowHeight,
-      -sprite.sw / 2,
-      -rowHeight / 2,
-      sprite.sw,
-      rowHeight,
-    );
+    ctx.drawImage(image, sprite.sx, sprite.sy, sprite.sw, rowHeight, -halfWidth, top, sprite.sw, rowHeight);
   }
 }

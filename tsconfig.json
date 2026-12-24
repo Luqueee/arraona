@@ -10,6 +10,7 @@
     "tools",
     "tests",
     "assets/buildings/*/screenshots/capture.ts",
+    "assets/vehicles/*/screenshots/capture.ts",
     "apps/web/src/**/*.d.ts",
     "apps/web/src/app/engine/player/gameplay.tsx"
   ]

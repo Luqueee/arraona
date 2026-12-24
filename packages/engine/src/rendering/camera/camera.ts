@@ -3,6 +3,7 @@ import { Euler, Quaternion, Vector3 } from "three";
 import type { PerspectiveCamera } from "three";
 import type { CarSize, Runtime } from "@arraona/shared";
 import { GROUPS, type Rapier, type Vehicle } from "@arraona/physics";
+import { lookDownLimit, smoothstep } from "./look";
 
 /** Where the lenses fixed to a car sit, in the car's frame. */
 export interface Lenses {
@@ -80,10 +81,6 @@ const TRAUMA_SHAKE = 0.045;
 
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
-const smoothstep = (t: number) => {
-  const x = Math.min(1, Math.max(0, t));
-  return x * x * (3 - 2 * x);
-};
 
 /** Smooth noise in [-1, 1] from sines that never line up. */
 const wobble = (t: number) => (Math.sin(t * 2.1) + Math.sin(t * 3.7 + 1.3) + Math.sin(t * 6.3 + 0.7)) / 3;
@@ -119,9 +116,9 @@ export class CameraRig {
   // The probe has to enclose the corners of the near plane at the widest field of view in use.
   private readonly footProbe: RapierModule.Ball;
   private readonly carProbe: RapierModule.Ball;
-  private readonly bonnet: Mount = { eye: new Vector3(), pitch: -0.04, near: NEAR, turn: 1.2, down: [0.3, 0.2] };
-  // Seat, door and pillar come closer to the eyes than anything outside.
-  // Turned further, or down while turned, she would be looking at her own seat and shoulder.
+  // The lower corners can be less than 20 cm from the paint on a low bonnet mount.
+  private readonly bonnet: Mount = { eye: new Vector3(), pitch: -0.04, near: 0.08, turn: 1.2, down: [0.3, 0.2] };
+  // Allow looking down at the console but not into the driver's shoulder.
   private readonly cockpit: Mount = { eye: new Vector3(), pitch: -0.087, near: 0.1, turn: 2, down: [0.5, 0.1] };
   private size!: CarSize;
   /** How far the chase view has climbed and turned from what was asked for, and where it is heading. */
@@ -208,7 +205,7 @@ export class CameraRig {
     if (this.mode === "car" && (this.view === "bonnet" || this.view === "cockpit")) {
       const { turn, down } = this.view === "bonnet" ? this.bonnet : this.cockpit;
       this.lookYaw = Math.max(-turn, Math.min(turn, this.lookYaw + x));
-      const lowest = down[0] + (down[1] - down[0]) * smoothstep(Math.abs(this.lookYaw) / 1.2);
+      const lowest = lookDownLimit(this.lookYaw, down, this.view === "cockpit" ? this.cockpit.eye.x : 0);
       this.lookPitch = Math.max(-lowest, Math.min(0.5, this.lookPitch + y));
       return;
     }

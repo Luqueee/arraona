@@ -23,6 +23,7 @@ const mods: Plugin = {
 export default defineConfig({
   publicDir: "../../public",
   envDir: "../..",
+  build: { copyPublicDir: !process.env.ARRAONA_CAR_CAPTURE },
   plugins: [mods, tailwindcss(), reactRouter()],
   resolve: { tsconfigPaths: true },
   // One three instance: postprocessing, n8ao and fiber must share the patched ShaderChunk.
