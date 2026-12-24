@@ -30,6 +30,8 @@ const FLOOR = 0.23;
 const BALL_HEIGHT = 0.1;
 
 const { clamp, damp, lerp, smoothstep } = MathUtils;
+const driverVisible = (car: CarState) =>
+  car !== runtime.car || runtime.mode === "car" || (runtime.mode === "fly" && !runtime.person.visible);
 
 const turn = new Quaternion();
 const handTurn = new Quaternion();
@@ -115,7 +117,7 @@ class Arm {
   private readonly sign: number;
   /** How to hold the rim, one for each of ROLLS. */
   private holds: { closed: Engine.HandPose; open: Engine.HandPose }[] = [];
-  /** How to hold the gear knob; only the right hand does. */
+  /** Mirrored grip for the hand nearest the console. */
   lever: { closed: Engine.HandPose; open: Engine.HandPose } | null = null;
   /** Best roll for each rim angle, as a position between ROLLS. */
   private readonly rolls = new Float32Array(ROLL_COUNT);
@@ -127,10 +129,7 @@ class Arm {
   private to = 0;
   private rested = 0;
 
-  constructor(
-    figure: Engine.Figure,
-    private readonly side: Engine.Side,
-  ) {
+  constructor(figure: Engine.Figure, side: Engine.Side) {
     this.sign = side === "r" ? 1 : -1;
     this.clavicle = figure.bone(`clavicle_${side}`);
     this.upper = figure.bone(`upperarm_${side}`);
@@ -430,7 +429,9 @@ export class Driving {
     this.leftLeg = new Leg(figure, "l");
     this.rightLeg = new Leg(figure, "r");
     const { closed, open } = this.right.model.grasp(Engine.knob, Engine.knobApproach());
-    this.right.lever = { closed: this.right.model.pose(closed), open: this.right.model.pose(open) };
+    for (const arm of [this.left, this.right]) {
+      arm.lever = { closed: arm.model.pose(closed), open: arm.model.pose(open) };
+    }
     this.neck = figure.bone("neck_01");
     this.head = figure.bone("head");
     this.spine = figure.bone("spine_01");
@@ -526,18 +527,16 @@ export class Driving {
 
   update(car: CarState, camera: Object3D, dt: number) {
     const { root, mixer, headParts } = this.figure;
-    // The player's own seat is empty while she is on foot.
-    root.visible = car !== runtime.car || runtime.mode === "car" || (runtime.mode === "fly" && !runtime.person.visible);
+    root.visible = driverVisible(car);
     if (!root.visible) return;
     for (const { bone, posed } of this.touched) bone.quaternion.copy(posed);
     mixer.update(dt);
     for (const { bone, posed } of this.touched) posed.copy(bone.quaternion);
     if (this.unfitted) this.fit(this.unfitted);
     root.quaternion.fromArray(car.quaternion);
-    root.position.copy(this.seat).applyQuaternion(root.quaternion);
-    root.position.x += car.position[0];
-    root.position.y += car.position[1];
-    root.position.z += car.position[2];
+    const origin = from.fromArray(car.position);
+    root.position.copy(this.seat).applyQuaternion(root.quaternion).add(origin);
+    this.centre.copy(this.wheel.centre).applyQuaternion(root.quaternion).add(origin);
 
     // The same wheel CarVisual turns the steering wheel by.
     const steer = car.wheels[0]!.steer;
@@ -554,17 +553,15 @@ export class Driving {
     rotateWorld(this.head, this.spin.setFromAxisAngle(this.up, this.look * 0.65));
     this.spine.updateMatrixWorld(true);
 
-    this.centre.copy(this.wheel.centre).applyQuaternion(root.quaternion);
-    this.centre.x += car.position[0];
-    this.centre.y += car.position[1];
-    this.centre.z += car.position[2];
     this.turned.multiplyQuaternions(root.quaternion, this.wheel.turned);
     const wheel = steer * this.ratio;
     const { lever, pedals, seat } = this.fittings!;
     const away = lever ? clamp(car.shift.hand, 0, 1) : 0;
     if (lever) gearKnobPose(lever, car.shift, knobAt, shaft);
-    this.left.update(wheel, this.right.busy || away > 0, this.centre, this.turned, root, car, dt, 0);
-    this.right.update(wheel, this.left.busy, this.centre, this.turned, root, car, dt, away);
+    const left = lever && lever.pivot.x < seat.wheel[0] ? away : 0;
+    const right = away - left;
+    this.left.update(wheel, this.right.busy || right > 0, this.centre, this.turned, root, car, dt, left);
+    this.right.update(wheel, this.left.busy || left > 0, this.centre, this.turned, root, car, dt, right);
     if (pedals) this.press(pedals, seat.hip[1] - FLOOR, car, dt);
 
     // Joint at the base of the skull; the eyes are 9 cm above and ahead.

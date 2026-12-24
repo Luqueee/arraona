@@ -17,6 +17,8 @@ mods/
 /data/
 /public/world/
 /assets/vehicles/prototypes/
+/assets/vehicles/*/screenshots/game/
+/assets/vehicles/screenshots.html
 /assets/buildings/*/screenshots/refs/
 /assets/buildings/*/screenshots/game/
 sandbox/

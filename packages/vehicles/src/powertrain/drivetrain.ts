@@ -71,8 +71,8 @@ function torqueAt(table: EngineSpec["torque"], rpm: number): number {
 }
 
 /**
- * Engine, turbos, clutch and gearbox. `control` runs once per step and is the driver's left foot and right hand plus
- * the engine's own electronics; `turn` runs many times per step and is the mechanics.
+ * Engine, turbos, clutch and gearbox. `control` handles the driver's clutch and shifter inputs and the engine
+ * electronics once per step; `turn` runs the mechanics many times per step.
  */
 export class Drivetrain {
   rpm = 0;
@@ -132,7 +132,7 @@ export class Drivetrain {
   ) {
     this.spooled = engine.turbos.map(() => 0);
     this.backfire = new Backfire(engine.backfire);
-    this.hand = new GearHand(box.gears.length);
+    this.hand = new GearHand(box.gears.length, box.selector === "automatic");
     this.peakTorque = Math.max(...engine.torque.map(([, torque]) => torque)) * (1 + engine.boostGain * engine.maxBoost);
   }
 

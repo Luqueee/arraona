@@ -107,6 +107,17 @@ function paintNavigation(ctx: CanvasRenderingContext2D, scale: number, width: nu
     CityMap.strokePlan(ctx, shown, scale, width, Navigation.live.along, Navigation.live.point);
 }
 
+function routeBounds(line: Float32Array) {
+  let [minX, minZ, maxX, maxZ] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < line.length; i += 2) {
+    minX = Math.min(minX, line[i]!);
+    maxX = Math.max(maxX, line[i]!);
+    minZ = Math.min(minZ, line[i + 1]!);
+    maxZ = Math.max(maxZ, line[i + 1]!);
+  }
+  return { minX, minZ, maxX, maxZ };
+}
+
 export function FullMap({ route, searching, onClose }: FullMapProps) {
   const streetName = useGame((state) => state.streetName);
   const status = useRace((state) => state.status);
@@ -275,14 +286,7 @@ export function FullMap({ route, searching, onClose }: FullMapProps) {
   const shownPlan = way?.plan;
   useEffect(() => {
     if (!shownPlan || !placed()) return;
-    let [minX, minZ, maxX, maxZ] = [Infinity, Infinity, -Infinity, -Infinity];
-    const { line } = shownPlan;
-    for (let i = 0; i < line.length; i += 2) {
-      minX = Math.min(minX, line[i]!);
-      maxX = Math.max(maxX, line[i]!);
-      minZ = Math.min(minZ, line[i + 1]!);
-      maxZ = Math.max(maxZ, line[i + 1]!);
-    }
+    const { minX, minZ, maxX, maxZ } = routeBounds(shownPlan.line);
     const { width, height } = size.current;
     const scale = Math.min(
       (width * ROUTE_SHARE.width) / Math.max(1, maxX - minX),
@@ -334,6 +338,8 @@ export function FullMap({ route, searching, onClose }: FullMapProps) {
     let namesOf = "";
     let asking = false;
     let last = performance.now();
+    let rulerWidth = -1;
+    let rulerMetres = -1;
 
     const observer = new ResizeObserver(() => {
       dpr = Math.min(2, window.devicePixelRatio);
@@ -410,8 +416,15 @@ export function FullMap({ route, searching, onClose }: FullMapProps) {
         CityMap.drawNames(ctx, names, x, z, 0, s, width / 2, height / 2, Math.hypot(width, height) / 2 / s);
       }
       const metres = RULER_METRES.find((length) => length * scale >= 90) ?? RULER_METRES.at(-1)!;
-      ruler.current!.style.width = `${metres * scale}px`;
-      rulerText.current!.textContent = metres < 1000 ? `${metres} m` : `${metres / 1000} km`;
+      const width = metres * scale;
+      if (width !== rulerWidth) {
+        rulerWidth = width;
+        ruler.current!.style.width = `${width}px`;
+      }
+      if (metres !== rulerMetres) {
+        rulerMetres = metres;
+        rulerText.current!.textContent = metres < 1000 ? `${metres} m` : `${metres / 1000} km`;
+      }
     };
 
     /** Whatever moves, on its own canvas so that the plan is only redrawn when the view changes. */
@@ -611,7 +624,9 @@ export function FullMap({ route, searching, onClose }: FullMapProps) {
 
   const onPointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
-    drag.current = { x: event.clientX, y: event.clientY, moved: 0 };
+    drag.current.x = event.clientX;
+    drag.current.y = event.clientY;
+    drag.current.moved = 0;
     crosshair.current = false;
   };
   const onPointerMove = (event: PointerEvent<HTMLCanvasElement>) => {
@@ -620,7 +635,9 @@ export function FullMap({ route, searching, onClose }: FullMapProps) {
     const right = event.clientX - x;
     const down = event.clientY - y;
     actions.pan(-right, -down, true);
-    drag.current = { x: event.clientX, y: event.clientY, moved: moved + Math.hypot(right, down) };
+    drag.current.x = event.clientX;
+    drag.current.y = event.clientY;
+    drag.current.moved = moved + Math.hypot(right, down);
   };
   const onClick = ({ nativeEvent: { offsetX, offsetY } }: MouseEvent<HTMLCanvasElement>) => {
     if (drag.current.moved > CLICK_SLOP) return;

@@ -1,3 +1,5 @@
+import { dashboardPage, DIAL_START, DIAL_SWEEP, MAX_BOOST, PAGE, PAGE_HEIGHT, PAGE_WIDTH } from "./dashboard-page";
+import { dressBody, flakeTexture, type FleetUniforms } from "./fleet-material";
 import { headlights } from "./headlights";
 import { useFrame, useLoader } from "@react-three/fiber";
 import { Component, type ReactNode, Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo } from "react";
@@ -16,8 +18,6 @@ import {
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
-  LinearFilter,
-  LinearMipmapLinearFilter,
   type Material,
   MathUtils,
   Matrix3,
@@ -26,14 +26,10 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
-  NoColorSpace,
   type Object3D,
   Quaternion,
-  RepeatWrapping,
-  RGBAFormat,
   Sphere,
   type SpotLight,
-  SRGBColorSpace,
   type Texture,
   Vector3,
   Vector4,
@@ -42,6 +38,7 @@ import { type GLTF, GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { create } from "zustand";
 import {
   CAR,
+  runtime,
   type CarId,
   type CarMod,
   CARS,
@@ -57,6 +54,11 @@ import { drawRadioScreen, onRadioScreen } from "~/shared/radio";
 import { groundHeight } from "~/shared/world";
 import * as Engine from "@arraona/engine";
 import { useMods } from "./mods";
+import { Kn5Loader } from "./kn5/loader";
+import { mapMirrors, RearView } from "./rear-view";
+import cabinUrl from "../../../../../../assets/vehicles/interiors/rx7_cabin.glb?url";
+import { type BonnetPose, bonnetPose, bonnetRange, cabinTrim, cockpits, fitControls } from "./cockpit";
+import { runningGearShadow, wheelShell } from "./wheel-shell";
 
 const LIGHT_URL = "/models/car-parked.glb";
 
@@ -147,7 +149,7 @@ export const CAR_FITTINGS: Record<CarId, CarFittings> = {
     exhausts: [{ position: [-0.42, 0.226, 1.878], direction: BACKWARDS }],
   },
   garbi: {
-    eye: [-0.37, 1.105, 0.375],
+    eye: [-0.37, 1.055, 0.375],
     cockpitPitch: -0.155,
     bonnet: [0, 1.06, -0.75],
     seat: {
@@ -172,7 +174,8 @@ export const CAR_FITTINGS: Record<CarId, CarFittings> = {
 };
 
 /** Fittings of the car on screen; a new object whenever another model takes its place. */
-export const usePlayerFittings = create<{ fittings: CarFittings }>()(() => ({
+export const usePlayerFittings = create<{ fittings: CarFittings; model: string | null }>()(() => ({
+  model: null,
   fittings: CAR_FITTINGS[useGame.getState().carId],
 }));
 
@@ -257,11 +260,12 @@ function measureRim(steering: Object3D) {
 }
 
 /** A mod says where things are with named points in its model; what it leaves out it shares with its base. */
-function readFittings(scene: Object3D, base: CarFittings, { dynamics }: CarMod): CarFittings {
+function readFittings(scene: Object3D, base: CarFittings, { dynamics, id }: CarMod): CarFittings {
   const point = (name: string): Point | null => {
     const node = scene.getObjectByName(name);
     return node ? [node.position.x, node.position.y, node.position.z] : null;
   };
+  const cockpit = cockpits[id];
   const steering = scene.getObjectByName("steering_wheel");
   const facing = steering ? AXIS_Z.clone().applyQuaternion(steering.quaternion) : null;
   const exhausts: { position: Point; direction: Point }[] = [];
@@ -269,9 +273,9 @@ function readFittings(scene: Object3D, base: CarFittings, { dynamics }: CarMod):
     exhausts.push({ position, direction: BACKWARDS });
   return {
     ...base,
-    eye: point("driver_eye") ?? base.eye,
-    cockpitPitch: -0.087,
-    bonnet: point("bonnet_eye") ?? base.bonnet,
+    eye: cockpit?.eye ?? point("driver_eye") ?? base.eye,
+    cockpitPitch: cockpit?.pitch ?? -0.087,
+    bonnet: cockpit?.bonnet ?? point("bonnet_eye") ?? base.bonnet,
     seat: {
       ...base.seat,
       hip: point("driver_hip") ?? base.seat.hip,
@@ -288,12 +292,7 @@ function readFittings(scene: Object3D, base: CarFittings, { dynamics }: CarMod):
   };
 }
 
-/** Dials sweep 260 degrees, starting at the lower left. */
-const DIAL_START = MathUtils.degToRad(130);
-const DIAL_SWEEP = MathUtils.degToRad(260);
 const NEEDLES = ["needle_speed", "needle_rpm", "needle_boost"] as const;
-/** Full scale of the boost gauge, bar. */
-const MAX_BOOST = 1.2;
 
 /** Strength of the fine surface grain, for materials seen from the driver's seat. */
 const GRAIN: Record<string, number> = {
@@ -331,7 +330,7 @@ const GLOW: Record<string, readonly [color: string, intensity: number]> = {
 /** Opacity of the see-through materials and the strength of their reflections, which stay however clear the pane is.
  * In drawing order: panes seen from inside the car lie behind the ones seen from outside. */
 const PANES: Record<string, readonly [opacity: number, reflection: number]> = {
-  glass_inside: [0.03, 0.8],
+  glass_inside: [0.13, 0.55],
   glass: [0.34, 0.8],
   lens_clear: [0.1, 0.45],
   lens_red: [0.62, 0.45],
@@ -362,13 +361,13 @@ const OUTSIDE = `mix( ${BOUNCE.toFixed(2)}, 1.0, vSky )`;
 
 function createPaint(flakes: DataTexture) {
   const paint = new MeshPhysicalMaterial({
-    metalness: 0.55,
-    roughness: 0.3,
+    metalness: 0.65,
+    roughness: 0.22,
     clearcoat: 1,
-    clearcoatRoughness: 0.025,
+    clearcoatRoughness: 0.075,
     normalMap: flakes,
   });
-  paint.normalScale.set(0.22, 0.22);
+  paint.normalScale.set(0.1, 0.1);
   paint.onBeforeCompile = (shader: Shader) => {
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -413,12 +412,19 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.125, 0.12 ), bare );`,
   return paint;
 }
 
+// Blender suffixes duplicate donor materials. Keep unrelated names such as Material.009 distinct.
+function trimName(name: string) {
+  const base = name.replace(/\.\d{3}$/, "");
+  return base in PAGE || base in GLOW || UNDER.includes(base) || base === "mirror" ? base : name;
+}
+
 /** The plain materials of one car as shader tables, so that everything rigid and opaque is a single draw call. */
 class Palette {
   readonly names: string[] = [];
   /** Colour and roughness. */
   readonly tint: { value: Vector4[] } = { value: [] };
-  /** Metalness, grain (-1 marks what is on the page) and cabin light for solid parts; opacity, reflection for panes. */
+  private readonly decals: Texture[] = [];
+  /** Metalness, grain (-1 for dashboard, -2 and below for GLB maps), cabin light; opacity and reflection for panes. */
   readonly finish: { value: Vector3[] } = { value: [] };
   readonly glow: { value: Color[] } = { value: [] };
   /** Pose of each of CONTROLS against its place at rest. */
@@ -427,18 +433,29 @@ class Palette {
   private readonly lamps = new Map<string, { color: Color; shown: Color }>();
 
   index(material: MeshStandardMaterial) {
-    const { name, color, roughness, metalness } = material;
+    const { color, roughness, metalness, map } = material;
+    const name = trimName(material.name);
     const known = this.names.indexOf(name);
     if (known >= 0) return known;
     const [lamp, intensity] = GLOW[name] ?? ["#000000", 0];
     const shown = new Color(lamp).multiplyScalar(intensity);
     if (name in GLOW) this.lamps.set(name, { color: new Color(lamp), shown });
     const pane = PANES[name];
-    this.tint.value.push(new Vector4(color.r, color.g, color.b, roughness));
+    const tint = new Vector4(color.r, color.g, color.b, roughness);
+    // Keep the cabin side cool and dark rather than adding a milky veil over the road.
+    if (name === "glass_inside") tint.set(color.r * 0.06, color.g * 0.16, color.b * 0.18, roughness);
+    this.tint.value.push(tint);
+    let grain = GRAIN[name] ?? 0;
+    if (name in PAGE) grain = -1;
+    else if (map && !pane) {
+      let index = this.decals.indexOf(map);
+      if (index < 0) index = this.decals.push(map) - 1;
+      grain = -2 - index;
+    }
     this.finish.value.push(
       pane
         ? new Vector3(...pane, 0)
-        : new Vector3(metalness, name in PAGE ? -1 : (GRAIN[name] ?? 0), CABIN.includes(name) ? CABIN_LIGHT : 0),
+        : new Vector3(metalness, grain, name === "mirror" ? -1 : CABIN.includes(name) ? CABIN_LIGHT : 0),
     );
     this.glow.value.push(shown);
     return this.names.push(name) - 1;
@@ -512,17 +529,28 @@ ${Engine.HURT_FRAGMENT}`,
   }
 
   /** Call once every part has its index. A normal map applies where the UVs run; elsewhere they are constant. */
-  solid(page: CanvasTexture, normalMap: Texture | null) {
+  solid(page: CanvasTexture, normalMap: Texture | null, rear?: RearView) {
     const material = new MeshStandardMaterial({ normalMap });
     material.onBeforeCompile = (shader: Shader) => {
       this.bind(shader);
       shader.uniforms.uPage = { value: page };
+      // Static sampler indices work on WebGL 2 without splitting the merged car into draw calls.
+      const maps = this.decals.map((map, i) => {
+        shader.uniforms[`uDecal${i}`] = { value: map };
+        return `if (abs(vFinish.y + ${i + 2}.0) < 0.5) diffuseColor.rgb *= texture2D(uDecal${i}, vPartUv).rgb;`;
+      });
       shader.fragmentShader = shader.fragmentShader
         .replace(
+          "#include <common>",
+          `#include <common>\n${maps.map((_, i) => `uniform sampler2D uDecal${i};`).join("\n")}`,
+        )
+        .replace(
           "#include <color_fragment>",
-          `vec3 page = texture2D( uPage, vPartUv ).rgb;
+          `bool dashboard = abs(vFinish.y + 1.0) < 0.5;
+vec3 page = dashboard ? texture2D( uPage, vPartUv ).rgb : vec3(1.0);
 // Broken lamps are black holes; what is scraped outside the cabin turns grey.
-diffuseColor.rgb = ( vFinish.y < 0.0 ? page * 0.8 : vTint.rgb ) * ( 1.0 - 0.8 * vHurt.z );
+diffuseColor.rgb = ( dashboard ? page * 0.8 : vTint.rgb ) * ( 1.0 - 0.8 * vHurt.z );
+${maps.join("\n")}
 if ( vFinish.z == 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.16 ), 0.8 * bareMetal() );`,
         )
         .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vFinish.x;")
@@ -534,21 +562,38 @@ vec3 cell = vSpot * 850.0;
 float graininess = vFinish.y * 2.0 * ( 1.0 - smoothstep( 0.4, 1.1, length( fwidth( cell ) ) ) );
 if ( graininess > 0.0 ) normal = normalize( normal + graininess * grainAt( cell ) );`,
         )
-        .replace(
-          "#include <emissivemap_fragment>",
-          "totalEmissiveRadiance = vGlow * ( vFinish.y < 0.0 ? page : vec3( 1.0 ) ) * ( 1.0 - vHurt.z );",
-        )
+        .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = vGlow * page * ( 1.0 - vHurt.z );")
         .replace(
           "#include <aomap_fragment>",
           `${shelter(`max( vFinish.z, 1.0 ) * ${OUTSIDE}`)}
 if ( vFinish.z > 0.0 ) reflectedLight.indirectDiffuse += uBacklight * diffuseColor.rgb;`,
         );
+      if (rear) {
+        shader.uniforms.uRearView = rear.image;
+        shader.uniforms.uSeated = rear.seated;
+        shader.uniforms.uReverse = rear.reverse;
+        shader.fragmentShader = `uniform sampler2D uRearView;
+uniform bool uSeated;
+uniform bool uReverse;
+${shader.fragmentShader}`.replace(
+          "#include <opaque_fragment>",
+          `if ( uSeated && vFinish.z < 0.0 ) {
+  vec2 rearUv = vPartUv;
+  if ( uReverse ) rearUv.y = 0.5 + 0.5 * rearUv.y;
+  vec3 street = texture2D( uRearView, rearUv ).rgb;
+  outgoingLight = mix( street * vec3( 0.82, 0.88, 0.91 ), outgoingLight, 0.06 );
+}
+#include <opaque_fragment>`,
+        );
+      }
     };
-    material.customProgramCacheKey = () => `car-solid-${this.names.length}`;
+    material.customProgramCacheKey = () => `car-solid-${this.names.length}-${this.decals.length}-${!!rear}`;
     return material;
   }
 
-  panes() {
+  panes(rear?: RearView) {
+    const inside = this.names.indexOf("glass_inside");
+    const outside = this.names.indexOf("glass");
     const material = new MeshStandardMaterial({
       transparent: true,
       depthWrite: false,
@@ -557,21 +602,71 @@ if ( vFinish.z > 0.0 ) reflectedLight.indirectDiffuse += uBacklight * diffuseCol
     });
     material.onBeforeCompile = (shader: Shader) => {
       this.bind(shader);
+      shader.uniforms.uSeated = rear?.seated ?? { value: false };
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+uniform bool uSeated;
+varying vec3 vCabinRay;`,
+        )
+        .replace(
+          "#include <project_vertex>",
+          `#include <project_vertex>
+vCabinRay = vec3( 0.0 );
+// Both skins can face the driver on imported models. Keep door glass and lamp lenses.
+bool windscreen = position.z < 0.0 && abs( objectNormal.z ) > abs( objectNormal.x );
+if ( uSeated && windscreen && ( part == ${inside} || part == ${outside} ) ) {
+  vFinish.xy = vec2( 0.0 );
+} else if ( part == ${inside} ) {
+  vec3 incident = normalize( mvPosition.xyz );
+  vec3 reflected = reflect( incident, normalize( normalMatrix * objectNormal ) );
+  float front = position.z < 0.0 ? smoothstep( 0.0, 0.12, objectNormal.z - abs( objectNormal.x ) ) : 0.0;
+  vFinish.xy = mix( vFinish.xy, vec2( 0.012, 0.035 ), front );
+  vCabinRay = ( reflected * mat3( modelViewMatrix ) ) * ( 1.0 - front );
+}`,
+        );
       shader.fragmentShader = shader.fragmentShader
         .replace(
+          "#include <common>",
+          `#include <common>
+varying vec3 vCabinRay;`,
+        )
+        .replace(
           "#include <color_fragment>",
-          `diffuseColor = vec4( vTint.rgb, vFinish.x );
+          `if ( vFinish.x == 0.0 && vHurt.z <= 0.01 ) discard;
+diffuseColor = vec4( vTint.rgb, vFinish.x );
 if ( vHurt.z > 0.01 ) diffuseColor = mix( diffuseColor, vec4( 0.7, 0.76, 0.76, 0.85 ), cracked( vHurt.z ).x * smoothstep( 0.05, 0.4, vHurt.z ) );`,
         )
         .replace(
           "#include <opaque_fragment>",
           `totalSpecular *= vFinish.y;
+// Approximate the opposite aperture in car space. The reflected sightline
+// moves across the glass with the viewer, without another scene render.
+if ( dot( vCabinRay, vCabinRay ) > 0.01 ) {
+  vec3 ray = normalize( vCabinRay );
+  float side = smoothstep( 0.38, 0.63, abs( vSpot.x ) );
+  float grazing = 1.0 - abs( dot( normal, normalize( vViewPosition ) ) );
+  vec3 farSide = vSpot + ray * ( 2.0 * abs( vSpot.x ) / max( abs( ray.x ), 0.25 ) );
+  float opening = smoothstep( 0.77, 0.86, farSide.y ) * ( 1.0 - smoothstep( 1.16, 1.31, farSide.y ) );
+  opening *= smoothstep( 0.025, 0.095, abs( farSide.z - 0.35 ) );
+  opening *= 1.0 - smoothstep( 0.76, 0.95, abs( farSide.z - 0.25 ) );
+  float light = clamp( 2.4 * dot( totalDiffuse, vec3( 0.3, 0.6, 0.1 ) ), 0.055, 0.16 );
+  // On steeply curved windows the opposite pane falls below the reflection.
+  // Catch a softer strip of light along the near pillar as well.
+  float pillar = vSpot.z - 0.56 * ( vSpot.y - 1.0 ) + 0.12 * ray.z;
+  float edge = smoothstep( -0.22, -0.20, pillar ) * ( 1.0 - smoothstep( -0.20, -0.065, pillar ) );
+  edge += 0.32 * ( 1.0 - smoothstep( 0.0, 0.009, abs( pillar + 0.235 ) ) );
+  float sheen = opening * ( 0.8 + grazing ) + edge * ( 0.85 + grazing );
+  totalSpecular += vec3( 0.68, 0.88, 1.0 ) * light * side * sheen;
+  diffuseColor.a += side * ( 0.085 + 0.18 * grazing * grazing );
+}
 float glint = min( 1.0, max( totalSpecular.r, max( totalSpecular.g, totalSpecular.b ) ) );
 gl_FragColor = vec4( totalDiffuse * diffuseColor.a + totalSpecular, diffuseColor.a + ( 1.0 - diffuseColor.a ) * glint * 0.6 );`,
         )
         .replace("#include <premultiplied_alpha_fragment>", "");
     };
-    material.customProgramCacheKey = () => `car-panes-${this.names.length}`;
+    material.customProgramCacheKey = () => `car-panes-${this.names.length}-${inside}-${outside}`;
     return material;
   }
 }
@@ -596,6 +691,26 @@ function pieces(nodes: Object3D[], frame?: Object3D) {
   return list;
 }
 
+function pieceDetails(mesh: Piece["mesh"], control: number | undefined, palette: Palette | null) {
+  const { attributes, index: source } = mesh.geometry;
+  const { position: from, normal: facing, color } = attributes;
+  const channel = mesh.material.map?.channel;
+  const uv = (channel && attributes[`uv${channel}`]) || attributes.uv;
+  const slot = palette ? palette.index(mesh.material) : 0;
+  // Mirrors show the street behind, whatever stands in front of them.
+  const name = trimName(mesh.material.name);
+  const open = name === "mirror";
+  const [left, top, wide, high] = PAGE[name] ?? [0, 0, PAGE_WIDTH, PAGE_HEIGHT];
+  // The boot is held at its foot and follows the lever at its neck.
+  const boot = control !== undefined && CONTROLS[control] === "gear_boot";
+  const flexHeight = mesh.userData.flexHeight as number | undefined;
+  const pivotY = mesh.parent?.position.y ?? 0;
+  if (boot) mesh.geometry.computeBoundingBox();
+  const foot = mesh.geometry.boundingBox?.min.y ?? 0;
+  const neck = mesh.geometry.boundingBox?.max.y ?? 1;
+  return { source, from, facing, color, uv, slot, open, left, top, wide, high, boot, flexHeight, pivotY, foot, neck };
+}
+
 /** One geometry out of many, each vertex carrying its part of the palette and its share of sky. */
 function merge(list: Piece[], palette: Palette | null) {
   let vertices = 0;
@@ -615,18 +730,9 @@ function merge(list: Piece[], palette: Palette | null) {
   let v = 0;
   let c = 0;
   for (const { mesh, matrix, control } of list) {
-    const { attributes, index: source } = mesh.geometry;
-    const { position: from, normal: facing, uv, color } = attributes;
-    const slot = palette ? palette.index(mesh.material) : 0;
-    // Mirrors show the street behind, whatever stands in front of them.
-    const open = mesh.material.name === "mirror";
-    const [left, top, wide, high] = PAGE[mesh.material.name] ?? [0, 0, PAGE_WIDTH, PAGE_HEIGHT];
+    const { source, from, facing, color, uv, slot, open, left, top, wide, high, boot, flexHeight, pivotY, foot, neck } =
+      pieceDetails(mesh, control, palette);
     turn.getNormalMatrix(matrix);
-    // The boot is held at its foot and follows the lever at its neck.
-    const boot = control !== undefined && CONTROLS[control] === "gear_boot";
-    if (boot) mesh.geometry.computeBoundingBox();
-    const foot = mesh.geometry.boundingBox?.min.y ?? 0;
-    const neck = mesh.geometry.boundingBox?.max.y ?? 1;
     for (let i = 0; i < source!.count; i++) index[c++] = v + source!.getX(i);
     for (let i = 0; i < from!.count; i++, v++) {
       p.fromBufferAttribute(from!, i)
@@ -641,7 +747,12 @@ function merge(list: Piece[], palette: Palette | null) {
       part[v * 4] = slot;
       if (control === undefined) continue;
       part[v * 4 + 1] = control + 1;
-      part[v * 4 + 2] = boot ? Math.round((255 * (from!.getY(i) - foot)) / (neck - foot)) : 255;
+      const weight = flexHeight
+        ? MathUtils.clamp((position[v * 3 + 1]! - pivotY) / flexHeight, 0, 1)
+        : boot
+          ? (from!.getY(i) - foot) / (neck - foot)
+          : 1;
+      part[v * 4 + 2] = Math.round(255 * weight);
     }
   }
   const geometry = new BufferGeometry();
@@ -651,155 +762,9 @@ function merge(list: Piece[], palette: Palette | null) {
   geometry.setAttribute("aSky", new BufferAttribute(sky, 1, true));
   geometry.setAttribute("aPart", new BufferAttribute(part, 4));
   geometry.setIndex(new BufferAttribute(index, 1));
+  const mirror = palette?.names.indexOf("mirror") ?? -1;
+  if (mirror >= 0 && list.some(({ mesh }) => trimName(mesh.material.name) === "mirror")) mapMirrors(geometry, mirror);
   return geometry;
-}
-
-/** Normal map of tiny randomly tilted flakes, seen under the clear coat. */
-function flakeTexture() {
-  const size = 256;
-  const data = new Uint8Array(size * size * 4);
-  let seed = 1;
-  const random = () => {
-    seed = (seed * 48271) % 2147483647;
-    return seed / 2147483647;
-  };
-  for (let i = 0; i < data.length; i += 4) {
-    data[i] = 128 + (random() - 0.5) * 150;
-    data[i + 1] = 128 + (random() - 0.5) * 150;
-    data[i + 2] = 235;
-    data[i + 3] = 255;
-  }
-  const texture = new DataTexture(data, size, size, RGBAFormat);
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  // The body's UVs are in metres: one tile covers 14 cm.
-  texture.repeat.set(7, 7);
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 8;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-const PAGE_WIDTH = 2048;
-const PAGE_HEIGHT = 1088;
-/** Where the page holds what is written on the dashboard, by material: x, y, width, height in pixels. */
-const PAGE: Record<string, readonly [x: number, y: number, width: number, height: number]> = {
-  gauge_speed: [0, 0, 680, 680],
-  gauge_rpm: [684, 0, 680, 680],
-  gauge_boost: [1368, 0, 680, 680],
-  screen: [0, 690, 768, 392],
-  gate: [772, 690, 392, 392],
-};
-
-/** A dial over the sweep of its needle, `minor` marks to each figure; those from `red` on are in red. */
-function drawDial(
-  g: CanvasRenderingContext2D,
-  kind: string,
-  figures: string[],
-  minor: number,
-  size: number,
-  unit: string,
-  red: number,
-) {
-  const [x, y, width] = PAGE[kind]!;
-  const half = width / 2;
-  // The model's face reaches two hundredths past the scale.
-  const r = half / 1.02;
-  const marks = (figures.length - 1) * minor;
-  g.save();
-  g.translate(x + half, y + half);
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  for (let i = 0; i <= marks; i++) {
-    const major = i % minor === 0;
-    const angle = -DIAL_START + (DIAL_SWEEP * i) / marks;
-    g.save();
-    g.rotate(angle);
-    g.fillStyle = i < red ? "#f2f5f8" : "#ff4a1c";
-    const w = r * (major ? 0.036 : 0.02);
-    g.fillRect(-w / 2, -r * 0.97, w, r * (major ? 0.13 : 0.07));
-    g.restore();
-    if (!major) continue;
-    const figure = figures[i / minor]!;
-    const at = r * (figure.length === 1 ? 0.67 : 0.63);
-    g.fillStyle = "#f2f5f8";
-    g.font = `600 ${size * r}px system-ui, sans-serif`;
-    g.fillText(figure, Math.sin(angle) * at, -Math.cos(angle) * at);
-  }
-  g.fillStyle = "#b9c2ca";
-  g.font = `500 ${0.17 * r}px system-ui, sans-serif`;
-  g.fillText(unit, 0, r * 0.45);
-  g.restore();
-}
-
-/** The gate engraved on top of the gear knob: two gears to a slot, reverse in the last one. */
-function drawGate(g: CanvasRenderingContext2D, gears: number) {
-  const [x, y, size] = PAGE.gate!;
-  const slots = Math.floor(gears / 2) + 1;
-  const pitch = size * 0.19;
-  const reach = size * 0.17;
-  const left = (-(slots - 1) / 2) * pitch;
-  g.save();
-  g.translate(x + size / 2, y + size / 2);
-  g.strokeStyle = g.fillStyle = "#e6e9ec";
-  g.lineWidth = size * 0.022;
-  g.lineCap = "round";
-  g.font = `700 ${size * 0.125}px system-ui, sans-serif`;
-  g.textAlign = "center";
-  g.textBaseline = "middle";
-  g.beginPath();
-  g.moveTo(left, 0);
-  g.lineTo(-left, 0);
-  for (let gear = 1; gear <= gears + 1; gear++) {
-    // An even number of gears leaves the last slot to reverse alone, at the back.
-    const last = gear > gears;
-    const at = left + (last ? slots - 1 : Math.floor((gear - 1) / 2)) * pitch;
-    const side = last || gear % 2 === 0 ? 1 : -1;
-    g.moveTo(at, 0);
-    g.lineTo(at, side * reach);
-    g.fillText(last ? "R" : `${gear}`, at, side * (reach + size * 0.1));
-  }
-  g.stroke();
-  g.restore();
-}
-
-/** Everything written in the cabin but the radio's display. */
-function dashboardPage({ maxKmh, maxRpm, gears }: CarFittings) {
-  const canvas = document.createElement("canvas");
-  canvas.width = PAGE_WIDTH;
-  canvas.height = PAGE_HEIGHT;
-  const g = canvas.getContext("2d")!;
-  g.fillStyle = "#0a0b0c";
-  g.fillRect(0, 0, PAGE_WIDTH, PAGE_HEIGHT);
-  const step = maxKmh > 220 ? 40 : 20;
-  const scale = (count: number, figure: (i: number) => string) =>
-    Array.from({ length: count + 1 }, (_, i) => figure(i));
-  drawDial(
-    g,
-    "gauge_speed",
-    scale(maxKmh / step, (i) => `${i * step}`),
-    step / 10,
-    step > 20 ? 0.185 : 0.155,
-    "km/h",
-    Infinity,
-  );
-  drawDial(g, "gauge_rpm", scale(maxRpm / 1000, String), 2, 0.27, "x1000", maxRpm / 500 - 2);
-  drawDial(
-    g,
-    "gauge_boost",
-    scale(3, (i) => (i ? ((i * MAX_BOOST) / 3).toFixed(1) : "0")),
-    2,
-    0.21,
-    "bar",
-    6,
-  );
-  drawGate(g, gears);
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.flipY = false;
-  texture.anisotropy = 8;
-  return texture;
 }
 
 /** Trim that lies behind painted panels, on top of what only the cabin has. */
@@ -813,6 +778,38 @@ function stuffOf(name: string): Engine.Stuff {
   return UNDER.includes(name) ? "under" : "trim";
 }
 
+function configureWheelMaterial(
+  rolling: MeshStandardMaterial,
+  bakedWheel: boolean,
+  wheel: BufferGeometry,
+  distant?: BufferGeometry,
+) {
+  if (bakedWheel) {
+    rolling.side = DoubleSide;
+    // The merged geometry already packs the donor's second UV set into uv.
+    for (const geometry of [wheel, distant]) {
+      if (geometry) geometry.setAttribute("uv1", geometry.getAttribute("uv"));
+    }
+  }
+}
+
+function distantGeometry(source: Object3D, palette: Palette, rollingGeometry: (node: Object3D) => BufferGeometry) {
+  const distant = source.getObjectByName("distant");
+  const distantBody = pieces(distant ? [distant] : []);
+  const isPaint = ({ mesh }: Piece) => mesh.material.name === "paint";
+  const distantWheel = source.getObjectByName("distant_wheel");
+  return distantBody.length && distantWheel
+    ? {
+        paint: merge(distantBody.filter(isPaint), null),
+        trim: merge(
+          distantBody.filter((piece) => !isPaint(piece)),
+          palette,
+        ),
+        wheel: rollingGeometry(distantWheel),
+      }
+    : null;
+}
+
 /** One driven car. Everything rigid is merged by the way it is drawn; only what turns has a mesh of its own. */
 class CarRig {
   /** The car and what has fallen off it. */
@@ -820,11 +817,13 @@ class CarRig {
   readonly bodywork: Engine.Bodywork;
   private readonly root = new Group();
   private readonly detail = new Group();
+  private readonly cockpit?: { cabin: Mesh; glass: Mesh; pose: BonnetPose; nose: { mesh: Mesh; count: number }[] };
   private readonly distant?: { body: Group; wheel: BufferGeometry; nearWheel: BufferGeometry };
   private readonly flakes = flakeTexture();
   private readonly page: CanvasTexture;
   private readonly palette = new Palette();
   private readonly paneTable = new Palette();
+  readonly rear?: RearView;
   private readonly materials: Material[] = [];
   private readonly geometries: BufferGeometry[] = [];
   private readonly wheels: InstancedMesh;
@@ -846,13 +845,82 @@ class CarRig {
   private readonly paint: MeshPhysicalMaterial;
   private painted = "";
 
+  private rollingGeometry(node: Object3D, wheelNode: Object3D, size: CarSize, bakedWheel: boolean) {
+    const parts = pieces([node], node);
+    const bounds = new Box3();
+    const box = new Box3();
+    for (const { mesh, matrix } of parts) {
+      const geometry = mesh.geometry;
+      if (!geometry.boundingBox) geometry.computeBoundingBox();
+      bounds.union(box.copy(geometry.boundingBox!).applyMatrix4(matrix));
+    }
+    const fit = Engine.wheelFit(bounds, size.wheelRadius);
+    for (const part of parts) part.matrix.premultiply(fit);
+    if (bakedWheel) parts.push(...pieces(wheelShell(size, node === wheelNode ? 48 : 20)));
+    return merge(parts, this.palette);
+  }
+
+  private buildCockpit({
+    cabin,
+    cockpit,
+    fittings,
+    fixed,
+    palette,
+    solid,
+    skin,
+    trim,
+    windows,
+    add,
+  }: {
+    cabin: Object3D;
+    cockpit: NonNullable<(typeof cockpits)[string]>;
+    fittings: CarFittings;
+    fixed: Piece[];
+    palette: Palette;
+    solid: MeshStandardMaterial;
+    skin: Mesh;
+    trim: Mesh;
+    windows: Mesh;
+    add: (mesh: Mesh) => Mesh;
+  }) {
+    // Exterior meshes contain window blanks and cut-away doors. The uncut cabin is
+    // drawn only from the seat, so its lining cannot protrude through the bodywork.
+    cabin.updateMatrixWorld(true);
+    const interior = pieces([cabin.getObjectByName("interior")!]).filter(
+      ({ mesh }) => !cockpit.open || mesh.material.name !== "headliner",
+    );
+    const wheel = cabin.getObjectByName("steering_wheel")!.position;
+    const [x, y, z] = fittings.seat.wheel;
+    const width = cockpit.narrow ?? 1;
+    const fit = new Matrix4().makeScale(width, 1, 1).setPosition(x - wheel.x * width, y - wheel.y, z - wheel.z);
+    for (const part of interior) part.matrix.premultiply(fit);
+    interior.push(...pieces([cabinTrim(cockpit, z, y)]));
+    for (const part of fixed) if (part.control !== undefined) interior.push(part);
+    const inside = add(new Mesh(merge(interior, palette), solid));
+    inside.visible = false;
+    for (const [name, color] of [
+      ["headliner", 0x37383c],
+      ["accent", cockpit.accent],
+    ] as const) {
+      const tint = palette.tint.value[palette.names.indexOf(name)];
+      if (tint) {
+        const { r, g, b } = new Color(color);
+        tint.set(r, g, b, tint.w);
+      }
+    }
+    const nose = [skin, trim].map((mesh) => ({ mesh, count: bonnetRange(mesh.geometry, cockpit) }));
+    return { cabin: inside, glass: windows, nose, pose: bonnetPose(cockpit, z, y) };
+  }
+
   constructor(
     source: Object3D,
     private readonly fittings: CarFittings,
     model: string,
     size: CarSize,
+    remote: boolean,
+    cabin?: Object3D,
+    cockpit?: (typeof cockpits)[string],
   ) {
-    source.updateMatrixWorld(true);
     this.page = dashboardPage(fittings);
     const find = (name: string) => {
       const node = source.getObjectByName(name);
@@ -881,36 +949,15 @@ class CarRig {
     const moving = (node: Object3D) => ({ node, geometry: merge(pieces([node], node), palette) });
     const steering = present(["steering_wheel"]).map(moving);
     const needles = NEEDLES.map((name) => present([name]).map(moving));
-    const rollingGeometry = (node: Object3D) => {
-      const parts = pieces([node], node);
-      const bounds = new Box3();
-      const box = new Box3();
-      for (const { mesh, matrix } of parts) {
-        const geometry = mesh.geometry;
-        if (!geometry.boundingBox) geometry.computeBoundingBox();
-        bounds.union(box.copy(geometry.boundingBox!).applyMatrix4(matrix));
-      }
-      const fit = Engine.wheelFit(bounds, size.wheelRadius);
-      for (const part of parts) part.matrix.premultiply(fit);
-      return merge(parts, palette);
-    };
     const wheelNode = find("wheel_FR");
+    const bakedWheel = wheelNode instanceof Mesh && wheelNode.material.name === "Sports wheel.002_Baked";
+    const rollingGeometry = (node: Object3D) => this.rollingGeometry(node, wheelNode, size, bakedWheel);
     const wheel = { node: wheelNode, geometry: rollingGeometry(wheelNode) };
     const calipers = ["caliper_FL", "caliper_FR"].map((name) => present([name]).map(moving));
-    const caster = merge(pieces([find("shadow")]), null);
-    const distantBody = pieces(present(["distant"]));
-    const distantWheel = source.getObjectByName("distant_wheel");
-    const lod =
-      distantBody.length && distantWheel
-        ? {
-            paint: merge(distantBody.filter(isPaint), null),
-            trim: merge(
-              distantBody.filter((piece) => !isPaint(piece)),
-              palette,
-            ),
-            wheel: rollingGeometry(distantWheel),
-          }
-        : null;
+    const shadow = [find("shadow")];
+    if (bakedWheel) shadow.push(...runningGearShadow(size));
+    const caster = merge(pieces(shadow), null);
+    const lod = distantGeometry(source, palette, rollingGeometry);
 
     // The tables are complete, so the shaders can be sized to them.
     let tread: Texture | null = null;
@@ -918,9 +965,12 @@ class CarRig {
       if (node instanceof Mesh) tread ??= (node.material as MeshStandardMaterial).normalMap;
     });
     this.paint = createPaint(this.flakes);
-    const solid = palette.solid(this.page, null);
+    const mirrors = palette.names.includes("mirror") || !!cabin;
+    if (!remote) this.rear = new RearView(this.root, size, fittings.eye, mirrors);
+    const solid = palette.solid(this.page, null, mirrors ? this.rear : undefined);
     const rolling = palette.solid(this.page, tread);
-    const clear = paneTable.panes();
+    configureWheelMaterial(rolling, bakedWheel, wheel.geometry, lod?.wheel);
+    const clear = paneTable.panes(this.rear);
     // Only the shadow maps ever see it.
     const unseen = new MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: DoubleSide });
     this.materials.push(this.paint, solid, rolling, clear, unseen);
@@ -941,9 +991,11 @@ class CarRig {
       this.geometries.push(lod.wheel);
       this.distant = { body: group, wheel: lod.wheel, nearWheel: wheel.geometry };
     }
-    add(new Mesh(body, this.paint));
-    add(new Mesh(rest, solid));
-    add(new Mesh(panes, clear), false);
+    const skin = add(new Mesh(body, this.paint));
+    const trim = add(new Mesh(rest, solid));
+    const windows = add(new Mesh(panes, clear), false);
+    if (cabin && cockpit)
+      this.cockpit = this.buildCockpit({ cabin, cockpit, fittings, fixed, palette, solid, skin, trim, windows, add });
     add(new Mesh(caster, unseen), false, this.root).castShadow = true;
     this.scene.add(this.root);
     const pose = ({ node, geometry }: { node: Object3D; geometry: BufferGeometry }) => {
@@ -1032,20 +1084,45 @@ class CarRig {
     this.spin(this.needles[dial]!, DIAL_START - DIAL_SWEEP * MathUtils.clamp(share, 0, 1));
   }
 
-  /** @param hits what the car has run into since the last frame. */
-  update(state: CarState, hits: Engine.HitLog, dt: number, camera: Camera) {
-    const { palette, fittings, euler, turn, at, stretch, matrix, root, bodywork, before, velocity } = this;
-    velocity.copy(before);
-    before.fromArray(state.position);
-    velocity.sub(before).divideScalar(-Math.max(dt, 0.001));
-    // Set down somewhere else, not driven there.
-    if (velocity.lengthSq() > 1e4) velocity.set(0, 0, 0);
-    root.position.copy(before);
-    root.quaternion.fromArray(state.quaternion);
-    root.updateMatrix();
-    matrix.copy(root.matrix).invert();
-    hits.drain((note) => bodywork.knock(Engine.inCarFrame(note, matrix)));
-    bodywork.update(dt, root.matrix, velocity);
+  private updateCockpit(camera: Camera) {
+    if (!this.cockpit) return;
+    const { cabin, glass, nose, pose } = this.cockpit;
+    const [x, y, z] = this.fittings.eye;
+    this.at.copy(camera.position).applyMatrix4(this.matrix);
+    const seated = (this.at.x - x) ** 2 + (this.at.y - y) ** 2 + (this.at.z - z) ** 2 < 0.08 ** 2;
+    if (cabin.visible === seated) return;
+    cabin.visible = seated;
+    glass.visible = this.wheels.visible = !seated;
+    for (const side of this.calipers) for (const mesh of side) mesh.visible = !seated;
+    for (const { mesh, count } of nose) {
+      if (seated) mesh.position.copy(pose.position);
+      else mesh.position.set(0, 0, 0);
+      mesh.rotation.x = seated ? pose.rake : 0;
+      mesh.geometry.setDrawRange(0, seated ? count : Infinity);
+    }
+  }
+
+  private updateControls(state: CarState) {
+    const { lever, pedals } = this.fittings;
+    const { turn } = this;
+    if (lever) {
+      leverTurn(lever, state.shift, turn);
+      this.move(0, lever.pivot);
+      this.move(1, lever.pivot);
+    }
+    if (pedals) {
+      const { clutch, brake, throttle } = pedals;
+      turn.setFromAxisAngle(AXIS_X, clutch.travel * state.shift.clutch);
+      this.move(2, clutch.pivot);
+      turn.setFromAxisAngle(AXIS_X, brake.travel * state.brake);
+      this.move(3, brake.pivot);
+      turn.setFromAxisAngle(AXIS_X, throttle.travel * state.throttle);
+      this.move(4, throttle.pivot);
+    }
+  }
+
+  private updateLod(camera: Camera) {
+    const { bodywork, before } = this;
     // Keep deformed panels even at distance. Hysteresis prevents flicker as the camera moves.
     const lod = this.distant;
     if (lod) {
@@ -1057,6 +1134,59 @@ class CarRig {
         this.wheels.geometry = far ? lod.wheel : lod.nearWheel;
       }
     }
+  }
+
+  private updateBeams(lit: boolean) {
+    const { bodywork } = this;
+    // Dimmed to zero rather than hidden: changing the light count would recompile every material.
+    for (let i = 0; i < 2; i++) {
+      const side = i === 0 ? -1 : 1;
+      const out = lit && bodywork.damaged && bodywork.dark((x, z) => z < 0 && x * side > 0.2);
+      this.beams[i]!.intensity = lit && !out ? 170 : 0;
+    }
+  }
+
+  private updatePaint(paint: string) {
+    if (paint !== this.painted) {
+      this.painted = paint;
+      this.paint.color.set(paint);
+    }
+  }
+
+  private updateInstrumentLights(lit: boolean) {
+    for (const name of LIT_INK) this.palette.light(name, lit ? 0.9 : 0.35);
+    this.palette.light("needle", lit ? 1 : 0.5);
+    this.palette.backlight.value = lit ? BACKLIGHT : 0;
+  }
+
+  private updateLights(state: CarState) {
+    const { palette } = this;
+    const lit = state.headlights;
+    palette.light("lamp_head", lit ? 5 : 1.2);
+    palette.light("lamp_beam", lit ? 18 : 0);
+    palette.light("lamp_tail", lit ? 1.4 : 0.1);
+    palette.light("lamp_brake", state.brake > 0.02 ? 3.5 : lit ? 0.4 : 0);
+    palette.light("lamp_reverse", state.gear < 0 ? 4 : 0);
+    this.updateInstrumentLights(lit);
+    this.updateBeams(lit);
+  }
+
+  /** @param hits what the car has run into since the last frame. */
+  update(state: CarState, hits: Engine.HitLog, dt: number, camera: Camera) {
+    const { fittings, euler, turn, at, stretch, matrix, root, bodywork, before, velocity } = this;
+    velocity.copy(before);
+    before.fromArray(state.position);
+    velocity.sub(before).divideScalar(-Math.max(dt, 0.001));
+    // Set down somewhere else, not driven there.
+    if (velocity.lengthSq() > 1e4) velocity.set(0, 0, 0);
+    root.position.copy(before);
+    root.quaternion.fromArray(state.quaternion);
+    root.updateMatrix();
+    matrix.copy(root.matrix).invert();
+    this.updateCockpit(camera);
+    hits.drain((note) => bodywork.knock(Engine.inCarFrame(note, matrix)));
+    bodywork.update(dt, root.matrix, velocity);
+    this.updateLod(camera);
     for (let i = 0; i < 4; i++) {
       const { drop, spin, steer } = state.wheels[i]!;
       const left = i % 2 === 0;
@@ -1083,41 +1213,10 @@ class CarRig {
     this.point(0, (Math.abs(state.speed) * 3.6) / fittings.maxKmh);
     this.point(1, state.rpm / fittings.maxRpm);
     this.point(2, state.boost / MAX_BOOST);
-    const { lever, pedals } = fittings;
-    if (lever) {
-      leverTurn(lever, state.shift, turn);
-      this.move(0, lever.pivot);
-      this.move(1, lever.pivot);
-    }
-    if (pedals) {
-      const { clutch, brake, throttle } = pedals;
-      turn.setFromAxisAngle(AXIS_X, clutch.travel * state.shift.clutch);
-      this.move(2, clutch.pivot);
-      turn.setFromAxisAngle(AXIS_X, brake.travel * state.brake);
-      this.move(3, brake.pivot);
-      turn.setFromAxisAngle(AXIS_X, throttle.travel * state.throttle);
-      this.move(4, throttle.pivot);
-    }
+    this.updateControls(state);
 
-    if (state.paint !== this.painted) {
-      this.painted = state.paint;
-      this.paint.color.set(state.paint);
-    }
-    const lit = state.headlights;
-    palette.light("lamp_head", lit ? 5 : 1.2);
-    palette.light("lamp_beam", lit ? 18 : 0);
-    palette.light("lamp_tail", lit ? 1.4 : 0.1);
-    palette.light("lamp_brake", state.brake > 0.02 ? 3.5 : lit ? 0.4 : 0);
-    palette.light("lamp_reverse", state.gear < 0 ? 4 : 0);
-    for (const name of LIT_INK) palette.light(name, lit ? 0.9 : 0.35);
-    palette.light("needle", lit ? 1 : 0.5);
-    palette.backlight.value = lit ? BACKLIGHT : 0;
-    // Dimmed to zero rather than hidden: changing the light count would recompile every material.
-    for (let i = 0; i < 2; i++) {
-      const side = i === 0 ? -1 : 1;
-      const out = lit && bodywork.damaged && bodywork.dark((x, z) => z < 0 && x * side > 0.2);
-      this.beams[i]!.intensity = lit && !out ? 170 : 0;
-    }
+    this.updatePaint(state.paint);
+    this.updateLights(state);
   }
 
   dispose() {
@@ -1127,6 +1226,7 @@ class CarRig {
       material.dispose();
     }
     this.page.dispose();
+    this.rear?.dispose();
     for (const mesh of [this.wheels, ...this.calipers.flat()]) mesh.dispose();
     for (const beam of this.beams) beam.dispose();
   }
@@ -1138,28 +1238,37 @@ interface Pivot {
   rest: Quaternion;
 }
 
-function DrivenCar({
-  state,
-  carId,
-  mod,
-  remote = false,
-  driver,
-}: {
+interface DrivenCarProps {
   state: CarState;
   carId: CarId;
   mod: CarMod | null;
   remote?: boolean;
   driver?: string;
+}
+
+function DrivenCar(props: DrivenCarProps) {
+  return !props.remote && props.mod && cockpits[props.mod.id] ? <RaceCar {...props} /> : <MountedCar {...props} />;
+}
+
+function RaceCar(props: DrivenCarProps) {
+  // Cache one donor across the garage, independently of the selected exterior.
+  const cabin = useLoader(GLTFLoader, cabinUrl);
+  return <MountedCar {...props} cabin={cabin.scene} />;
+}
+
+function useMountedCarEffects({
+  rig,
+  hits,
+  fittings,
+  model,
+  remote,
+}: {
+  rig: CarRig;
+  hits: Engine.HitLog;
+  fittings: CarFittings;
+  model: string;
+  remote: boolean;
 }) {
-  const model = mod?.model ?? MODELS[carId];
-  const { scene } = useLoader(GLTFLoader, model);
-  const fittings = useMemo(
-    () => (mod ? readFittings(scene, CAR_FITTINGS[carId], mod) : { ...CAR_FITTINGS[carId], ...readControls(scene) }),
-    [scene, carId, mod],
-  );
-  const size = mod?.size ?? CARS[carId];
-  const rig = useMemo(() => new CarRig(scene, fittings, model, size), [scene, fittings, model, size]);
-  const hits = useMemo(() => new Engine.HitLog("player", size.mass), [size]);
   useEffect(() => (remote ? undefined : hits.listen()), [hits, remote]);
   useEffect(() => {
     if (remote) return;
@@ -1168,8 +1277,8 @@ function DrivenCar({
     return () => leave.forEach((stop) => stop());
   }, [rig, remote]);
   useLayoutEffect(() => {
-    if (!remote) usePlayerFittings.setState({ fittings });
-  }, [fittings, remote]);
+    if (!remote) usePlayerFittings.setState({ fittings, model });
+  }, [fittings, model, remote]);
   useEffect(() => {
     if (remote) return () => rig.dispose();
     rig.showRadio();
@@ -1179,7 +1288,37 @@ function DrivenCar({
       rig.dispose();
     };
   }, [rig, remote]);
+}
+
+function MountedCar({ state, carId, mod, remote = false, driver, cabin }: DrivenCarProps & { cabin?: Object3D }) {
+  const model = mod?.model ?? MODELS[carId];
+  const cockpit = mod ? cockpits[mod.id] : undefined;
+  const car = useLoader(/\.kn5$/i.test(model) ? Kn5Loader : GLTFLoader, model);
+  const scene = useMemo(() => {
+    const source = cabin && cockpit?.replaceControls ? fitControls(car.scene, cabin) : car.scene;
+    // Fittings measure the rim in steering space before CarRig merges the meshes.
+    // KN5 parts arrive with local matrices only, in different authoring frames.
+    source.updateMatrixWorld(true);
+    return source;
+  }, [car, cabin, cockpit]);
+  const fittings = useMemo(
+    () => (mod ? readFittings(scene, CAR_FITTINGS[carId], mod) : { ...CAR_FITTINGS[carId], ...readControls(scene) }),
+    [scene, carId, mod],
+  );
+  const size = mod?.size ?? CARS[carId];
+  const rig = useMemo(
+    () => new CarRig(scene, fittings, model, size, remote, cabin, cockpit),
+    [scene, fittings, model, size, remote, cabin, cockpit],
+  );
+  const hits = useMemo(() => new Engine.HitLog("player", size.mass), [size]);
+  useMountedCarEffects({ rig, hits, fittings, model, remote });
   useFrame(({ camera }, dt) => rig.update(state, hits, dt, camera));
+  useFrame(({ camera, gl, scene }, dt) => {
+    const reversing = state.gear < 0 && runtime.mode === "car" && useGame.getState().phase === "playing";
+    rig.rear?.setReverse(reversing);
+    rig.rear?.update(gl, scene, camera.position, dt);
+  }, 0.75);
+  useFrame(({ gl, size }) => rig.rear?.display(gl, size.width, size.height, state.wheels), 2);
   return (
     <>
       <primitive object={rig.scene} />
@@ -1305,154 +1444,6 @@ const REACH = 420;
 /** Cars this close may throw a shadow into view from outside it. */
 const SHADOW_REACH = 35;
 const RADIUS = 2.6;
-
-interface FleetUniforms {
-  /** 0 by day, 1 at night. */
-  uNight: { value: number };
-}
-
-/** Dresses a palette-textured car without changing its windows, trim or wheels. */
-function dressPaletteBody(source: MeshStandardMaterial, uniforms: FleetUniforms) {
-  const material = source.clone();
-  material.emissive.setRGB(1, 1, 1);
-  material.onBeforeCompile = (shader: Shader) => {
-    shader.uniforms.uNight = uniforms.uNight;
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-attribute vec4 aSignal;
-varying vec3 vSignal;
-varying vec3 vSpot;
-${Engine.HURT_VERTEX.common}`,
-      )
-      .replace(
-        "#include <uv_vertex>",
-        `#include <uv_vertex>
-vSignal = vec3( aSignal.x, position.x < 0.0 ? aSignal.y : aSignal.z, position.z );
-vSpot = position;
-${Engine.HURT_VERTEX.begin}`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-uniform float uNight;
-varying vec3 vSignal;
-varying vec3 vSpot;
-${Engine.NOISE}
-${Engine.HURT_FRAGMENT}`,
-      )
-      .replace(
-        "#include <color_fragment>",
-        `// Every face samples one of the eight swatches baked by traffic-real.py.
-float swatch = floor( vMapUv.x * 8.0 );
-float paint = float( swatch == 1.0 );
-diffuseColor.rgb *= mix( vec3( 1.0 ), vColor.rgb, paint );
-if ( vHurt.z > 0.01 ) {
-  float glass = float( swatch == 2.0 );
-  vec2 crack = cracked( min( vHurt.z, 0.6 ) );
-  float hole = glass * step( 0.99, vHurt.z ) * step( 0.07, crack.y );
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.22, 0.22 ), glass * crack.x * smoothstep( 0.05, 0.4, vHurt.z ) * ( 1.0 - hole ) );
-}
-diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.125, 0.12 ), bareMetal() * paint );`,
-      )
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = creased( normal );")
-      .replace(
-        "#include <emissivemap_fragment>",
-        `
-totalEmissiveRadiance = vec3( 1.0, 0.9, 0.76 ) * float( swatch == 5.0 ) * uNight * 4.5
-  + vec3( 1.0, 0.03, 0.01 ) * float( swatch == 3.0 ) * ( uNight * 0.7 + vSignal.x * 2.4 )
-  + vec3( 1.0, 0.34, 0.02 ) * float( swatch == 4.0 ) * vSignal.y * 3.0;
-totalEmissiveRadiance *= 1.0 - vHurt.z;`,
-      );
-  };
-  material.customProgramCacheKey = () => "car-fleet-palette";
-  return material;
-}
-
-/** Paints only the painted texels, lights the lamps by instance and picks one of the twelve number plates. */
-function dressBody(source: MeshStandardMaterial, plate: number[] | undefined, uniforms: FleetUniforms) {
-  if (!plate) return dressPaletteBody(source, uniforms);
-  const material = source.clone();
-  // Lamp masks are data; the loader marks every emissive map as colour.
-  if (material.emissiveMap) material.emissiveMap.colorSpace = NoColorSpace;
-  for (const map of [material.map, material.normalMap, material.roughnessMap, material.emissiveMap])
-    if (map) map.anisotropy = 8;
-  material.emissive.setRGB(1, 1, 1);
-  const uPlate = { value: plate };
-  material.onBeforeCompile = (shader: Shader) => {
-    shader.uniforms.uPlate = uPlate;
-    shader.uniforms.uNight = uniforms.uNight;
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-uniform vec4 uPlate;
-attribute vec4 aSignal;
-varying vec3 vSignal;
-varying vec3 vSpot;
-${Engine.HURT_VERTEX.common}`,
-      )
-      .replace(
-        "#include <uv_vertex>",
-        `#include <uv_vertex>
-if ( uv.x > uPlate.x - 0.0002 && 1.0 - uv.y > uPlate.y - 0.0002 ) {
-  vMapUv.x += uPlate.z * mod( aSignal.w, 2.0 );
-  vMapUv.y -= uPlate.w * floor( aSignal.w * 0.5 );
-}
-// Brake, the indicator on this side of the car, and which end this is.
-vSignal = vec3( aSignal.x, position.x < 0.0 ? aSignal.y : aSignal.z, position.z );
-vSpot = position;
-${Engine.HURT_VERTEX.begin}`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-uniform float uNight;
-varying vec3 vSignal;
-varying vec3 vSpot;
-${Engine.NOISE}
-${Engine.HURT_FRAGMENT}`,
-      )
-      .replace(
-        "#include <color_fragment>",
-        `vec4 kind = texture2D( roughnessMap, vRoughnessMapUv );
-// Black trim shares its mask with the paint, whose texels are all but white.
-float bare = bareMetal() * smoothstep( 0.3, 0.6, diffuseColor.r );
-diffuseColor.rgb *= mix( vec3( 1.0 ), vColor.rgb, kind.r );
-float hole = 0.0;
-if ( vHurt.z > 0.01 ) {
-  // Only the panes are this smooth, dark and not of a lamp.
-  float pane = step( 0.5, kind.r ) * ( 1.0 - smoothstep( 0.054, 0.066, kind.g ) );
-  vec2 crack = cracked( min( vHurt.z, 0.6 ) );
-  // A few splinters stay in the frame.
-  hole = pane * step( 0.99, vHurt.z ) * step( 0.07, crack.y );
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.2, 0.22, 0.22 ), pane * crack.x * smoothstep( 0.05, 0.4, vHurt.z ) * ( 1.0 - hole ) );
-  diffuseColor.rgb *= 1.0 - 0.75 * max( hole, ( 1.0 - pane ) * ( 1.0 - kind.r ) * vHurt.z );
-}
-diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.125, 0.12 ), bare * ( 1.0 - hole ) );`,
-      )
-      .replace(
-        "#include <roughnessmap_fragment>",
-        "float roughnessFactor = mix( mix( kind.g, 0.55, bare ), 1.0, hole );",
-      )
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = creased( normal );")
-      .replace(
-        "#include <emissivemap_fragment>",
-        `// The masks are lossy and bleed into each other, hence the thresholds and the split by end.
-vec3 lamp = texture2D( emissiveMap, vEmissiveMapUv ).rgb;
-float front = step( vSignal.z, 0.0 );
-totalEmissiveRadiance = vec3( 1.0, 0.9, 0.76 ) * smoothstep( 0.45, 0.9, lamp.r ) * front * uNight * 4.5
-  + vec3( 1.0, 0.03, 0.01 ) * ( 1.0 - front ) * ( smoothstep( 0.25, 0.45, lamp.g ) * uNight * 0.7 + smoothstep( 0.65, 0.92, lamp.g ) * vSignal.x * 2.4 )
-  + vec3( 1.0, 0.34, 0.02 ) * smoothstep( 0.45, 0.85, lamp.b ) * vSignal.y * 3.0;
-totalEmissiveRadiance *= 1.0 - vHurt.z;`,
-      );
-  };
-  material.customProgramCacheKey = () => "car-fleet";
-  return material;
-}
 
 /** What one car adds to the instance buffers. A damaged one is drawn by its wreck, all but the wheels. */
 interface Entry extends Engine.Wreckable {
@@ -1636,8 +1627,31 @@ class Fleet {
     this.shown.length = 0;
   }
 
+  private drawBody(entry: Entry, near: boolean) {
+    const slot = entry.silhouette * 2 + (near ? 0 : 1);
+    const mesh = this.bodies[slot]!;
+    if (mesh.count === mesh.instanceMatrix.count) return false;
+    const index = mesh.count++;
+    if (!this.parkedBodies || this.parkedBodies[slot]!.changed(index, entry.poseId)) {
+      mesh.setMatrixAt(index, entry.matrix);
+      mesh.setColorAt(index, entry.color);
+      this.signals[slot]!.setXYZW(index, entry.brake, entry.left, entry.right, entry.plate);
+    }
+    return true;
+  }
+
+  private drawWheels(entry: Entry) {
+    const { wheel } = this;
+    if (this.parkedWheels && !this.parkedWheels.changed(wheel.count / 4, entry.poseId)) {
+      wheel.count += 4;
+      return;
+    }
+    if (entry.wheelsDirty) this.placeWheels(entry);
+    for (const matrix of entry.wheels) wheel.setMatrixAt(wheel.count++, matrix);
+  }
+
   draw(entry: Entry) {
-    const { sphere, wheel } = this;
+    const { sphere } = this;
     sphere.center.setFromMatrixPosition(entry.matrix);
     sphere.center.y += 0.8;
     const distance = sphere.center.distanceTo(this.eye);
@@ -1647,24 +1661,9 @@ class Fleet {
       entry.wreck.show(entry);
       this.shown.push(entry.wreck);
     } else {
-      const slot = entry.silhouette * 2 + (near ? 0 : 1);
-      const mesh = this.bodies[slot]!;
-      if (mesh.count === mesh.instanceMatrix.count) return;
-      const index = mesh.count++;
-      if (!this.parkedBodies || this.parkedBodies[slot]!.changed(index, entry.poseId)) {
-        mesh.setMatrixAt(index, entry.matrix);
-        mesh.setColorAt(index, entry.color);
-        this.signals[slot]!.setXYZW(index, entry.brake, entry.left, entry.right, entry.plate);
-      }
+      if (!this.drawBody(entry, near)) return;
     }
-    if (near) {
-      if (this.parkedWheels && !this.parkedWheels.changed(wheel.count / 4, entry.poseId)) {
-        wheel.count += 4;
-        return;
-      }
-      if (entry.wheelsDirty) this.placeWheels(entry);
-      for (const matrix of entry.wheels) wheel.setMatrixAt(wheel.count++, matrix);
-    }
+    if (near) this.drawWheels(entry);
   }
 
   end() {
@@ -1727,19 +1726,7 @@ const inverse = new Matrix4();
 /** Parked cars of one silhouette that fit, near and far. */
 const PARKED_ROOM = [128, 512] as const;
 
-/** `cars` may change at any time; the ones that stay cost nothing. */
-export function ParkedCars({ cars }: { cars: ParkedCar[] }) {
-  const gltf = useLoader(GLTFLoader, LIGHT_URL);
-  const [fleet, known, hits] = useMemo(
-    () =>
-      [
-        new Fleet(gltf, PARKED_ROOM, "parked"),
-        new WeakMap<ParkedCar, Entry>(),
-        new Engine.HitLog("parked", CAR.mass),
-      ] as const,
-    [gltf],
-  );
-  const wreckage = useWreckage(gltf, fleet);
+function useParkedEntries(cars: ParkedCar[], fleet: Fleet, known: WeakMap<ParkedCar, Entry>) {
   const entries = useMemo(
     () =>
       cars.map((car) => {
@@ -1754,6 +1741,23 @@ export function ParkedCars({ cars }: { cars: ParkedCar[] }) {
       }),
     [fleet, known, cars],
   );
+  return entries;
+}
+
+/** `cars` may change at any time; the ones that stay cost nothing. */
+export function ParkedCars({ cars }: { cars: ParkedCar[] }) {
+  const gltf = useLoader(GLTFLoader, LIGHT_URL);
+  const [fleet, known, hits] = useMemo(
+    () =>
+      [
+        new Fleet(gltf, PARKED_ROOM, "parked"),
+        new WeakMap<ParkedCar, Entry>(),
+        new Engine.HitLog("parked", CAR.mass),
+      ] as const,
+    [gltf],
+  );
+  const wreckage = useWreckage(gltf, fleet);
+  const entries = useParkedEntries(cars, fleet, known);
   useEffect(() => () => fleet.dispose(), [fleet]);
   useEffect(() => hits.listen(), [hits]);
   useEffect(
@@ -1803,6 +1807,12 @@ const MAX_TRAFFIC = 32;
 /** Seconds of one indicator flash cycle. */
 const BLINK = 0.72;
 
+function updateTrafficSignals(entry: Entry, car: TrafficCar, flash: number) {
+  entry.brake = car.braking ? 1 : 0;
+  entry.left = car.hazards || car.indicator === 1 ? flash : 0;
+  entry.right = car.hazards || car.indicator === -1 ? flash : 0;
+}
+
 export function TrafficCars({ cars }: { cars: TrafficCar[] }) {
   const gltf = useLoader(GLTFLoader, LIGHT_URL);
   const [fleet, entries, paints, serials, hits] = useMemo(
@@ -1810,8 +1820,8 @@ export function TrafficCars({ cars }: { cars: TrafficCar[] }) {
       [
         new Fleet(gltf, [MAX_TRAFFIC, MAX_TRAFFIC], "traffic"),
         Array.from({ length: MAX_TRAFFIC }, (_, i) => createEntry(i, false)),
-        new Array<string>(MAX_TRAFFIC).fill(""),
-        new Array<number>(MAX_TRAFFIC).fill(-1),
+        Array.from({ length: MAX_TRAFFIC }, () => ""),
+        Array.from({ length: MAX_TRAFFIC }, () => -1),
         new Engine.HitLog("traffic", CAR.mass),
       ] as const,
     [gltf],
@@ -1845,9 +1855,7 @@ export function TrafficCars({ cars }: { cars: TrafficCar[] }) {
       }
       // Each car flashes at its own moment.
       const flash = (clock.elapsedTime + i * 0.29) % BLINK < BLINK * 0.55 ? 1 : 0;
-      entry.brake = car.braking ? 1 : 0;
-      entry.left = car.hazards || car.indicator === 1 ? flash : 0;
-      entry.right = car.hazards || car.indicator === -1 ? flash : 0;
+      updateTrafficSignals(entry, car, flash);
       fleet.place(entry, car.x, car.y, car.z, car.heading, car.pitch, 0, car.spin, car.steer);
       fleet.draw(entry);
     }

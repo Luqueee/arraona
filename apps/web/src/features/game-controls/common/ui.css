@@ -591,6 +591,21 @@
 
 /* ---------- car ---------- */
 
+.garage-search {
+  @apply sticky top-[-1.25rem] z-[3] flex items-center gap-2;
+  @apply [background:var(--ink)] py-3 text-[var(--chalk-soft)] whitespace-nowrap;
+}
+.garage-search svg {
+  @apply pointer-events-none absolute left-3 size-5 text-[var(--weld)];
+}
+.garage-search input {
+  @apply min-w-0 flex-1 rounded-[0.6rem] py-2 pr-2 pl-10;
+  @apply [background:var(--ink-raised)] [border:2px_solid_var(--chalk-soft)];
+  @apply text-[var(--chalk)] [font:700_1.1875rem_/_1.4_var(--text)];
+}
+.garage-search input:is(:hover, :focus) {
+  @apply [border-color:var(--weld)];
+}
 .garage fieldset {
   @apply min-w-0;
   @apply [border:0];
@@ -738,7 +753,7 @@
 }
 /* The chosen car stops above the paints when it scrolls into view. */
 .sheet-body:has(.garage) {
-  @apply [scroll-padding:0.75rem_0_7rem];
+  @apply [scroll-padding:4.5rem_0_7rem];
 }
 .paints legend b {
   @apply text-[var(--weld)];
@@ -1580,7 +1595,8 @@
   @apply text-[var(--chalk)];
   @apply [font:700_1.1875rem_/_1.4_var(--text)];
 }
-.search input::placeholder {
+.search input::placeholder,
+.garage-search input::placeholder {
   @apply text-[var(--chalk-soft)];
   @apply [font-weight:500];
   @apply [opacity:1];

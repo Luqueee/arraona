@@ -1,5 +1,6 @@
 import { CELL, type CellId, cellAt, cellCentre, HALF, type Ring } from "@arraona/shared";
 import type { MapFile } from "@arraona/world";
+import { nodeKey, turnRestrictions } from "./turn-restrictions";
 
 /*
  * The streets of the whole map as a graph for routes. It is made of the same ways as the network of the traffic, joined
@@ -98,9 +99,8 @@ export function buildGraph(cells: ReadonlyMap<CellId, Roads>): Graph {
   const known = new Set(cells.keys());
   const nodes: Node[] = [];
   const ids = new Map<string, number>();
-  const keyOf = (x: number, z: number) => `${Math.round(x * 20)},${Math.round(z * 20)}`;
   const nodeAt = (x: number, z: number): number => {
-    const key = keyOf(x, z);
+    const key = nodeKey(x, z);
     let id = ids.get(key);
     if (id === undefined) {
       id = nodes.length;
@@ -110,12 +110,15 @@ export function buildGraph(cells: ReadonlyMap<CellId, Roads>): Graph {
     return id;
   };
 
-  const ways = [...cells].flatMap(([id, { streets }]) => {
+  const ways: Roads["streets"][number][] = [];
+  for (const [id, { streets }] of cells) {
     const { x, z } = cellCentre(id);
-    return streets
-      .filter(({ highway, path }) => DRIVEN.test(highway) && path.length >= 4)
-      .map((street) => ({ ...street, path: street.path.map((v, i) => v + (i % 2 === 0 ? x : z)) }));
-  });
+    for (const street of streets) {
+      if (!DRIVEN.test(street.highway) || street.path.length < 4) continue;
+      const path = street.path.map((v, i) => v + (i % 2 === 0 ? x : z));
+      ways.push({ ...street, path });
+    }
+  }
   for (const { path } of ways)
     for (let i = 0; i < path.length; i += 2)
       nodes[nodeAt(path[i]!, path[i + 1]!)]!.arms += i === 0 || i === path.length - 2 ? 1 : 2;
@@ -176,37 +179,27 @@ export function buildGraph(cells: ReadonlyMap<CellId, Roads>): Graph {
   });
   const lit = new Set<number>();
 
-  const banned = new Set<number>();
-  for (const [id, { signals, turns }] of cells) {
+  for (const [id, { signals }] of cells) {
     const { x, z } = cellCentre(id);
-    for (const { heading, ...at } of signals) {
-      const i = Math.floor((at.x + x) / SQUARE);
-      const j = Math.floor((at.z + z) / SQUARE);
-      for (let k = 0; k < 9; k++)
-        for (const node of squares.get(`${i - 1 + (k % 3)},${j - 1 + Math.floor(k / 3)}`) ?? [])
+    for (const { heading, x: signalX, z: signalZ } of signals) {
+      const worldX = signalX + x;
+      const worldZ = signalZ + z;
+      const i = Math.floor(worldX / SQUARE);
+      const j = Math.floor(worldZ / SQUARE);
+      for (let k = 0; k < 9; k++) {
+        const nearby = squares.get(`${i - 1 + (k % 3)},${j - 1 + Math.floor(k / 3)}`);
+        if (!nearby) continue;
+        for (const node of nearby)
           for (const edge of arriving[node]!) {
             // Its two heads, or those over parallel lanes, are one light.
-            if (lit.has(edge) || !stops(edges[edge]!, at.x + x, at.z + z, heading)) continue;
+            if (lit.has(edge) || !stops(edges[edge]!, worldX, worldZ, heading)) continue;
             lit.add(edge);
             edges[edge]!.seconds += LIGHT;
           }
-    }
-    for (const { from, to, only, ...at } of turns) {
-      const node = ids.get(keyOf(at.x + x, at.z + z));
-      // The junction may lie on a street that cars do not use.
-      if (node === undefined) continue;
-      for (const a of arriving[node]!) {
-        if (edges[a]!.way !== from) continue;
-        for (const b of out[node]!) {
-          const back = edges[a]!.twin === b;
-          // The same way twice: its other direction when forbidden, straight on when obligatory.
-          const named = edges[b]!.way === to && (only ? !back : from !== to || back);
-          if (only ? !named : named) banned.add(turnKey(a, b));
-        }
       }
     }
   }
-  return { nodes, edges, out, banned, fastest };
+  return { nodes, edges, out, banned: turnRestrictions(cells, ids, edges, { arriving, out, turnKey }), fastest };
 }
 
 /** Whether a traffic light is for whoever drives along this edge. */

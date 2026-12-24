@@ -439,6 +439,8 @@ export interface CarDynamics {
     };
   };
   gearbox: {
+    /** Physical selector, independent of automatic driving assistance. */
+    selector?: "automatic" | "manual";
     gears: readonly number[];
     reverse: number;
     finalDrive: number;
@@ -554,17 +556,14 @@ export interface CarState {
   speed: number;
   throttle: number;
   brake: number;
-  /** Pulled by the driver. */
   handbrake: boolean;
   rpm: number;
   /** Turbo gauge pressure, bar. 0 without turbos. */
   boost: number;
   /** -1 reverse, 0 neutral. */
   gear: number;
-  /**
-   * A gear change as the driver does it. hand: 0 on the wheel, 1 on the lever. clutch: 0 pedal up, 1 on the floor.
-   * across and along: lever position, -1 to 1, right and forward positive; along 0 is neutral.
-   */
+  /** Hand: wheel (0) to lever (1). Clutch: up (0) to floor (1).
+   * Lever: -1 to 1, right and forward positive; along 0 is neutral. */
   shift: { hand: number; clutch: number; across: number; along: number };
   headlights: boolean;
   paint: string;

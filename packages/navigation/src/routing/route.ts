@@ -1,6 +1,7 @@
 import type { Ring } from "@arraona/shared";
 import { directionAt, type Edge, type Graph, project, turnKey } from "./graph";
 import { type Step, stepsOf } from "./steps";
+import { Queue } from "./queue";
 
 export interface Place {
   x: number;
@@ -65,18 +66,26 @@ function turnCost(graph: Graph, a: Edge, b: Edge): number {
 function stopsNear(graph: Graph, { x, z }: Place, reach: number, spare: number): (Stop & { distance: number })[] {
   const found: (Stop & { distance: number })[] = [];
   let nearest = reach;
-  graph.edges.forEach(({ pts, open: [lo, hi], length }, edge) => {
-    // Both directions are the same line.
-    if (edge % 2 === 1 || hi <= lo) return;
-    const ends = Math.hypot(pts[0]! - x, pts[1]! - z) + Math.hypot(pts.at(-2)! - x, pts.at(-1)! - z);
-    if (ends > length + 2 * (nearest + spare)) return;
+  // Both directions are the same line.
+  for (let edge = 0; edge < graph.edges.length; edge += 2) {
+    const { pts, open, length } = graph.edges[edge]!;
+    const lo = open[0];
+    const hi = open[1];
+    if (hi <= lo) continue;
+    const limit = length + 2 * (nearest + spare);
+    const dx = pts[0]! - x;
+    const dz = pts[1]! - z;
+    // Either axis alone can rule out a distant street before measuring both ends.
+    if (Math.abs(dx) > limit || Math.abs(dz) > limit) continue;
+    const ends = Math.hypot(dx, dz) + Math.hypot(pts[pts.length - 2]! - x, pts[pts.length - 1]! - z);
+    if (ends > limit) continue;
     const { distance, along } = project(pts, x, z);
     const within = Math.max(lo, Math.min(hi, along));
     const away = distance + Math.abs(within - along);
-    if (away > nearest + spare) return;
+    if (away > nearest + spare) continue;
     nearest = Math.min(nearest, away);
     found.push({ edge, along: within, cost: 0, distance: away });
-  });
+  }
   return found.filter((stop) => stop.distance <= nearest + spare).sort((a, b) => a.distance - b.distance);
 }
 
@@ -111,51 +120,6 @@ function goalsAt(graph: Graph, place: Place, spare: number): Stop[] {
   );
 }
 
-/** Edges by cost, the least first. */
-class Queue {
-  private readonly ids: number[] = [];
-  private readonly costs: number[] = [];
-
-  get size() {
-    return this.ids.length;
-  }
-
-  push(id: number, cost: number) {
-    const { ids, costs } = this;
-    let at = ids.length;
-    while (at > 0) {
-      const up = (at - 1) >> 1;
-      if (costs[up]! <= cost) break;
-      ids[at] = ids[up]!;
-      costs[at] = costs[up]!;
-      at = up;
-    }
-    ids[at] = id;
-    costs[at] = cost;
-  }
-
-  pop(): { id: number; cost: number } {
-    const { ids, costs } = this;
-    const first = { id: ids[0]!, cost: costs[0]! };
-    const id = ids.pop()!;
-    const cost = costs.pop()!;
-    if (ids.length === 0) return first;
-    let at = 0;
-    for (;;) {
-      let down = 2 * at + 1;
-      if (down >= ids.length) break;
-      if (down + 1 < ids.length && costs[down + 1]! < costs[down]!) down++;
-      if (costs[down]! >= cost) break;
-      ids[at] = ids[down]!;
-      costs[at] = costs[down]!;
-      at = down;
-    }
-    ids[at] = id;
-    costs[at] = cost;
-    return first;
-  }
-}
-
 interface Found {
   /** From the edge of the start to that of the goal; the same one twice after going round the block. */
   edges: number[];
@@ -163,19 +127,8 @@ interface Found {
   to: number;
 }
 
-/** A* over the edges rather than the junctions, since what may follow depends on where one comes from. */
-function search(graph: Graph, starts: Stop[], goals: Stop[]): Found | null {
-  const { edges, out, banned, nodes, fastest } = graph;
-  /** Cost of being at the end of each edge, and the edge before it, -1 at the start. */
-  const cost = new Float64Array(edges.length).fill(Infinity);
-  const before = new Int32Array(edges.length).fill(-1);
-  const settled = new Uint8Array(edges.length);
-  const queue = new Queue();
-  const goalOn = Map.groupBy(goals, (goal) => goal.edge);
-  const startOn = new Map<number, Stop>();
-  let best = Infinity;
-  let found: Found | null = null;
-  // All goals lie around one place; the seconds from any junction to the nearest of them are never fewer than this.
+/** Lower bound on travel time from a junction to any of the goals. */
+function goalEstimate({ edges, nodes, fastest }: Graph, goals: Stop[]): (node: number) => number {
   let [midX, midZ, around] = [0, 0, 0];
   for (const { edge } of goals) {
     midX += edges[edge]!.pts[0]! / goals.length;
@@ -185,13 +138,30 @@ function search(graph: Graph, starts: Stop[], goals: Stop[]): Found | null {
     const { pts, length } = edges[edge]!;
     around = Math.max(around, Math.hypot(pts[0]! - midX, pts[1]! - midZ) + length);
   }
-  const toGo = (node: number) =>
-    Math.max(0, Math.hypot(nodes[node]!.x - midX, nodes[node]!.z - midZ) - around) / fastest;
+  return (node) => Math.max(0, Math.hypot(nodes[node]!.x - midX, nodes[node]!.z - midZ) - around) / fastest;
+}
+
+/** A* over the edges rather than the junctions, since what may follow depends on where one comes from. */
+function search(graph: Graph, starts: Stop[], goals: Stop[]): Found | null {
+  if (starts.length === 0 || goals.length === 0) return null;
+  const { edges, out, banned, nodes } = graph;
+  /** Cost of being at the end of each edge, and the edge before it, -1 at the start. */
+  const cost = new Float64Array(edges.length).fill(Infinity);
+  const before = new Int32Array(edges.length).fill(-1);
+  const settled = new Uint8Array(edges.length);
+  const queue = new Queue();
+  const goalOn = Map.groupBy(goals, (goal) => goal.edge);
+  const noGoals: Stop[] = [];
+  const startOn = new Map<number, Stop>();
+  let best = Infinity;
+  let found: Found | null = null;
+  // All goals lie around one place; the seconds from any junction to the nearest of them are never fewer than this.
+  const toGo = goalEstimate(graph, goals);
 
   for (const start of starts) {
     const { edge, along, cost: own } = start;
     const { length, seconds } = edges[edge]!;
-    for (const goal of goalOn.get(edge) ?? []) {
+    for (const goal of goalOn.get(edge) ?? noGoals) {
       const total = own + goal.cost + ((goal.along - along) / length) * seconds;
       if (goal.along < along || total >= best) continue;
       best = total;
@@ -222,7 +192,7 @@ function search(graph: Graph, starts: Stop[], goals: Stop[]): Found | null {
         turn = node.arms === 1 ? DEAD_END : TURN_ROUND;
       } else turn = turnCost(graph, edge, other);
       const arrived = here + turn;
-      for (const goal of goalOn.get(next) ?? []) {
+      for (const goal of goalOn.get(next) ?? noGoals) {
         const total = arrived + goal.cost + (goal.along / other.length) * other.seconds;
         if (total >= best) continue;
         best = total;
