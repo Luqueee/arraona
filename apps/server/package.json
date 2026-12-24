@@ -16,6 +16,8 @@
     "@colyseus/bun-websockets": "0.18.5",
     "@colyseus/core": "0.18.30",
     "@colyseus/sdk": "0.18.10",
-    "@dimforge/rapier3d-compat": "^0.21.0"
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "consola": "^3.4.2",
+    "zod": "^4.6.7"
   }
 }

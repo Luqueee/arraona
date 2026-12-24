@@ -1,4 +1,5 @@
 // Serves a finished build: bun apps/server/src/play.ts [folder] [port]. The player's own is releases/current on 5320.
+import { consola } from "consola";
 import { ROOM } from "@arraona/protocol";
 import { prepareTrack, sockets } from "./adapters/bun/track";
 const [ROOT = "releases/current", PORT = "5320"] = process.argv.slice(2);
@@ -46,4 +47,4 @@ const server = Bun.serve({
     return new Response(Bun.file(`${ROOT}/index.html`), { headers: { "Cache-Control": "no-cache" } });
   },
 });
-console.log(`Arraona (${ROOT}): ${server.url}`);
+consola.withTag("http").success(`Arraona listening on ${server.url} · ${ROOT}`);

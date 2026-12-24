@@ -1,3 +1,4 @@
+import { consola } from "consola";
 import { BunWebSockets } from "@colyseus/bun-websockets";
 import { matchMaker, Server } from "@colyseus/core";
 import type { Placed, WorldData, EventsFile } from "@arraona/shared";
@@ -74,7 +75,7 @@ export async function serveCity(root: string, port = CITY_PORT) {
   );
   await server.listen(port, "localhost");
   await matchMaker.createRoom(CITY, {});
-  console.log(`Sabadell: ws://localhost:${port}`);
+  consola.withTag("city").success(`Sabadell listening on ws://localhost:${port}`);
   return server;
 }
 

@@ -1,6 +1,6 @@
 import type { Room } from "@colyseus/sdk";
 import { Quaternion } from "three";
-import { type CarState, runtime, useGame } from "@arraona/shared";
+import { runtime, useGame } from "@arraona/shared";
 import {
   CITY,
   CITY_PORT,
@@ -13,7 +13,6 @@ import {
   type Motion,
   type Snapshot,
   correction,
-  type Correction,
 } from "@arraona/protocol";
 import {
   type Peer,
@@ -30,40 +29,17 @@ import {
 import { bindWorld, receive } from "@arraona/simulation";
 import { connectProfile } from "~/features/garage";
 import type { Vehicle } from "@arraona/physics";
+import { advanceMotion, pack, type MotionSample } from "./motion-sample";
+import { Reconciliation } from "./reconciliation";
 
-function pack(c: CarState): Motion[3] {
-  const [a, b, d, e] = c.wheels;
-  return [
-    ...c.position,
-    ...c.quaternion,
-    c.speed,
-    c.brake,
-    c.headlights ? 1 : 0,
-    a!.drop,
-    a!.spin,
-    a!.steer,
-    b!.drop,
-    b!.spin,
-    b!.steer,
-    d!.drop,
-    d!.spin,
-    d!.steer,
-    e!.drop,
-    e!.spin,
-    e!.steer,
-  ];
-}
-
-interface Sample extends Peer {
-  before: number[];
-  after: number[];
-  received: number;
+interface Sample extends Peer, MotionSample {
+  sequence: number;
 }
 
 export class CityClient {
   private connection?: Room;
   private closeSocial?: () => void;
-  private correction?: Correction;
+  private readonly reconciliation = new Reconciliation();
   private vehicle?: Vehicle;
   private placement = 0;
   private active = false;
@@ -72,6 +48,7 @@ export class CityClient {
   private sent = -Infinity;
   private ready = false;
   private readonly nearby = new Map<string, Sample>();
+  private sequence = 0;
   private readonly q = new Quaternion();
   private readonly target = new Quaternion();
 
@@ -83,7 +60,7 @@ export class CityClient {
 
   private clear(status: string) {
     this.ready = false;
-    this.correction = undefined;
+    this.reconciliation.reset(performance.now());
     this.closeSocial?.();
     this.closeSocial = undefined;
     this.nearby.clear();
@@ -160,7 +137,7 @@ export class CityClient {
       [
         "correction",
         validated(correction, (data) => {
-          this.correction = data;
+          this.reconciliation.receive(data);
         }),
       ],
       [
@@ -185,24 +162,29 @@ export class CityClient {
 
   private snapshot(cars: Snapshot) {
     const now = performance.now();
+    const sequence = ++this.sequence;
     let changed = false;
     for (const [id, [carId, modId, paint, values]] of cars) {
       let peer = this.nearby.get(id);
       if (!peer || peer.carId !== carId || peer.modId !== modId) {
-        peer = { id, carId, modId, car: structuredClone(runtime.car), before: values, after: values, received: now };
+        peer = {
+          id,
+          carId,
+          modId,
+          car: structuredClone(runtime.car),
+          before: values.slice(),
+          after: values,
+          received: now,
+          sequence,
+        };
         this.nearby.set(id, peer);
         changed = true;
-      }
-      const old = peer.after;
-      // Do not sweep a collider across town on teleport or after a long stall.
-      const jump = now - peer.received > 300 || Math.hypot(old[0]! - values[0]!, old[2]! - values[2]!) > 12;
-      peer.before = jump ? values : old;
-      peer.after = values;
+      } else advanceMotion(peer, values, now);
+      peer.sequence = sequence;
       peer.car.paint = paint;
-      peer.received = now;
     }
     for (const [id, p] of this.nearby)
-      if (p.received !== now) {
+      if (p.sequence !== sequence) {
         this.nearby.delete(id);
         changed = true;
       }
@@ -213,16 +195,12 @@ export class CityClient {
     if (!this.ready) return;
     const now = performance.now();
     const relocated = this.vehicle && (vehicle !== this.vehicle || vehicle.placement !== this.placement);
-    if (this.correction && !relocated) {
-      const [x, y, z, vx, vy, vz] = this.correction;
-      vehicle.body.setTranslation({ x, y, z }, true);
-      vehicle.body.setLinvel({ x: vx, y: vy, z: vz }, true);
-    }
-    this.correction = undefined;
+    if (relocated) this.reconciliation.reset(now);
+    else this.reconciliation.apply(vehicle.body, now);
     if ((relocated || now - this.sent >= INTERVAL) && !useGame.getState().jump) {
       const { carId, modId } = useGame.getState();
       const c = runtime.car;
-      this.connection!.send(relocated ? "relocate" : "motion", [carId, modId, c.paint, pack(c)] satisfies Motion);
+      this.connection!.send(relocated ? "relocate" : "motion", [carId, modId, c.paint, pack(c), now] satisfies Motion);
       sendWalk();
       this.vehicle = vehicle;
       this.placement = vehicle.placement;
@@ -246,10 +224,10 @@ export class CityClient {
       car.headlights = !!b[9];
       let i = 10;
       for (const wheel of car.wheels) {
-        wheel.drop = b[i++]!;
-        wheel.spin = a[i]! + t * (b[i]! - a[i]!);
-        wheel.steer = b[++i]!;
-        i++;
+        wheel.drop = a[i]! + t * (b[i]! - a[i]!);
+        wheel.spin = a[i + 1]! + t * (b[i + 1]! - a[i + 1]!);
+        wheel.steer = a[i + 2]! + t * (b[i + 2]! - a[i + 2]!);
+        i += 3;
       }
     }
   }

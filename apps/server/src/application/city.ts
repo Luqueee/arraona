@@ -29,6 +29,8 @@ export class City {
   private readonly drivers = new Map<string, Driver>();
   private readonly replay: ((send: Send) => void)[] = [];
   private markerTime = 0;
+  private readonly viewingCars = new Set<string>();
+  private readonly sentAt = new Map<string, number>();
   private social!: ReturnType<typeof registerSocial>;
 
   private sprint!: ReturnType<typeof registerSprint>;
@@ -97,6 +99,11 @@ export class City {
     if (p.spawn && (p.x - x) ** 2 + (p.z - z) ** 2 > 9) return;
     p.spawn = undefined;
     if (relocate) this.sprint.relocate(id, x, z);
+    const sent = result.data[4];
+    if (sent !== undefined) {
+      this.sentAt.set(id, sent);
+      result.data.pop();
+    } else this.sentAt.delete(id);
     this.authority.submit(id, result.data, performance.now());
   }
   onJoin(client: Client) {
@@ -119,6 +126,8 @@ export class City {
     this.social.leave(client);
     this.authority.remove(client.sessionId);
     this.drivers.delete(client.sessionId);
+    this.viewingCars.delete(client.sessionId);
+    this.sentAt.delete(client.sessionId);
   }
   onDispose() {
     try {
@@ -140,7 +149,11 @@ export class City {
       p.z = motion[3][2];
       this.social.advance(id, p.x, p.z);
       this.sprint.advance(id, p.x, p.z, now);
-      if (correction) this.room.clients.getById(id)?.send("correction", correction);
+      if (correction) {
+        const sent = this.sentAt.get(id);
+        if (sent !== undefined) correction[6] = sent;
+        this.room.clients.getById(id)?.send("correction", correction);
+      }
     });
 
     const markers: Marker[] | null = now >= this.markerTime ? [] : null;
@@ -153,7 +166,11 @@ export class City {
       const p = this.drivers.get(c.sessionId);
       if (!p?.motion) continue;
 
-      c.send("cars", nearbyCars(grid, c.sessionId, p));
+      const visible = nearbyCars(grid, c.sessionId, p);
+      // Send one empty snapshot to remove the last remote collider, then stay silent.
+      if (visible.length) this.viewingCars.add(c.sessionId);
+      else if (!this.viewingCars.delete(c.sessionId)) continue;
+      c.send("cars", visible);
     }
   }
 }

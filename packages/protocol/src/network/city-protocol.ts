@@ -32,12 +32,14 @@ const values = z
     ...wheel,
   ])
   .refine((v) => Math.abs(Math.hypot(v[3], v[4], v[5], v[6]) - 1) < 0.001);
-export const motion = z.tuple([z.enum(["vallesa", "garbi"]), z.string().max(96).nullable(), paint, values]);
+// Client monotonic time is echoed only to its sender, never used for server physics.
+const sentAt = z.number().nonnegative().optional();
+export const motion = z.tuple([z.enum(["vallesa", "garbi"]), z.string().max(96).nullable(), paint, values, sentAt]);
 export const cars = z.array(z.tuple([session, motion])).max(CAPACITY - 1);
 export const markers = z.array(z.tuple([session, coordinate, coordinate, z.number()])).max(CAPACITY);
 export const spawn = z.object({ ...position, heading: z.number() });
 export const clock = z.number().nonnegative();
-export const correction = z.tuple([coordinate, height, coordinate, speed, speed, speed]);
+export const correction = z.tuple([coordinate, height, coordinate, speed, speed, speed, sentAt]);
 export type Correction = z.infer<typeof correction>;
 export type Motion = z.infer<typeof motion>;
 export type Snapshot = z.infer<typeof cars>;
