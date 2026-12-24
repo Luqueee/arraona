@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "turbo run dev --filter=@arraona/web",
     "city": "bun apps/server/src/global.ts",
+    "stress": "bun apps/server/src/stress/server.ts",
     "play": "bun apps/server/src/play.ts apps/web/build/client 5330",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck && bun --bun tsc --noEmit",

@@ -16,6 +16,7 @@ export {
   validated,
 } from "./network";
 export type { Correction, Input, Marker, Motion, Output, Publish, Snapshot } from "./network";
+export { CarsDecoder, CarsEncoder } from "./network";
 export { driverSnapshot, favoriteChange, personalStats, preferences, profileHello } from "./drivers";
 export type { DriverSnapshot } from "./drivers";
 export { RANGE, ROOM } from "./network";

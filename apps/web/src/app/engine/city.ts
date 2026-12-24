@@ -2,6 +2,7 @@ import type { Room } from "@colyseus/sdk";
 import { Quaternion } from "three";
 import { runtime, useGame } from "@arraona/shared";
 import {
+  CarsDecoder,
   CITY,
   CITY_PORT,
   INTERVAL,
@@ -15,21 +16,9 @@ import {
   type Snapshot,
   correction,
 } from "@arraona/protocol";
-import {
-  type Peer,
-  diagnostics,
-  playerMarkers,
-  useRace,
-  connectSocial,
-  useSocial,
-  connectWalk,
-  sendWalk,
-  walkMarker,
-  connectSprint,
-  connectRanking,
-} from "~/shared/network";
+import { type Peer, diagnostics, playerMarkers, useRace, sendWalk, walkMarker } from "~/shared/network";
 import { bindWorld, receive } from "@arraona/simulation";
-import { connectProfile } from "~/features/garage";
+import { connectSession } from "./city-session";
 import type { Vehicle } from "@arraona/physics";
 import { advanceMotion, pack, type MotionSample } from "./motion-sample";
 import { Reconciliation } from "./reconciliation";
@@ -50,6 +39,7 @@ export class CityClient {
   private sent = -Infinity;
   private ready = false;
   private readonly nearby = new Map<string, Sample>();
+  private readonly carsDecoder = new CarsDecoder();
   private sequence = 0;
   private readonly q = new Quaternion();
   private readonly target = new Quaternion();
@@ -67,6 +57,7 @@ export class CityClient {
     this.closeSocial?.();
     this.closeSocial = undefined;
     this.nearby.clear();
+    this.carsDecoder.reset();
     playerMarkers.clear();
     bindWorld();
     useRace.setState({ status, online: 0, peers: [] });
@@ -84,22 +75,10 @@ export class CityClient {
 
   private connected(room: Room, time: number) {
     this.ready = true;
+    this.carsDecoder.reset();
+    room.send("cars-binary", 1);
     diagnostics.connect(room);
-    if (!this.closeSocial) {
-      const close = [
-        connectSocial(room),
-        connectWalk(room),
-        connectSprint(room),
-        connectProfile(room),
-        connectRanking(room),
-        useSocial.subscribe(({ players }, previous) => {
-          if (players === previous.players) return;
-          const online = players.length;
-          useRace.setState({ status: online ? `Sabadell · ${online} en línea` : "", online });
-        }),
-      ];
-      this.closeSocial = () => close.forEach((stop) => stop());
-    }
+    this.closeSocial ??= connectSession(room);
     bindWorld((topic, value) => room.send(topic, value), time);
   }
 
@@ -126,6 +105,8 @@ export class CityClient {
       return;
     }
     this.connection = room;
+    // Keep the seat even when the network drops during the first five seconds.
+    room.reconnection.minUptime = 0;
     room.onDrop(() => {
       if (room === this.connection) this.clear("Sabadell · Reconectando…");
     });
@@ -163,6 +144,17 @@ export class CityClient {
         }),
       ],
       ["cars", validated(cars, (snapshot) => this.snapshot(snapshot))],
+      [
+        "cars-bin",
+        (raw) => {
+          const snapshot = this.carsDecoder.decode(raw);
+          if (snapshot) this.snapshot(snapshot);
+          else {
+            this.snapshot([]);
+            room.send("cars-binary", 1);
+          }
+        },
+      ],
     ]);
     room.onMessage("*", (type, data: unknown) => {
       if (room !== this.connection || typeof type !== "string") return;

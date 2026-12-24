@@ -73,6 +73,8 @@
     "CAPACITY",
     "CITY",
     "CITY_PORT",
+    "CarsDecoder",
+    "CarsEncoder",
     "INTERVAL",
     "RANGE",
     "ROOM",

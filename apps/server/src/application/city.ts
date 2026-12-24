@@ -5,7 +5,7 @@ import type { DamageLog } from "../ports/damage-log";
 import { type Driver, groupCars, nearbyCars } from "../domain/visibility";
 import { canRelocate, placeDriver } from "../domain/spawn";
 import type { Placed, EventsFile } from "@arraona/shared";
-import { clock, incoming, motion, RANGE, type Marker, type Motion } from "@arraona/protocol";
+import { CarsEncoder, clock, incoming, motion, RANGE, type Marker, type Motion } from "@arraona/protocol";
 import { registerCrowd } from "./world/crowd";
 import { registerDamage } from "./world/damage";
 import type { Send, WorldHub } from "../ports/hub";
@@ -33,6 +33,7 @@ export class City {
   private tickInterval = 0;
   private tickCost = 0;
   private readonly viewingCars = new Set<string>();
+  private readonly binaryCars = new Map<string, CarsEncoder>();
   private readonly sentAt = new Map<string, number>();
   private social!: ReturnType<typeof registerSocial>;
 
@@ -80,6 +81,9 @@ export class City {
     room.onMessage("probe", (client, raw) => {
       const stamp = clock.safeParse(raw);
       if (stamp.success && this.tickInterval > 0) client.send("probe", [stamp.data, this.tickInterval, this.tickCost]);
+    });
+    room.onMessage("cars-binary", (client, raw) => {
+      if (raw === 1) this.binaryCars.set(client.sessionId, new CarsEncoder());
     });
     room.onMessage("motion", (client, raw) => this.submit(client, raw, false, bays));
     room.onMessage("relocate", (client, raw) => this.submit(client, raw, true, bays));
@@ -133,12 +137,18 @@ export class City {
     for (const replay of this.replay) replay((topic, data) => client.send(topic, data));
   }
   onDrop(client: Client) {
+    this.binaryCars.delete(client.sessionId);
     this.social.drop(client.sessionId);
   }
   onReconnect(client: Client) {
     this.onJoin(client);
-    const pending = this.drivers.get(client.sessionId)?.spawn;
-    if (pending) client.send("spawn", pending);
+    const driver = this.drivers.get(client.sessionId);
+    if (driver?.spawn) client.send("spawn", driver.spawn);
+    else if (driver?.motion) {
+      // The server holds the car still while the connection is unavailable.
+      const [x, y, z] = driver.motion[3];
+      client.send("correction", [x, y, z, 0, 0, 0]);
+    }
   }
   onLeave(client: Client) {
     this.walk.leave(client.sessionId);
@@ -148,6 +158,7 @@ export class City {
     this.authority.remove(client.sessionId);
     this.drivers.delete(client.sessionId);
     this.viewingCars.delete(client.sessionId);
+    this.binaryCars.delete(client.sessionId);
     this.sentAt.delete(client.sessionId);
   }
   onDispose() {
@@ -156,6 +167,12 @@ export class City {
     } finally {
       this.authority.dispose();
     }
+  }
+
+  private sendCars(client: Client, visible: ReturnType<typeof nearbyCars>) {
+    const encoder = this.binaryCars.get(client.sessionId);
+    if (encoder) client.send("cars-bin", encoder.encode(visible));
+    else client.send("cars", visible);
   }
 
   publishCars() {
@@ -196,7 +213,7 @@ export class City {
       // Send one empty snapshot to remove the last remote collider, then stay silent.
       if (visible.length) this.viewingCars.add(c.sessionId);
       else if (!this.viewingCars.delete(c.sessionId)) continue;
-      c.send("cars", visible);
+      this.sendCars(c, visible);
     }
     this.tickCost = performance.now() - now;
   }
