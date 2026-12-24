@@ -4,3 +4,4 @@ export { closePublicProfile, loadPublicProfile, loadRanking, useRanking, connect
 export { playerMarkers, useRace, room, type Peer, TrackClient } from "./client";
 export { animateWalkers, useWalk, connectWalk, sendWalk, walkMarker } from "./walk";
 export { saveSession, sessionToken, withSessionLock } from "./session";
+export { diagnostics } from "./diagnostics";

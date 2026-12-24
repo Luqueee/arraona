@@ -25,6 +25,13 @@ export class Authority {
     this.world.maxCcdSubsteps = 4;
   }
 
+  canRelocate(id: string) {
+    const driver = this.drivers.get(id);
+    if (!driver || Math.abs(driver.motion[3][7]) >= 3) return false;
+    const velocity = driver.body.linvel();
+    return Math.hypot(velocity.x, velocity.y, velocity.z) < 3;
+  }
+
   remove(id: string) {
     const driver = this.drivers.get(id);
     if (!driver) return;
@@ -52,23 +59,28 @@ export class Authority {
           .setRestitution(0.12),
         body,
       );
-      this.drivers.set(id, { body, motion: proposal, last: now, budget: 1, speed: 10, rejected: false });
+      // A new connection may join an already moving vehicle. Never let the
+      // reported initial speed buy movement credit on subsequent packets.
+      const rejected = Math.abs(v[7]) > MAX_SPEED;
+      if (rejected) v[7] = Math.sign(v[7]) * MAX_SPEED;
+      this.drivers.set(id, { body, motion: proposal, last: now, budget: 1, speed: 10, rejected });
       return;
     }
     // Credit is earned by elapsed server time, not packet count. Allow jitter, never bank a long pause.
-    const elapsed = Math.min(0.5, (now - driver.last) / 1000);
-    driver.last = now;
+    const elapsed = Math.max(0, Math.min(0.5, (now - driver.last) / 1000));
+    driver.last = Math.max(driver.last, now);
     const current = driver.body.translation();
     const distance = Math.hypot(v[0] - current.x, v[1] - current.y, v[2] - current.z);
     const limit = Math.min(MAX_SPEED, driver.speed + 35 * elapsed);
     driver.budget = Math.min(1 + limit * 0.5, driver.budget + limit * elapsed);
-    if (distance > driver.budget || Math.abs(v[7]) > MAX_SPEED) {
+    if (distance > driver.budget || Math.abs(v[7]) > Math.min(MAX_SPEED, limit + 12)) {
       driver.rejected = true;
       return;
     }
     driver.pending = proposal;
-    driver.speed = Math.min(limit, Math.abs(v[7]) + 12);
-    driver.rejected = false;
+    // A speed claim cannot increase the envelope without corresponding travel.
+    // The slack accounts for packet jitter and collision impulses.
+    driver.speed = Math.min(limit, Math.abs(v[7]) + 12, distance / Math.max(elapsed, STEP) + 12);
   }
 
   step(publish: (id: string, motion: Motion, correction?: Correction) => void) {
@@ -84,8 +96,12 @@ export class Authority {
       const x = v[0] - p.x,
         y = v[1] - p.y,
         z = v[2] - p.z;
-      driver.budget = Math.max(0, driver.budget - Math.hypot(x, y, z));
-      body.setLinvel({ x: x / STEP, y: y / STEP, z: z / STEP }, true);
+      const distance = Math.hypot(x, y, z);
+      // A delayed packet can spend accumulated credit, but must not turn it
+      // into an arbitrarily large one-tick impulse against another vehicle.
+      const scale = distance > MAX_SPEED * STEP ? (MAX_SPEED * STEP) / distance : 1;
+      driver.budget = Math.max(0, driver.budget - distance * scale);
+      body.setLinvel({ x: (x * scale) / STEP, y: (y * scale) / STEP, z: (z * scale) / STEP }, true);
       driver.motion = pending;
       driver.pending = undefined;
     }
@@ -99,7 +115,10 @@ export class Authority {
       v[2] = p.z;
       let correction: Correction | undefined;
       if (driver.rejected || error > 0.035) {
+        // Collision impulses, rather than a client's proposed speed, bound the
+        // next movement allowance after a server-resolved impact.
         const velocity = driver.body.linvel();
+        if (error > 0.035) driver.speed = Math.min(MAX_SPEED, Math.hypot(velocity.x, velocity.y, velocity.z) + 12);
         correction = [p.x, p.y, p.z, velocity.x, velocity.y, velocity.z];
         driver.rejected = false;
       }

@@ -7,6 +7,7 @@ import {
   INTERVAL,
   cars,
   clock,
+  probeReply,
   markers,
   spawn,
   validated,
@@ -16,6 +17,7 @@ import {
 } from "@arraona/protocol";
 import {
   type Peer,
+  diagnostics,
   playerMarkers,
   useRace,
   connectSocial,
@@ -60,6 +62,7 @@ export class CityClient {
 
   private clear(status: string) {
     this.ready = false;
+    diagnostics.connect();
     this.reconciliation.reset(performance.now());
     this.closeSocial?.();
     this.closeSocial = undefined;
@@ -77,6 +80,27 @@ export class CityClient {
     this.clear("");
     void this.connection?.leave();
     this.connection = undefined;
+  }
+
+  private connected(room: Room, time: number) {
+    this.ready = true;
+    diagnostics.connect(room);
+    if (!this.closeSocial) {
+      const close = [
+        connectSocial(room),
+        connectWalk(room),
+        connectSprint(room),
+        connectProfile(room),
+        connectRanking(room),
+        useSocial.subscribe(({ players }, previous) => {
+          if (players === previous.players) return;
+          const online = players.length;
+          useRace.setState({ status: online ? `Sabadell · ${online} en línea` : "", online });
+        }),
+      ];
+      this.closeSocial = () => close.forEach((stop) => stop());
+    }
+    bindWorld((topic, value) => room.send(topic, value), time);
   }
 
   private async join(generation: number) {
@@ -108,35 +132,23 @@ export class CityClient {
     room.onLeave(() => {
       if (room === this.connection) retry();
     });
+    this.listen(room);
+  }
+
+  private listen(room: Room) {
     const handlers = new Map<string, (raw: unknown) => void>([
       [
         "clock",
         validated(clock, (time) => {
-          this.ready = true;
-          if (!this.closeSocial) {
-            const close = [
-              connectSocial(room),
-              connectWalk(room),
-              connectSprint(room),
-              connectProfile(room),
-              connectRanking(room),
-            ];
-            close.push(
-              useSocial.subscribe(({ players }, previous) => {
-                if (players === previous.players) return;
-                const online = players.length;
-                useRace.setState({ status: online ? `Sabadell · ${online} en línea` : "", online });
-              }),
-            );
-            this.closeSocial = () => close.forEach((stop) => stop());
-          }
-          bindWorld((topic, value) => room.send(topic, value), time);
+          this.connected(room, time);
         }),
       ],
+      ["probe", validated(probeReply, ([stamp, interval, cost]) => diagnostics.reply(stamp, interval, cost))],
       ["spawn", validated(spawn, (jump) => useGame.setState({ jump }))],
       [
         "correction",
         validated(correction, (data) => {
+          diagnostics.corrections++;
           this.reconciliation.receive(data);
         }),
       ],
@@ -154,6 +166,7 @@ export class CityClient {
     ]);
     room.onMessage("*", (type, data: unknown) => {
       if (room !== this.connection || typeof type !== "string") return;
+      diagnostics.incoming++;
       const handle = handlers.get(type);
       if (handle) handle(data);
       else receive(type, data);
@@ -175,6 +188,8 @@ export class CityClient {
           before: values.slice(),
           after: values,
           received: now,
+          duration: INTERVAL,
+          jitter: 0,
           sequence,
         };
         this.nearby.set(id, peer);
@@ -205,9 +220,10 @@ export class CityClient {
       this.vehicle = vehicle;
       this.placement = vehicle.placement;
       this.sent = now;
+      diagnostics.movements++;
     }
-    for (const { id, car, before: a, after: b, received } of this.nearby.values()) {
-      const t = Math.min(1, (now - received) / INTERVAL);
+    for (const { id, car, before: a, after: b, received, duration } of this.nearby.values()) {
+      const t = Math.min(1, Math.max(0, (now - received) / duration));
       for (let i = 0; i < 3; i++) car.position[i] = a[i]! + t * (b[i]! - a[i]!);
       this.q.fromArray(a, 3).slerp(this.target.fromArray(b, 3), t).toArray(car.quaternion);
       const marker = playerMarkers.get(id);

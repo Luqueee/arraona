@@ -8,6 +8,9 @@
   @apply [text-shadow:none];
   --mint: #78ebc6;
 }
+.fps:has([data-network]:not(:empty)) ~ .social {
+  @apply top-32 [max-height:calc(100dvh_-_9rem_-_28vh)];
+}
 .social > * {
   @apply box-border w-full m-0 px-[14px] py-[11px] pointer-events-auto rounded-2xl border border-solid border-[#ffffff24] bg-[rgb(16_24_33_/_95%)] shadow-[0_5px_20px_#0003];
   @apply wrap-anywhere;
@@ -33,8 +36,8 @@
   @apply inline-block size-[6px] rounded-full bg-(--mint);
   content: "";
 }
-.social-toggle kbd {
-  @apply px-[5px] py-px border border-solid border-[#ffffff42] rounded-[5px] text-[#e2eaf2];
+.social .social-toggle kbd {
+  @apply px-1.5 py-px border border-solid border-[#ffffff42] rounded-[5px] bg-[#2c3b4b] text-white shadow-none;
   @apply [font:600_11px/1.4_system-ui];
 }
 .social-panel {

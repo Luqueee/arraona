@@ -5,7 +5,7 @@ import type { DamageLog } from "../ports/damage-log";
 import { type Driver, groupCars, nearbyCars } from "../domain/visibility";
 import { canRelocate, placeDriver } from "../domain/spawn";
 import type { Placed, EventsFile } from "@arraona/shared";
-import { incoming, motion, RANGE, type Marker } from "@arraona/protocol";
+import { clock, incoming, motion, RANGE, type Marker, type Motion } from "@arraona/protocol";
 import { registerCrowd } from "./world/crowd";
 import { registerDamage } from "./world/damage";
 import type { Send, WorldHub } from "../ports/hub";
@@ -29,6 +29,9 @@ export class City {
   private readonly drivers = new Map<string, Driver>();
   private readonly replay: ((send: Send) => void)[] = [];
   private markerTime = 0;
+  private lastTick = 0;
+  private tickInterval = 0;
+  private tickCost = 0;
   private readonly viewingCars = new Set<string>();
   private readonly sentAt = new Map<string, number>();
   private social!: ReturnType<typeof registerSocial>;
@@ -74,18 +77,32 @@ export class City {
     registerRanking(room, options.ranking, this.profiles.playerId);
     this.sprint = registerSprint(room, courses, this.social, this.profiles);
     this.walk = registerWalk(room);
+    room.onMessage("probe", (client, raw) => {
+      const stamp = clock.safeParse(raw);
+      if (stamp.success && this.tickInterval > 0) client.send("probe", [stamp.data, this.tickInterval, this.tickCost]);
+    });
     room.onMessage("motion", (client, raw) => this.submit(client, raw, false, bays));
     room.onMessage("relocate", (client, raw) => this.submit(client, raw, true, bays));
   }
 
+  private allowRelocation(id: string, driver: Driver, values: Motion[3]) {
+    return (
+      this.sprint.expectsGrid(id, values[0], values[2]) ||
+      (canRelocate(driver, values[7]) && this.authority.canRelocate(id))
+    );
+  }
+
   private submit(client: Client, raw: unknown, relocate: boolean, bays: Placed[]) {
     const result = motion.safeParse(raw);
-    if (!result.success) return;
+    if (result.success) this.place(client, result.data, relocate, bays);
+  }
+
+  private place(client: Client, proposal: Motion, relocate: boolean, bays: Placed[]) {
     const id = client.sessionId;
-    const x = result.data[3][0],
-      z = result.data[3][2];
+    const [x, , z] = proposal[3];
     let p = this.drivers.get(id);
-    if (relocate && canRelocate(p, result.data[3][7])) {
+    if (relocate && p && !p.spawn) {
+      if (!this.allowRelocation(id, p, proposal[3])) return;
       this.social.forfeit(id);
       this.authority.remove(id);
       this.drivers.delete(id);
@@ -99,12 +116,16 @@ export class City {
     if (p.spawn && (p.x - x) ** 2 + (p.z - z) ** 2 > 9) return;
     p.spawn = undefined;
     if (relocate) this.sprint.relocate(id, x, z);
-    const sent = result.data[4];
+    this.submitMotion(id, proposal);
+  }
+
+  private submitMotion(id: string, proposal: Motion) {
+    const sent = proposal[4];
     if (sent !== undefined) {
       this.sentAt.set(id, sent);
-      result.data.pop();
+      proposal.pop();
     } else this.sentAt.delete(id);
-    this.authority.submit(id, result.data, performance.now());
+    this.authority.submit(id, proposal, performance.now());
   }
   onJoin(client: Client) {
     client.send("clock", performance.now());
@@ -140,7 +161,12 @@ export class City {
   publishCars() {
     const now = performance.now();
     this.sprint.tick(now);
-    if (!this.room.clients.length) return;
+    if (!this.room.clients.length) {
+      this.lastTick = 0;
+      return;
+    }
+    if (this.lastTick) this.tickInterval = now - this.lastTick;
+    this.lastTick = now;
     this.authority.step((id, motion, correction) => {
       const p = this.drivers.get(id)!;
       if (p.motion) this.profiles.move(id, Math.hypot(motion[3][0] - p.x, motion[3][2] - p.z));
@@ -172,5 +198,6 @@ export class City {
       else if (!this.viewingCars.delete(c.sessionId)) continue;
       c.send("cars", visible);
     }
+    this.tickCost = performance.now() - now;
   }
 }

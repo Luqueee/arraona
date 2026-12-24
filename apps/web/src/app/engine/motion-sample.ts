@@ -29,23 +29,32 @@ export interface MotionSample {
   before: number[];
   after: number[];
   received: number;
+  duration: number;
+  jitter: number;
 }
 
 export function advanceMotion(sample: MotionSample, next: number[], now: number) {
-  const { before, after, received } = sample;
-  const elapsed = now - received;
+  const { before, after, received, duration } = sample;
+  const elapsed = Math.max(0, now - received);
   const distanceSquared = (after[0]! - next[0]!) ** 2 + (after[1]! - next[1]!) ** 2 + (after[2]! - next[2]!) ** 2;
   // Never sweep a remote collider across a teleport or a stalled connection.
   if (elapsed > 300 || distanceSquared > 144) {
     for (let i = 0; i < next.length; i++) before[i] = next[i]!;
-  } else if (elapsed >= INTERVAL) {
+    sample.jitter = 0;
+    sample.duration = INTERVAL;
+  } else if (elapsed >= duration) {
     sample.before = after;
   } else {
     // Early packets start at the current pose, not at the unreached target.
-    const t = elapsed / INTERVAL;
+    const t = elapsed / duration;
     Quaternion.slerpFlat(before, 3, before, 3, after, 3, t);
     for (let i = 0; i < 3; i++) before[i] = before[i]! + t * (after[i]! - before[i]!);
     for (let i = 10; i < after.length; i++) before[i] = before[i]! + t * (after[i]! - before[i]!);
+  }
+  if (elapsed <= 300 && distanceSquared <= 144) {
+    // Smooth packet-spacing variation, bounded to avoid accumulating excessive latency.
+    sample.jitter += (Math.abs(elapsed - INTERVAL) - sample.jitter) * 0.2;
+    sample.duration = Math.min(INTERVAL * 2, INTERVAL + sample.jitter * 2);
   }
   sample.after = next;
   sample.received = now;

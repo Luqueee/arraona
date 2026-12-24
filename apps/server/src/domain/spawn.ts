@@ -2,7 +2,7 @@ import type { Placed } from "@arraona/shared";
 import type { Driver } from "./visibility";
 
 export function canRelocate(driver: Driver | undefined, speed: number) {
-  return driver?.motion && !driver.spawn && Math.abs(speed) < 3;
+  return !!driver?.motion && !driver.spawn && Math.abs(driver.motion[3][7]) < 3 && Math.abs(speed) < 3;
 }
 
 export function placeDriver(drivers: ReadonlyMap<string, Driver>, bays: Placed[], x: number, z: number): Driver {

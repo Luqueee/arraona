@@ -129,7 +129,7 @@ export function Settings() {
 
       <div className="field">
         <label className="switch">
-          <span>Mostrar fps</span>
+          <span>Mostrar FPS y red</span>
           <input
             type="checkbox"
             role="switch"
@@ -139,7 +139,7 @@ export function Settings() {
           />
         </label>
         <p className="note" id={`${id}fps`}>
-          Imágenes por segundo, arriba a la derecha. Un «peor» alto delata los tirones.
+          Muestra los tiempos de fotograma y, en la ciudad, el ping, el tráfico y el rendimiento del servidor.
         </p>
       </div>
 

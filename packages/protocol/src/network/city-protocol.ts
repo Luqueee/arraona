@@ -39,6 +39,7 @@ export const cars = z.array(z.tuple([session, motion])).max(CAPACITY - 1);
 export const markers = z.array(z.tuple([session, coordinate, coordinate, z.number()])).max(CAPACITY);
 export const spawn = z.object({ ...position, heading: z.number() });
 export const clock = z.number().nonnegative();
+export const probeReply = z.tuple([clock, z.number().positive(), clock]);
 export const correction = z.tuple([coordinate, height, coordinate, speed, speed, speed, sentAt]);
 export type Correction = z.infer<typeof correction>;
 export type Motion = z.infer<typeof motion>;

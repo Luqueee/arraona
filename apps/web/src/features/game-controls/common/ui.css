@@ -1173,8 +1173,7 @@
   @apply absolute;
   @apply top-[1.5rem];
   @apply right-[1.5rem];
-  @apply flex;
-  @apply gap-[0.9rem];
+  @apply flex flex-wrap justify-end max-w-[min(21rem,92vw)] gap-x-[0.9rem] gap-y-1;
   @apply [padding:0.2rem_0.6rem];
   @apply rounded-[0.6rem];
   @apply [background:var(--ink)];

@@ -5,6 +5,7 @@ export {
   INTERVAL,
   cars,
   clock,
+  probeReply,
   correction,
   damage,
   incoming,

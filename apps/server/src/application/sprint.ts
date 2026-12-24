@@ -15,6 +15,15 @@ type Entry = SprintBoard["rows"][number] & {
   stamp: number;
 };
 
+function atGrid(row: Entry | undefined, x: number, z: number) {
+  return !!row && !row.ready && Math.hypot(x - row.slot.x, z - row.slot.z) < 3;
+}
+
+function sendBoard(room: Room, board: SprintBoard, only?: string) {
+  if (only) room.clients.getById(only)?.send("sprint:board", board);
+  else room.broadcast("sprint:board", board);
+}
+
 /** A public starting grid inside the city, never a separate matchmaking room. */
 export function registerSprint(
   room: Room,
@@ -40,8 +49,7 @@ export function registerSprint(
       seconds: deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : 0,
       rows: standings().map(({ id, next, time, retired }) => ({ id, next, time, retired, name: social.name(id) })),
     };
-    if (only) send(only, "sprint:board", board);
-    else room.broadcast("sprint:board", board);
+    sendBoard(room, board, only);
   }
   function finish(now: number) {
     const started = phase === "running";
@@ -94,11 +102,12 @@ export function registerSprint(
   return {
     leave,
     busy: (id: string) => entries.has(id) && phase !== "finished",
+    expectsGrid: (id: string, x: number, z: number) => phase === "grid" && atGrid(entries.get(id), x, z),
     relocate(id: string, x: number, z: number) {
       const row = entries.get(id);
       if (!row || phase === "lobby") return;
-      if (phase === "grid" && Math.hypot(x - row.slot.x, z - row.slot.z) < 3) row.ready = true;
-      else leave(id);
+      if (phase !== "grid" || Math.hypot(x - row.slot.x, z - row.slot.z) >= 3) return leave(id);
+      row.ready = true;
     },
     advance(id: string, x: number, z: number, now: number) {
       const row = entries.get(id);

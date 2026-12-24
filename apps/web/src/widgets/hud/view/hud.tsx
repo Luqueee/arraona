@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import { type CarSpec, specOf } from "@arraona/vehicles";
 import { useFlight } from "@arraona/simulation";
-import { room, useRace } from "~/shared/network";
+import { diagnostics, room, useRace } from "~/shared/network";
 import { runtime, useGame } from "@arraona/shared";
 import { useMods } from "~/entities/actors";
 import { ARC_STEPS, Dial, Digits, fillArc, writeDigits } from "../common/dial";
@@ -124,6 +124,7 @@ function FpsCounter() {
   const rate = useRef<HTMLSpanElement>(null);
   const average = useRef<HTMLSpanElement>(null);
   const worst = useRef<HTMLSpanElement>(null);
+  const network = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const ms = new Intl.NumberFormat("es", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     let frames = 0;
@@ -142,6 +143,7 @@ function FpsCounter() {
       write(rate.current!, String(Math.round((frames * 1000) / elapsed)));
       write(average.current!, ms.format(elapsed / frames));
       write(worst.current!, ms.format(longest));
+      write(network.current!, diagnostics.sample());
       frames = 0;
       longest = 0;
       since = now;
@@ -158,6 +160,11 @@ function FpsCounter() {
       <span>
         peor <b ref={worst}>–</b> ms
       </span>
+      <span
+        ref={network}
+        data-network=""
+        className="basis-full whitespace-pre-line text-right text-xs leading-5 empty:hidden"
+      />
     </p>
   );
 }
