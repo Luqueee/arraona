@@ -17,7 +17,9 @@ import { hideCell, setStreetView, showCell } from "../../destruction/stage";
 import { PIECES, type StreetView } from "../../destruction/street";
 import { plateSheet } from "../../signs/plateArt";
 import { type Quality, runtime } from "../../state";
-import { signalPhase } from "../../traffic/traffic";
+import { worldClock } from "../../multiplayer/world";
+import { trafficSignals } from "../../traffic/traffic";
+import { updateLamps } from "./signals";
 import { groundHeight } from "../cells";
 import { PropField, type Level } from "./field";
 import { LooseCopies } from "./loose";
@@ -67,9 +69,6 @@ const PIECE_REACH = { near: 14, far: 150, shadow: 45 } as const;
 const HIDDEN = 2 ** 20;
 const HIDDEN_HEIGHT = 1e4;
 const WHITE = [1, 1, 1] as const;
-
-/** Glow code of the lamp each phase lights, as in the furniture shader. */
-const LAMPS = { red: 2, amber: 3, green: 4, off: -1 } as const;
 
 function collect(root: Group): Map<string, Mesh<BufferGeometry>> {
   const meshes = new Map<string, Mesh<BufferGeometry>>();
@@ -273,19 +272,19 @@ export class PropsView implements StreetView {
   hide(cell: CellId, prop: number, hidden: boolean) {
     const props = this.cells.get(cell);
     if (!props) return;
-    for (const instances of props.values()) this.conceal(instances, prop, hidden);
+    for (const [name, instances] of props) this.conceal(name, instances, prop, hidden);
   }
 
   hidePanes(cell: CellId, prop: number, hidden: boolean) {
     const panes = this.panes.get(cell);
-    if (panes) this.conceal(panes, prop, hidden);
+    if (panes) this.conceal(GLASS, panes, prop, hidden);
   }
 
-  private conceal({ props, height }: Instances, prop: number, hidden: boolean) {
+  private conceal(name: string, { props, height }: Instances, prop: number, hidden: boolean) {
     const i = props.indexOf(prop);
     if (i < 0 || height[i]! > HIDDEN_HEIGHT === hidden) return;
     height[i] = hidden ? height[i]! * HIDDEN : height[i]! / HIDDEN;
-    this.field.invalidate();
+    this.field.invalidate(name, "visibility");
   }
 
   setDark(cell: CellId, prop: number, dark: boolean) {
@@ -296,14 +295,15 @@ export class PropsView implements StreetView {
       // On trees it is the phase of their swaying.
       if (i < 0 || name === "cards" || name.startsWith("tree:")) continue;
       instances.state[i * 2] = dark ? -1 : 0;
-      this.field.invalidate();
+      this.field.invalidate(name, "visibility");
+      if (name === "bus_shelter") this.field.invalidate(GLASS, "visibility");
     }
   }
 
   lean(cell: CellId, prop: number, dx: number, dz: number, angle: number) {
     const props = this.cells.get(cell);
     if (!props) return;
-    for (const { matrices, props: own } of props.values()) {
+    for (const [name, { matrices, props: own }] of props) {
       const i = own.indexOf(prop);
       if (i < 0) continue;
       const at = i * 16;
@@ -312,7 +312,8 @@ export class PropsView implements StreetView {
       const z = matrices[at + 14]!;
       upright(matrices, i);
       matrix.premultiply(spin.makeRotationAxis(axis.set(dz, 0, -dx), angle)).setPosition(x, y, z).toArray(matrices, at);
-      this.field.invalidate();
+      this.field.invalidate(name, "instances");
+      if (name === "bus_shelter") this.field.invalidate(GLASS, "instances");
     }
   }
 
@@ -370,14 +371,8 @@ export class PropsView implements StreetView {
   update(camera: Camera, time: number, timeOfDay: number, quality: Quality) {
     this.uniforms.uTime.value = time;
     this.uniforms.uNight.value = 1 - MathUtils.smoothstep(timeOfDay, 6.75, 7.25) * (1 - MathUtils.smoothstep(timeOfDay, 19.75, 20.25));
-    for (const [id, { state, count }] of this.signals) {
-      for (let i = 0; i < count; i++) {
-        // The variant of a signal is its index in streets.signals.
-        const lamp = LAMPS[signalPhase(id, state[i * 2 + 1]!)];
-        if (state[i * 2] === lamp) continue;
-        state[i * 2] = lamp;
-        this.field.invalidate();
-      }
+    if (this.signals.size && updateLamps(this.signals, trafficSignals(), worldClock())) {
+      this.field.invalidate("signal", "visibility");
     }
     camera.updateMatrixWorld();
     // From the air every tree is far away and shows its top, which cards are poor at.

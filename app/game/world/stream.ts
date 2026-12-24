@@ -40,6 +40,8 @@ const failedUntil = new Map<CellId, number>();
 let stage: Stage | null = null;
 let far: Far | null = null;
 let farWorker: Worker | null = null;
+let knownCells: readonly CellId[] | null = null;
+let centres: { id: CellId; x: number; z: number }[] = [];
 
 /** Distance from a point to a cell, 0 inside. */
 export function distanceTo(id: CellId, x: number, z: number): number {
@@ -81,18 +83,29 @@ export function setStage(next: Stage): () => void {
  */
 export function follow(x: number, z: number, vx: number, vz: number): void {
   const { known } = useCells.getState();
+  if (known !== knownCells) {
+    knownCells = known;
+    centres = known.map((id) => ({ id, ...cellCentre(id) }));
+  }
   const urgency = new Map<CellId, number>();
   const speed = Math.hypot(vx, vz);
-  for (const id of known) {
-    const centre = cellCentre(id);
-    for (let t = 0; t <= AHEAD; t += 1.5) {
+  const horizon = speed === 0 ? 0 : AHEAD;
+  const endX = x + vx * horizon;
+  const endZ = z + vz * horizon;
+  const minX = Math.min(x, endX), maxX = Math.max(x, endX);
+  const minZ = Math.min(z, endZ), maxZ = Math.max(z, endZ);
+  for (const centre of centres) {
+    // Reject cells outside the entire swept rectangle before sampling the trajectory.
+    if (centre.x - maxX > HALF + NEAR || minX - centre.x > HALF + NEAR ||
+        centre.z - maxZ > HALF + NEAR || minZ - centre.z > HALF + NEAR) continue;
+    for (let t = 0; t <= horizon; t += 1.5) {
       const distance = Math.hypot(
         Math.max(0, Math.abs(x + vx * t - centre.x) - HALF),
         Math.max(0, Math.abs(z + vz * t - centre.z) - HALF),
       );
       if (distance > NEAR) continue;
       // Metres to go, near things first even for a car that heads elsewhere.
-      urgency.set(id, distance + speed * t);
+      urgency.set(centre.id, distance + speed * t);
       break;
     }
   }
@@ -135,6 +148,8 @@ export function closeMap(): void {
   farWorker?.terminate();
   farWorker = null;
   far = null;
+  knownCells = null;
+  centres = [];
   setFarTerrain(null);
   failedUntil.clear();
   for (const id of [...cells.loaded.keys()]) {

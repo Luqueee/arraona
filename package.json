@@ -2,6 +2,9 @@
   "name": "arraona",
   "private": true,
   "type": "module",
+  "patchedDependencies": {
+    "n8ao@2.1.2": "patches/n8ao@2.1.2.patch"
+  },
   "scripts": {
     "dev": "react-router dev",
     "city": "bun tools/multiplayer/global.ts",
@@ -22,7 +25,7 @@
     "@react-router/node": "^8.5.5",
     "@react-three/fiber": "^9.8.2",
     "isbot": "^5.2.6",
-    "n8ao": "^2.1.2",
+    "n8ao": "2.1.2",
     "postprocessing": "^6.39.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

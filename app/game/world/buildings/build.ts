@@ -86,8 +86,8 @@ function joins(a: Edge, b: Edge) {
   const length = Math.hypot(b.bx - a.ax, b.bz - a.az);
   const strays = (x: number, z: number) => Math.abs((x - a.ax) * (b.bz - a.az) - (z - a.az) * (b.bx - a.ax)) > OFF_LINE * length;
   if (strays(a.bx, a.bz)) return false;
-  for (const { passed } of [a, b])
-    if (passed) for (let i = 0; i < passed.length; i += 2) if (strays(passed[i]!, passed[i + 1]!)) return false;
+  if (a.passed) for (let i = 0; i < a.passed.length; i += 2) if (strays(a.passed[i]!, a.passed[i + 1]!)) return false;
+  if (b.passed) for (let i = 0; i < b.passed.length; i += 2) if (strays(b.passed[i]!, b.passed[i + 1]!)) return false;
   const ux = a.bx - a.ax;
   const uz = a.bz - a.az;
   const vx = b.bx - b.ax;
@@ -213,7 +213,7 @@ function addRoof(out: SolidWriter, part: BuildingPart, shape: RoofShape, color: 
   for (const [ia, ib, ic] of ShapeUtils.triangulateShape(outline, holes) as [number, number, number][]) {
     const triangle = [points[ia]!, points[ib]!, points[ic]!];
     if (!shape.ridge) {
-      plane(triangle.flatMap((p) => [p.x, p.y]), 1);
+      plane([triangle[0]!.x, triangle[0]!.y, triangle[1]!.x, triangle[1]!.y, triangle[2]!.x, triangle[2]!.y], 1);
       continue;
     }
     for (const side of [1, -1]) {

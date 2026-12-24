@@ -41,7 +41,7 @@ export async function capture(views: View[]) {
       await page.goto(address);
       await page.getByText("Conducir", { exact: true }).first().click();
       await page.waitForFunction(
-        () => window.__arraona && (window.__arraona.state() as { phase: string }).phase === "playing",
+        () => window.__arraona?.state().phase === "playing",
       );
       for (const { name, aerial, ...overview } of views) {
         const folder = resolve(root, "assets/buildings", name, "screenshots/game");

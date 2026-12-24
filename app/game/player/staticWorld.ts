@@ -372,10 +372,14 @@ export class StaticWorld {
     const aheadZ = z + vz * LEAD;
     for (const { slots } of this.loaded.values()) {
       for (const slot of slots) {
-        slot.distance = Math.min(distanceSquaredTo(slot, x, z), distanceSquaredTo(slot, aheadX, aheadZ));
+        const distance = distanceSquaredTo(slot, x, z);
+        // A complete tile within the keep radius cannot be wanted or dropped,
+        // regardless of the predicted position.
+        if (slot.done === PARTS && distance <= KEEP * KEEP) continue;
+        slot.distance = Math.min(distance, distanceSquaredTo(slot, aheadX, aheadZ));
         if (slot.distance < REACH * REACH) {
           if (slot.done < PARTS) wanted.push(slot);
-        } else if (slot.distance > KEEP * KEEP) this.drop(slot);
+        } else if (slot.distance > KEEP * KEEP && slot.done !== 0) this.drop(slot);
       }
     }
     wanted.sort((a, b) => b.distance - a.distance);

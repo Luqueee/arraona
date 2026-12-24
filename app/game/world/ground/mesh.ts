@@ -97,10 +97,11 @@ function quadDeviation(t: Terrain, column: number, row: number, m: number): numb
   let rising = 0;
   let falling = 0;
   for (let j = 0; j <= m; j++) {
+    const sampleRow = (row - j) * TERRAIN_N + column;
+    const v = j / m;
     for (let i = 0; i <= m; i++) {
-      const h = t[(row - j) * TERRAIN_N + column + i]!;
+      const h = t[sampleRow + i]!;
       const u = i / m;
-      const v = j / m;
       const a = u > v ? sw + (se - sw) * u + (ne - se) * v : sw + (nw - sw) * v + (ne - nw) * u;
       const b = u + v < 1 ? sw + (se - sw) * u + (nw - sw) * v : ne + (nw - ne) * (1 - u) + (se - ne) * (1 - v);
       rising = Math.max(rising, Math.abs(h - a));
@@ -781,7 +782,8 @@ export function* buildMesh(terrain: Terrain, streets: StreetsFile, joined = ALON
     const vx = (x[v]! /= 100);
     const vn = (n[v]! /= 100);
     // The bank is as high as the road at the ends of a bridge, and its paving would come out of it.
-    const over = bridges.reduce((height, bridge) => Math.min(height, bridge.over(vx, -vn)), Infinity);
+    let over = Infinity;
+    for (const bridge of bridges) over = Math.min(over, bridge.over(vx, -vn));
     low[v] = Math.min(sampleTerrain(terrain, vx, -vn), over - 0.02);
     high[v] = Math.min(low[v]! + ramps.raise(vx, vn), over - KERB);
   }

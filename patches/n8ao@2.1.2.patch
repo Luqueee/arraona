@@ -1,0 +1,42 @@
+diff --git a/dist/N8AO.js b/dist/N8AO.js
+--- a/dist/N8AO.js
++++ b/dist/N8AO.js
+@@ -2563,8 +2563,8 @@
+             this.effectShaderQuad.material.uniforms["viewMat"].value = this.camera.matrixWorldInverse;
+-            this.effectShaderQuad.material.uniforms["projViewMat"].value = this.camera.projectionMatrix.clone().multiply(this.camera.matrixWorldInverse.clone());
+             this.effectShaderQuad.material.uniforms["projectionMatrixInv"].value = this.camera.projectionMatrixInverse;
+             this.effectShaderQuad.material.uniforms["viewMatrixInv"].value = this.camera.matrixWorld;
+-            this.effectShaderQuad.material.uniforms["cameraPos"].value = this.camera.getWorldPosition(new $5Whe3$Vector3());
+-            this.effectShaderQuad.material.uniforms["biasAdjustment"].value = new $5Whe3$Vector2(this.configuration.biasOffset, this.configuration.biasMultiplier);
+-            this.effectShaderQuad.material.uniforms["resolution"].value = this.configuration.halfRes ? this._r.clone().multiplyScalar(0.5).floor() : this._r;
++            // Neither shader reads cameraPos or projViewMat. Reuse the AO uniforms across blur passes.
++            this.effectShaderQuad.material.uniforms["biasAdjustment"].value.set(this.configuration.biasOffset, this.configuration.biasMultiplier);
++            const aoResolution = this.effectShaderQuad.material.uniforms["resolution"].value.copy(this._r);
++            if (this.configuration.halfRes) aoResolution.multiplyScalar(0.5).floor();
+             this.effectShaderQuad.material.uniforms["time"].value = performance.now() / 1000;
+@@ -2596,4 +2596,3 @@
+                 this.poissonBlurQuad.material.uniforms["viewMatrixInv"].value = this.camera.matrixWorld;
+-                this.poissonBlurQuad.material.uniforms["cameraPos"].value = this.camera.getWorldPosition(new $5Whe3$Vector3());
+-                this.poissonBlurQuad.material.uniforms["resolution"].value = this.configuration.halfRes ? this._r.clone().multiplyScalar(0.5).floor() : this._r;
++                this.poissonBlurQuad.material.uniforms["resolution"].value = aoResolution;
+                 this.poissonBlurQuad.material.uniforms["time"].value = performance.now() / 1000;
+@@ -2666,10 +2665,14 @@
+         }
+-        renderer.setRenderTarget(/* this.renderToScreen ? null :
+-                 outputBuffer*/ this.outputTargetInternal);
++        // A separate colour-only composer target cannot alias the sampled scene or its depth.
++        const direct = !this.renderToScreen && outputBuffer && !outputBuffer.depthBuffer &&
++            outputBuffer.texture !== inputBuffer.texture && outputBuffer.texture.type === inputBuffer.texture.type;
++        renderer.setRenderTarget(direct ? outputBuffer : this.outputTargetInternal);
+         this.effectCompositerQuad.render(renderer);
+-        renderer.setRenderTarget(this.renderToScreen ? null : outputBuffer);
+-        this.copyQuad.material.uniforms["tDiffuse"].value = this.outputTargetInternal.texture;
+-        this.copyQuad.render(renderer);
++        if (!direct) {
++            renderer.setRenderTarget(this.renderToScreen ? null : outputBuffer);
++            this.copyQuad.material.uniforms["tDiffuse"].value = this.outputTargetInternal.texture;
++            this.copyQuad.render(renderer);
++        }
+         if (this.debugMode) {
+             gl.endQuery(ext.TIME_ELAPSED_EXT);
+             $87431ee93b037844$var$checkTimerQuery(timerQuery, gl, this);

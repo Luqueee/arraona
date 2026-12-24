@@ -12,7 +12,7 @@
         "@react-router/node": "^8.5.5",
         "@react-three/fiber": "^9.8.2",
         "isbot": "^5.2.6",
-        "n8ao": "^2.1.2",
+        "n8ao": "2.1.2",
         "postprocessing": "^6.39.6",
         "react": "^19.3.1",
         "react-dom": "^19.3.1",
@@ -40,6 +40,9 @@
         "vite": "^8.4.5",
       },
     },
+  },
+  "patchedDependencies": {
+    "n8ao@2.1.2": "patches/n8ao@2.1.2.patch",
   },
   "packages": {
     "@apidevtools/json-schema-ref-parser": ["@apidevtools/json-schema-ref-parser@16.1.8", "", { "dependencies": { "js-yaml": "^5.6.0" }, "peerDependencies": { "@types/json-schema": "^7.0.15" } }, "sha512-HkDSHhDEe09zbW4nFr+Aky/6M0F20k9233yWRv3tfs+F4DJq/FwVyvVzVAcrHnpq5Np511fTLafUCy7gyf+p2Q=="],

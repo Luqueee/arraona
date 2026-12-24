@@ -270,8 +270,9 @@ export class CameraRig {
 
   private ride(dt: number, camera: PerspectiveCamera, { car }: Runtime, mount: Mount) {
     if (this.sinceLook > RECENTRE_AFTER) {
-      this.lookYaw -= this.lookYaw * ease(4, dt);
-      this.lookPitch -= this.lookPitch * ease(4, dt);
+      const recenter = ease(4, dt);
+      this.lookYaw -= this.lookYaw * recenter;
+      this.lookPitch -= this.lookPitch * recenter;
     }
     this.carRotation.fromArray(car.quaternion);
     camera.position.copy(mount.eye).applyQuaternion(this.carRotation);
@@ -409,7 +410,8 @@ export class CameraRig {
   private aimArm(lift: number, swing: number) {
     const pitch = this.armPitch(lift);
     const yaw = this.yaw + swing;
-    this.arm.set(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    const cosPitch = Math.cos(pitch);
+    this.arm.set(Math.sin(yaw) * cosPitch, -Math.sin(pitch), Math.cos(yaw) * cosPitch);
     const { local: o } = this;
     const d = this.localArm.copy(this.arm).applyQuaternion(this.inverse);
     // Slabs of the box, open towards the road.
@@ -436,6 +438,10 @@ export class CameraRig {
   /** Measures one arm with the whole probe. */
   private probeArm(lift: number, swing: number, wanted: number) {
     this.aimArm(lift, swing);
+    this.probeAimedArm(wanted);
+  }
+
+  private probeAimedArm(wanted: number) {
     const length = Math.max(wanted, this.clear + SKIN);
     this.free = length * this.freeFraction(this.pivot, this.arm.multiplyScalar(length), this.carProbe);
     this.arm.divideScalar(length);
@@ -465,7 +471,7 @@ export class CameraRig {
       // A ray is cheaper than the probe and rules most places out.
       const free = hit ? hit.timeOfImpact - RAY_MARGIN : length;
       if (free < this.clear || cost + CRAMPED * Math.max(0, room - free) >= found) continue;
-      this.probeArm(lift, swing, wanted);
+      this.probeAimedArm(wanted);
       if (this.free < this.clear) continue;
       cost += CRAMPED * Math.max(0, room - this.free);
       if (cost >= found) continue;

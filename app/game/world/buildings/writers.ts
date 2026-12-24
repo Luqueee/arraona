@@ -219,20 +219,23 @@ export class FacadeWriter extends Writer {
   }
 
   private stamp(p: Panel, first: number, count: number) {
+    const cellW = mm(p.cellW), cellH = mm(p.cellH), openW = mm(p.openW), openH = mm(p.openH);
+    const sill = mm(p.sill), reveal = mm(p.reveal), arch = mm(p.arch);
+    const ground = cm(p.ground), top = cm(p.top), plinth = cm(p.plinth), seed = p.seed & 0xffff;
     for (let i = first; i < first + count; i++) {
       const k = i * 4;
-      this.cell[k] = mm(p.cellW);
-      this.cell[k + 1] = mm(p.cellH);
-      this.cell[k + 2] = mm(p.openW);
-      this.cell[k + 3] = mm(p.openH);
-      this.open[k] = mm(p.sill);
-      this.open[k + 1] = mm(p.reveal);
-      this.open[k + 2] = mm(p.arch);
+      this.cell[k] = cellW;
+      this.cell[k + 1] = cellH;
+      this.cell[k + 2] = openW;
+      this.cell[k + 3] = openH;
+      this.open[k] = sill;
+      this.open[k + 1] = reveal;
+      this.open[k + 2] = arch;
       this.open[k + 3] = p.type;
-      this.misc[k] = cm(p.ground);
-      this.misc[k + 1] = cm(p.top);
-      this.misc[k + 2] = cm(p.plinth);
-      this.misc[k + 3] = p.seed & 0xffff;
+      this.misc[k] = ground;
+      this.misc[k + 1] = top;
+      this.misc[k + 2] = plinth;
+      this.misc[k + 3] = seed;
       this.wall[i] = p.wall;
       this.trim[i] = p.trim;
       this.frame[i] = p.frame;
@@ -407,7 +410,13 @@ export class SolidWriter extends Writer {
     }
     for (let i = 0; i < 4; i++) {
       const b = first + i * 2;
-      this.indices.set([b, b + 2, b + 3, b, b + 3, b + 1], this.indexCount);
+      const n = this.indexCount;
+      this.indices[n] = b;
+      this.indices[n + 1] = b + 2;
+      this.indices[n + 2] = b + 3;
+      this.indices[n + 3] = b;
+      this.indices[n + 4] = b + 3;
+      this.indices[n + 5] = b + 1;
       this.indexCount += 6;
     }
   }

@@ -35,7 +35,7 @@ export function syncTraffic(cars: TrafficCar[], simulation: Simulation) {
       if (worldConnected()) {
         for (const [other, peer] of peers) {
           if (now - peer.received > EXPIRE) { peers.delete(other); continue; }
-          if (Math.hypot(peer.frame.x - x, peer.frame.z - z) <= RANGE && other < leader) leader = other;
+          if (other < leader && Math.hypot(peer.frame.x - x, peer.frame.z - z) <= RANGE) leader = other;
         }
       } else peers.clear();
       const peer = leader !== id ? peers.get(leader) : undefined;

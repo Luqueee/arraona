@@ -82,14 +82,22 @@ function toInstances(list: readonly Placement[], x: number, z: number): Instance
     count: list.length,
     chunks: new Float32Array(),
   };
-  const members: Placement[][] = Array.from({ length: CHUNKS * CHUNKS }, () => []);
-  for (const p of list) members[chunkIndex(p.x, p.z)]!.push(p);
+  const members: (Placement[] | undefined)[] = new Array(CHUNKS * CHUNKS);
+  for (const p of list) {
+    const index = chunkIndex(p.x, p.z);
+    const group = members[index];
+    if (group) group.push(p);
+    else members[index] = [p];
+  }
   const chunks: number[] = [];
+  const low = new Vector3();
+  const high = new Vector3();
+  const centre = new Vector3();
   let i = 0;
   for (const group of members) {
-    if (group.length === 0) continue;
-    const low = new Vector3(Infinity, Infinity, Infinity);
-    const high = new Vector3(-Infinity, -Infinity, -Infinity);
+    if (!group) continue;
+    low.set(Infinity, Infinity, Infinity);
+    high.set(-Infinity, -Infinity, -Infinity);
     const first = i;
     for (const p of group) {
       rotation.setFromEuler(euler.set(0, p.yaw, 0));
@@ -107,7 +115,7 @@ function toInstances(list: readonly Placement[], x: number, z: number): Instance
       low.min(scale.copy(position).subScalar(p.radius));
       high.max(scale.copy(position).addScalar(p.radius));
     }
-    const centre = low.clone().add(high).multiplyScalar(0.5);
+    centre.copy(low).add(high).multiplyScalar(0.5);
     chunks.push(centre.x, centre.y, centre.z, centre.distanceTo(high), first, i);
   }
   out.chunks = Float32Array.from(chunks);
@@ -277,5 +285,7 @@ export function* placeProps(
     } else add(item.type satisfies PropType, placed);
   }
   yield;
-  return new Map(Array.from(lists, ([name, list]) => [name, toInstances(list, x, z)]));
+  const result: CellProps = new Map();
+  for (const [name, list] of lists) result.set(name, toInstances(list, x, z));
+  return result;
 }

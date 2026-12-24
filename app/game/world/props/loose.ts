@@ -69,6 +69,7 @@ export class LooseCopies {
     for (let k = 0; k < 3; k++) instances.tints[i * 3 + k] = tint[tintAt + k]!;
     instances.radius[i] = radius;
     instances.height[i] = 0.01;
+    this.field.invalidate(name, "instances");
   }
 
   move(slot: number, x: number, y: number, z: number, qx: number, qy: number, qz: number, qw: number) {
@@ -78,8 +79,8 @@ export class LooseCopies {
       const shelf = this.shelfOf[own];
       if (!shelf) continue;
       local.fromArray(this.locals, own * 16).premultiply(matrix).toArray(shelf.instances.matrices, this.indexOf[own]! * 16);
+      this.field.invalidate(shelf.name, "instances");
     }
-    this.field.invalidate();
   }
 
   clear(slot: number) {
@@ -100,7 +101,7 @@ export class LooseCopies {
       }
       this.shelfOf[own] = null;
       this.indexOf[own] = NONE;
+      this.field.invalidate(shelf.name, "instances");
     }
-    this.field.invalidate();
   }
 }

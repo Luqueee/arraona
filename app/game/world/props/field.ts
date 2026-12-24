@@ -38,15 +38,19 @@ interface Batch {
   state: Float32Array;
   tints: Float32Array;
   attributes: InstancedBufferAttribute[];
+  slots: Uint32Array;
+  dirty: number[];
   capacity: number;
   count: number;
   shadow: boolean;
 }
 
 interface Species {
+  pending: "clean" | "visibility" | "instances";
   sources: Set<Instances>;
   batches: Batch[];
   reach: number;
+  shadowReach: number;
   /** Keeps its detail for longer when seen from the air. */
   tree: boolean;
 }
@@ -67,6 +71,7 @@ export class PropField {
   private readonly eye = new Vector3();
   private scale = 0;
   private lift = 1;
+  private readonly pending = new Set<Species>();
 
   constructor(private readonly group: Group) {}
 
@@ -76,21 +81,25 @@ export class PropField {
       ...levels.map((level) => this.batch(level, materials, false)),
       ...shadows.map((level) => this.batch(level, materials, true)),
     ];
-    this.species.set(name, { sources: new Set(), batches, reach: Math.max(...batches.map((b) => b.level.until)), tree });
+    this.species.set(name, {
+      pending: "clean", sources: new Set(), batches, tree,
+      reach: Math.max(...batches.map((b) => b.level.until)),
+      shadowReach: Math.max(0, ...shadows.map((level) => level.until)),
+    });
   }
 
   add(name: string, source: Instances): void {
     this.species.get(name)!.sources.add(source);
-    this.invalidate();
+    this.invalidate(name, "instances");
   }
 
   remove(name: string, source: Instances): void {
     this.species.get(name)!.sources.delete(source);
-    this.invalidate();
+    this.invalidate(name, "instances");
   }
 
   private batch(level: Level, materials: LayerMaterials, shadow: boolean): Batch {
-    const batch = { level, materials, shadow, count: 0 } as Batch;
+    const batch = { level, materials, shadow, count: 0, dirty: new Array<number>(6) } as Batch;
     this.grow(batch, 16);
     return batch;
   }
@@ -123,12 +132,16 @@ export class PropField {
       };
     }
     // Only grow when the visible prefix fills up, not when another cell streams in.
+    const slots = new Uint32Array(capacity);
+    slots.fill(0xffffffff);
     if (batch.mesh) {
       mesh.instanceMatrix.array.set(batch.matrices);
       state.array.set(batch.state);
       tint.array.set(batch.tints);
+      slots.set(batch.slots);
       this.drop(batch);
     }
+    batch.slots = slots;
     batch.mesh = mesh;
     batch.capacity = capacity;
     batch.matrices = mesh.instanceMatrix.array as Float32Array;
@@ -147,35 +160,55 @@ export class PropField {
     mesh.dispose();
   }
 
-  /** Redraw on the next update even if the camera stands still. */
-  invalidate(): void {
-    this.scale = 0;
+  /** Visibility and lamp changes preserve slot identities; transforms and source edits do not. */
+  invalidate(name: string, change: "visibility" | "instances"): void {
+    const species = this.species.get(name)!;
+    if (species.pending === "clean") this.pending.add(species);
+    if (species.pending !== "instances") species.pending = change;
   }
 
   /** @param lift how much further away trees change their level of detail. */
   update(camera: Camera, scale: number, lift: number): void {
     this.projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (scale === this.scale && lift === this.lift && this.projection.equals(this.previous)) return;
+    if (scale === this.scale && lift === this.lift && this.projection.equals(this.previous)) {
+      if (!this.pending.size) return;
+      for (const species of this.pending) this.fill(species);
+      this.pending.clear();
+      return;
+    }
     this.previous.copy(this.projection);
     this.scale = scale;
     this.lift = lift;
     this.frustum.setFromProjectionMatrix(this.projection, camera.coordinateSystem, camera.reversedDepth);
     this.eye.setFromMatrixPosition(camera.matrixWorld);
     for (const species of this.species.values()) this.fill(species);
+    if (this.pending.size) this.pending.clear();
   }
 
-  private fill({ sources, batches, reach, tree }: Species): void {
+  private fill(species: Species): void {
+    const { sources, batches, reach, shadowReach, tree, pending } = species;
+    species.pending = "clean";
     const { eye, frustum, sphere } = this;
     const scale = tree ? this.scale * this.lift : this.scale;
-    for (const batch of batches) batch.count = 0;
+    const scaledReach = reach * scale;
+    const reachSquared = reach * reach * scale * scale;
+    for (const batch of batches) {
+      batch.count = 0;
+      for (let i = 0; i < 6; i += 2) {
+        batch.dirty[i] = Infinity;
+        batch.dirty[i + 1] = -1;
+      }
+      if (pending === "instances") batch.slots.fill(0xffffffff);
+    }
+    let base = 0;
     for (const source of sources) {
       const { chunks } = source;
       for (let c = 0; c < chunks.length; c += CHUNK_SIZE) {
         sphere.center.fromArray(chunks, c);
         sphere.radius = chunks[c + 3]!;
-        const range = reach * scale + sphere.radius;
+        const range = scaledReach + sphere.radius;
         if (sphere.center.distanceToSquared(eye) > range * range) continue;
-        sphere.radius += 20;
+        if (shadowReach > 0) sphere.radius += 20;
         if (!frustum.intersectsSphere(sphere)) continue;
         for (let i = chunks[c + 4]!; i < chunks[c + 5]!; i++) {
           const at = i * 16;
@@ -185,16 +218,18 @@ export class PropField {
           const z = source.matrices[at + 14]!;
           sphere.center.set(x, y, z);
           const squared = sphere.center.distanceToSquared(eye);
-          if (squared > reach * reach * scale * scale) continue;
+          if (squared > reachSquared) continue;
           sphere.radius = source.radius[i]!;
           const seen = frustum.intersectsSphere(sphere);
-          // Something just out of view can still throw its shadow into it.
-          sphere.radius += Math.min(20, height * 1.8);
-          const shades = seen || frustum.intersectsSphere(sphere);
-          if (!shades) continue;
           const distance = Math.sqrt(squared) / scale;
+          if (!seen) {
+            // Only a shadow batch can use an offscreen instance.
+            if (distance >= shadowReach) continue;
+            sphere.radius += Math.min(20, height * 1.8);
+            if (!frustum.intersectsSphere(sphere)) continue;
+          }
           for (const batch of batches) {
-            if (!(batch.shadow ? shades : seen) || distance >= batch.level.until || distance <= batch.level.from * (1 - BAND)) continue;
+            if ((!seen && !batch.shadow) || distance >= batch.level.until || distance <= batch.level.from * (1 - BAND)) continue;
             let fade = 1;
             if (distance > batch.level.until * (1 - BAND)) {
               fade = -Math.max(1e-3, (distance / batch.level.until - (1 - BAND)) / BAND);
@@ -203,25 +238,48 @@ export class PropField {
             }
             if (batch.count === batch.capacity) this.grow(batch, batch.capacity * 2);
             const n = batch.count++;
-            for (let m = 0; m < 16; m++) batch.matrices[n * 16 + m] = source.matrices[at + m]!;
-            batch.state[n * STATE] = fade;
-            batch.state[n * STATE + 1] = source.state[i * 2]!;
-            batch.state[n * STATE + 2] = source.state[i * 2 + 1]!;
-            for (let m = 0; m < TINT; m++) batch.tints[n * TINT + m] = source.tints[i * TINT + m]!;
+            const ordinal = base + i;
+            if (batch.slots[n] !== ordinal) {
+              batch.slots[n] = ordinal;
+              for (let m = 0; m < 16; m++) batch.matrices[n * 16 + m] = source.matrices[at + m]!;
+              for (let m = 0; m < TINT; m++) batch.tints[n * TINT + m] = source.tints[i * TINT + m]!;
+              this.mark(batch, 0, n);
+              this.mark(batch, 2, n);
+            }
+            const stateAt = n * STATE;
+            const roundedFade = Math.fround(fade);
+            const phase = source.state[i * 2]!;
+            const variant = source.state[i * 2 + 1]!;
+            if (batch.state[stateAt] !== roundedFade || batch.state[stateAt + 1] !== phase || batch.state[stateAt + 2] !== variant) {
+              batch.state[stateAt] = roundedFade;
+              batch.state[stateAt + 1] = phase;
+              batch.state[stateAt + 2] = variant;
+              this.mark(batch, 1, n);
+            }
           }
         }
       }
+      base += source.count;
     }
     for (const batch of batches) {
       batch.mesh.count = batch.count;
       batch.mesh.visible = batch.count > 0;
-      if (batch.count === 0) continue;
-      for (const attribute of batch.attributes) {
-        attribute.clearUpdateRanges();
-        attribute.addUpdateRange(0, batch.count * attribute.itemSize);
+      for (let i = 0; i < batch.attributes.length; i++) {
+        const first = batch.dirty[i * 2]!;
+        const last = batch.dirty[i * 2 + 1]!;
+        if (last < first) continue;
+        const attribute = batch.attributes[i]!;
+        // Three clears ranges after upload; retain earlier updates until then.
+        attribute.addUpdateRange(first * attribute.itemSize, (last - first + 1) * attribute.itemSize);
         attribute.needsUpdate = true;
       }
     }
+  }
+
+  private mark(batch: Batch, attribute: number, slot: number): void {
+    const at = attribute * 2;
+    batch.dirty[at] = Math.min(batch.dirty[at]!, slot);
+    batch.dirty[at + 1] = Math.max(batch.dirty[at + 1]!, slot);
   }
 
   dispose(): void {
@@ -234,5 +292,6 @@ export class PropField {
       }
     }
     this.species.clear();
+    this.pending.clear();
   }
 }

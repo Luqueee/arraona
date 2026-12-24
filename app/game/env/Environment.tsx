@@ -109,6 +109,9 @@ export function Environment() {
   const rig = useMemo(() => {
     const fog = new FogExp2(0xffffff, HAZE.street);
     const sky = makeSky(fog.color);
+    // Sky writes at the far plane. Let opaque scenery reject hidden clouds before
+    // shading them, but keep the sky behind the blended water and detail passes.
+    sky.renderOrder = 0.5;
     const sun = new SunLight(0xffffff, SUN_IRRADIANCE);
     sun.castShadow = true;
     sun.shadow.camera.near = 0.5;
@@ -122,7 +125,20 @@ export function Environment() {
     bounce.position.y = -4;
     const skyline = makeSkyline();
     envScene.add(envSky, bounce, skyline);
-    return { sky, sun, envScene, envSky, bounce, skyline, fog, glow: new Color(), sunward: new Vector3(), ahead: new Vector3(), top: new Vector3() };
+    const glow = new Color();
+    const sunward = new Vector3();
+    const ahead = new Vector3();
+    let headingX = NaN;
+    let headingZ = NaN;
+    function updateHaze(sunDirection?: Vector3) {
+      // A lighting change also replaces the glow. Otherwise only horizontal direction matters.
+      if (sunDirection) sunward.copy(sunDirection);
+      else if (headingX === ahead.x && headingZ === ahead.z) return;
+      headingX = ahead.x;
+      headingZ = ahead.z;
+      horizonColor(ahead, sunward, fog.color).add(glow);
+    }
+    return { sky, sun, envScene, envSky, bounce, skyline, fog, glow, ahead, top: new Vector3(), updateHaze };
   }, []);
 
   const pmrem = useMemo(() => new PMREMGenerator(gl), [gl]);
@@ -180,8 +196,8 @@ export function Environment() {
       (sunPosition!.value as Vector3).copy(dir);
       (cityGlow!.value as Color).copy(glow);
     }
-    rig.sunward.copy(dir);
-    horizonColor(rig.ahead.set(-dir.z, 0, dir.x), dir, rig.fog.color).add(glow);
+    rig.ahead.set(-dir.z, 0, dir.x);
+    rig.updateHaze(dir);
 
     const sky = skyIrradiance(dir, new Color());
     const direct = rig.sun.color.clone().multiplyScalar(rig.sun.intensity);
@@ -225,7 +241,7 @@ export function Environment() {
     camera.getWorldDirection(rig.ahead);
     // The top of the picture tells where one is heading when the camera looks straight down.
     rig.ahead.addScaledVector(rig.top.setFromMatrixColumn(camera.matrixWorld, 1), -rig.ahead.y);
-    horizonColor(rig.ahead, rig.sunward, rig.fog.color).add(rig.glow);
+    rig.updateHaze();
     const { x, y, z } = camera.position;
     rig.fog.density = MathUtils.lerp(HAZE.street, HAZE.above, MathUtils.smoothstep(y - groundHeight(x, z), ...HAZE_HEIGHTS));
     (rig.sky.material as ShaderMaterial).uniforms.time!.value = clock.elapsedTime;
