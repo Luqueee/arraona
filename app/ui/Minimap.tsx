@@ -112,16 +112,6 @@ function drawMinimap(
   drawTraffic(ctx, theme, px, pz, heading, scale, cx, cy, 8 * mark);
   drawOnline(ctx, marks, px, pz, heading, scale, cx, cy, mark, true);
 
-  /** Pinned to the border when it falls outside, pointing the way. */
-  const drawPinned = (shape: Path2D, x: number, z: number, angle: number, size: number, fill: string) => {
-    const inset = 9 * size + 4 * mark;
-    // A pin stands on its point.
-    const tall = shape === marks.pin ? 23 * size : inset;
-    const left = clamp(cx + ((x - px) * cos - (z - pz) * sin) * scale, inset, width - inset);
-    const top = clamp(cy + ((x - px) * sin + (z - pz) * cos) * scale, tall, height - inset);
-    drawMark(ctx, shape, left, top, angle, size, fill, "#fff");
-  };
-
   // North, sliding along the rim.
   const half = 9 * mark;
   const inset = half + 5 * mark;
@@ -137,6 +127,14 @@ function drawMinimap(
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText("N", 0, mark);
+
+  function drawPinned(shape: Path2D, x: number, z: number, angle: number, size: number, fill: string) {
+    const inset = 9 * size + 4 * mark;
+    const tall = shape === marks.pin ? 23 * size : inset;
+    const left = clamp(cx + ((x - px) * cos - (z - pz) * sin) * scale, inset, width - inset);
+    const top = clamp(cy + ((x - px) * sin + (z - pz) * cos) * scale, tall, height - inset);
+    drawMark(ctx, shape, left, top, angle, size, fill, "#fff");
+  }
 
   if (route) {
     const { checkpoints } = route.event;
@@ -220,9 +218,11 @@ export function Minimap() {
 
     const draw = () => drawMinimap(ctx, shownTheme.current, marks, names, shownRoute.current, zoom, down, dpr, remPx);
     const resize = () => {
-      if (dpr === window.devicePixelRatio && remPx === rem()) return;
-      dpr = window.devicePixelRatio;
-      remPx = rem();
+      const nextDpr = window.devicePixelRatio;
+      const nextRemPx = rem();
+      if (dpr === nextDpr && remPx === nextRemPx) return;
+      dpr = nextDpr;
+      remPx = nextRemPx;
       element.width = Math.round(17 * remPx * dpr);
       element.height = Math.round(11.5 * remPx * dpr);
       ctx.font = mapFont((12 * remPx * dpr) / 16);

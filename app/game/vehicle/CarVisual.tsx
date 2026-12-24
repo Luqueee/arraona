@@ -1303,6 +1303,10 @@ interface Entry extends Wreckable {
   seed: number;
   /** FL, FR, RL, RR. */
   wheels: [Matrix4, Matrix4, Matrix4, Matrix4];
+  wheelsDirty: boolean;
+  poseId: number;
+  spin: number;
+  steer: number;
 }
 
 /** The same seed always gives the same car. */
@@ -1314,6 +1318,10 @@ function createEntry(seed: number, parked: boolean): Entry {
     plate: (seed * 7) % PLATE_COUNT,
     matrix: new Matrix4(),
     wheels: [new Matrix4(), new Matrix4(), new Matrix4(), new Matrix4()],
+    wheelsDirty: true,
+    poseId: 0,
+    spin: 0,
+    steer: 0,
     color: new Color(),
     brake: 0,
     left: 0,
@@ -1324,8 +1332,11 @@ function createEntry(seed: number, parked: boolean): Entry {
 
 /** Sends only the instances in use to the graphics card. */
 function upload(attribute: InstancedBufferAttribute, count: number) {
-  attribute.clearUpdateRanges();
-  attribute.addUpdateRange(0, count * attribute.itemSize);
+  // A shorter visible prefix must not discard writes still waiting for the renderer.
+  const pending = attribute.updateRanges[0];
+  const size = count * attribute.itemSize;
+  if (pending) pending.count = Math.max(pending.count, size);
+  else attribute.addUpdateRange(0, size);
   attribute.needsUpdate = true;
 }
 
@@ -1340,6 +1351,19 @@ function axlesOf(scene: Object3D, name: string): [number, number] {
   const [front, rear] = lightMesh(scene, name).userData.axles as [number, number];
   // Blender's forward is +y, ours is -z.
   return [-front, -rear];
+}
+
+/** Parked cars keep their paint and lights. A new pose or a different occupant invalidates a slot. */
+class ParkedSlots {
+  private readonly poses: number[] = [];
+  dirty = false;
+
+  changed(index: number, poseId: number) {
+    if (this.poses[index] === poseId) return false;
+    this.poses[index] = poseId;
+    this.dirty = true;
+    return true;
+  }
 }
 
 /** Draws many light cars with one instanced mesh per silhouette and distance, plus one for all near wheels. The room is
@@ -1366,7 +1390,11 @@ class Fleet {
   private readonly one = new Vector3(1, 1, 1);
   private readonly local = new Matrix4();
 
-  constructor({ scene }: GLTF, room: readonly [near: number, far: number]) {
+  private nextPose = 0;
+  private readonly parkedBodies?: ParkedSlots[];
+  private readonly parkedWheels?: ParkedSlots;
+
+  constructor({ scene }: GLTF, room: readonly [near: number, far: number], kind: "parked" | "traffic") {
     this.axles = SILHOUETTES.map((name) => axlesOf(scene, name));
     for (const name of SILHOUETTES) {
       const near = lightMesh(scene, name);
@@ -1386,6 +1414,10 @@ class Fleet {
         this.signals.push(signal);
       }
     }
+    if (kind === "parked") {
+      this.parkedBodies = this.bodies.map(() => new ParkedSlots());
+      this.parkedWheels = new ParkedSlots();
+    }
     const { geometry, material } = lightMesh(scene, "wheel");
     this.wheel = this.add(new InstancedMesh(geometry, material, (room[0] * SILHOUETTES.length + MAX_WRECKS) * 4));
   }
@@ -1400,18 +1432,27 @@ class Fleet {
     return mesh;
   }
 
-  /** Poses the body and its wheels. */
+  /** Poses the body; wheels are only needed when the car is drawn nearby. */
   place(entry: Entry, x: number, y: number, z: number, heading: number, pitch: number, roll: number, spin: number, steer: number) {
+    const { euler, quaternion, offset, one } = this;
+    entry.matrix.compose(offset.set(x, y, z), quaternion.setFromEuler(euler.set(pitch, heading, roll)), one);
+    entry.spin = spin;
+    entry.steer = steer;
+    entry.wheelsDirty = true;
+    if (entry.parked) entry.poseId = ++this.nextPose;
+  }
+
+  private placeWheels(entry: Entry) {
     const { euler, quaternion, offset, one, local } = this;
     const axle = this.axles[entry.silhouette]!;
-    entry.matrix.compose(offset.set(x, y, z), quaternion.setFromEuler(euler.set(pitch, heading, roll)), one);
     for (let i = 0; i < 4; i++) {
       const left = i % 2 === 0;
       // A left wheel is a right one turned half way round, so it rolls the other way about its own axis.
-      euler.set(left ? spin : -spin, (left ? Math.PI : 0) + (i < 2 ? steer : 0), 0);
+      euler.set(left ? entry.spin : -entry.spin, (left ? Math.PI : 0) + (i < 2 ? entry.steer : 0), 0);
       offset.set((left ? -0.5 : 0.5) * CAR.track, CAR.wheelRadius, axle[i < 2 ? 0 : 1]);
       entry.wheels[i]!.multiplyMatrices(entry.matrix, local.compose(offset, quaternion.setFromEuler(euler), one));
     }
+    entry.wheelsDirty = false;
   }
 
   begin(camera: Camera, night: number) {
@@ -1440,11 +1481,20 @@ class Fleet {
       const mesh = this.bodies[slot]!;
       if (mesh.count === mesh.instanceMatrix.count) return;
       const index = mesh.count++;
-      mesh.setMatrixAt(index, entry.matrix);
-      mesh.setColorAt(index, entry.color);
-      this.signals[slot]!.setXYZW(index, entry.brake, entry.left, entry.right, entry.plate);
+      if (!this.parkedBodies || this.parkedBodies[slot]!.changed(index, entry.poseId)) {
+        mesh.setMatrixAt(index, entry.matrix);
+        mesh.setColorAt(index, entry.color);
+        this.signals[slot]!.setXYZW(index, entry.brake, entry.left, entry.right, entry.plate);
+      }
     }
-    if (near) for (const matrix of entry.wheels) wheel.setMatrixAt(wheel.count++, matrix);
+    if (near) {
+      if (this.parkedWheels && !this.parkedWheels.changed(wheel.count / 4, entry.poseId)) {
+        wheel.count += 4;
+        return;
+      }
+      if (entry.wheelsDirty) this.placeWheels(entry);
+      for (const matrix of entry.wheels) wheel.setMatrixAt(wheel.count++, matrix);
+    }
   }
 
   end() {
@@ -1452,12 +1502,20 @@ class Fleet {
       const mesh = this.bodies[i]!;
       mesh.visible = mesh.count > 0;
       if (!mesh.visible) continue;
+      const slots = this.parkedBodies?.[i];
+      if (slots) {
+        if (!slots.dirty) continue;
+        slots.dirty = false;
+      }
       upload(mesh.instanceMatrix, mesh.count);
       upload(mesh.instanceColor!, mesh.count);
       upload(this.signals[i]!, mesh.count);
     }
     this.wheel.visible = this.wheel.count > 0;
-    if (this.wheel.visible) upload(this.wheel.instanceMatrix, this.wheel.count);
+    if (this.wheel.visible && (!this.parkedWheels || this.parkedWheels.dirty)) {
+      upload(this.wheel.instanceMatrix, this.wheel.count);
+      if (this.parkedWheels) this.parkedWheels.dirty = false;
+    }
   }
 
   /** The wheel and all textures belong to the loaded model, which other fleets share. */
@@ -1503,7 +1561,7 @@ const PARKED_ROOM = [128, 512] as const;
 export function ParkedCars({ cars }: { cars: ParkedCar[] }) {
   const gltf = useLoader(GLTFLoader, LIGHT_URL);
   const [fleet, known, hits] = useMemo(
-    () => [new Fleet(gltf, PARKED_ROOM), new WeakMap<ParkedCar, Entry>(), new HitLog("parked", CAR.mass)] as const,
+    () => [new Fleet(gltf, PARKED_ROOM, "parked"), new WeakMap<ParkedCar, Entry>(), new HitLog("parked", CAR.mass)] as const,
     [gltf],
   );
   const wreckage = useWreckage(gltf, fleet);
@@ -1575,7 +1633,7 @@ export function TrafficCars({ cars }: { cars: TrafficCar[] }) {
   const [fleet, entries, paints, serials, hits] = useMemo(
     () =>
       [
-        new Fleet(gltf, [MAX_TRAFFIC, MAX_TRAFFIC]),
+        new Fleet(gltf, [MAX_TRAFFIC, MAX_TRAFFIC], "traffic"),
         Array.from({ length: MAX_TRAFFIC }, (_, i) => createEntry(i, false)),
         new Array<string>(MAX_TRAFFIC).fill(""),
         new Array<number>(MAX_TRAFFIC).fill(-1),

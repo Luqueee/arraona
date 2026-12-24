@@ -276,15 +276,16 @@ export class Crowd {
 const view = new Frustum();
 const projection = new Matrix4();
 const centre = new Vector3();
+const slopes = new Float64Array(view.planes.length);
 
 // The shadow of an offscreen person can enter the view. Clip a swept sphere along the light ray.
-function inView(p: Passer, sun: Vector3) {
+function inView(p: Passer) {
   centre.fromArray(p.position);
   centre.y += 0.8;
   let enter = 0, exit = Infinity;
-  for (const plane of view.planes) {
-    const d = plane.distanceToPoint(centre) + (p.tumble ? 3 : 1.8);
-    const slope = plane.normal.dot(sun);
+  for (let i = 0; i < view.planes.length; i++) {
+    const d = view.planes[i]!.distanceToPoint(centre) + (p.tumble ? 3 : 1.8);
+    const slope = slopes[i]!;
     if (slope > 0) exit = Math.min(exit, d / slope);
     else if (slope < 0) enter = Math.max(enter, d / slope);
     else if (d < 0) return false;
@@ -297,9 +298,12 @@ export function Pedestrians({ crowd }: { crowd: Crowd }) {
   const chosen = useGame((game) => game.personId);
   useFrame(({ camera, scene }) => {
     const sun = scene.children.find(o => o instanceof SunLight && o.castShadow);
-    projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    view.setFromProjectionMatrix(projection, camera.coordinateSystem, camera.reversedDepth);
-    for (const p of crowd.people) p.culled = p.visible && !!sun && !inView(p, sun.position);
+    if (sun) {
+      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      view.setFromProjectionMatrix(projection, camera.coordinateSystem, camera.reversedDepth);
+      for (let i = 0; i < view.planes.length; i++) slopes[i] = view.planes[i]!.normal.dot(sun.position);
+    }
+    for (const p of crowd.people) p.culled = p.visible && !!sun && !inView(p);
   }, 0.96);
   return crowd.people.filter(p => p.id !== chosen).map(p => (
     <Suspense key={p.id} fallback={null}>

@@ -83,7 +83,14 @@ function fill(raster: Uint8Array, ring: Ring, holes: readonly Ring[], value: num
     crossings.length = 0;
     cross(ring, z, crossings);
     for (const hole of holes) cross(hole, z, crossings);
-    crossings.sort((a, b) => a - b);
+    // A single span is the common case for streets and bridge segments.
+    if (crossings.length === 2) {
+      const left = crossings[0]!;
+      if (left > crossings[1]!) {
+        crossings[0] = crossings[1]!;
+        crossings[1] = left;
+      }
+    } else if (crossings.length > 2) crossings.sort(ascending);
     for (let i = 0; i + 1 < crossings.length; i += 2) {
       const from = Math.max(0, Math.ceil((crossings[i]! + HALF) / PIXEL - 0.5));
       const to = Math.min(SIDE, Math.floor((crossings[i + 1]! + HALF) / PIXEL - 0.5) + 1);
@@ -131,6 +138,8 @@ export class SurfaceMap {
     return this.last[row * SIDE + column]!;
   }
 }
+
+const ascending = (a: number, b: number) => a - b;
 
 function cross(ring: Ring, z: number, out: number[]) {
   for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {

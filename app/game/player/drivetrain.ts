@@ -58,10 +58,13 @@ const clamp = (value: number, low: number, high: number) => Math.min(high, Math.
 
 function torqueAt(table: EngineSpec["torque"], rpm: number): number {
   for (let i = 1; i < table.length; i++) {
-    const [r1, t1] = table[i]!;
+    const point = table[i]!;
+    const r1 = point[0];
     if (rpm <= r1) {
-      const [r0, t0] = table[i - 1]!;
-      return t0 + ((t1 - t0) * (rpm - r0)) / (r1 - r0);
+      const previous = table[i - 1]!;
+      const r0 = previous[0];
+      const t0 = previous[1];
+      return t0 + ((point[1] - t0) * (rpm - r0)) / (r1 - r0);
     }
   }
   return 0;
@@ -276,8 +279,9 @@ export class Drivetrain {
     const pedal = this.gear === 0 && !shifting ? 0 : 1 - this.engaged;
     this.hand.update(dt, shifting ? 1 - this.shiftTimer / this.shiftTime : 1, pedal, this.next);
     this.spool(dt, pressed ? throttle * UNLOADED_BOOST : this.plate);
-    this.fire(dt);
-    this.open = torqueAt(torque, rpm) * (1 + boostGain * this.boost);
+    const boost = this.boost;
+    this.fire(dt, boost);
+    this.open = torqueAt(torque, rpm) * (1 + boostGain * boost);
     this.shut = -(friction[0] + friction[1] * rpm);
     this.load = clamp((this.open * this.plate) / this.peakTorque, 0, 1) * (pressed ? 0.5 : 1);
   }
@@ -329,10 +333,10 @@ export class Drivetrain {
     }
   }
 
-  private fire(dt: number) {
+  private fire(dt: number, boost: number) {
     const { backfire, pedal, rpm } = this;
     const { maxBoost } = this.engine;
-    const pressure = maxBoost > 0 ? this.boost / maxBoost : 1;
+    const pressure = maxBoost > 0 ? boost / maxBoost : 1;
     this.richness = Math.max(pressure, this.richness * Math.exp(-dt / RICH_TIME));
     if (pedal > HARD) this.pushing = true;
     else if (pedal < LIFTED && this.pushing) {

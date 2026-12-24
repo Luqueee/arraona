@@ -12,7 +12,9 @@ import {
   VignetteEffect,
 } from "postprocessing";
 import { useEffect, useMemo } from "react";
-import { HalfFloatType } from "three";
+import { DepthTexture, FloatType, HalfFloatType } from "three";
+import { session } from "../frameCapture";
+import { profile, record } from "../profile";
 import { useGame } from "../state";
 import { QUALITY } from "./quality";
 
@@ -47,7 +49,21 @@ class NearFadeAO extends N8AOPostPass {
   }
 }
 
-import { profile, record } from "../profile";
+/** Only the scene rasterizes geometry. Subsequent passes write full-screen pixels. */
+function configureTargets(composer: EffectComposer, ao: NearFadeAO | null) {
+  const { inputBuffer, outputBuffer } = composer;
+  outputBuffer.samples = 0;
+  outputBuffer.depthBuffer = false;
+  if (!ao) return;
+
+  // AO is the only depth reader and writes to the opposite buffer, before any swap.
+  // Read the resolved scene depth directly instead of blitting it to a third target.
+  const depth = new DepthTexture(inputBuffer.width, inputBuffer.height, FloatType);
+  inputBuffer.depthTexture = depth;
+  ao.needsDepthTexture = false;
+  ao.setDepthTexture(depth);
+  composer.addPass(ao);
+}
 
 /** Owns the frame: with a positive priority, fiber stops rendering by itself. */
 export function Effects() {
@@ -62,8 +78,8 @@ export function Effects() {
     const { msaa, ao } = QUALITY[quality];
     const result = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: msaa });
     result.addPass(new RenderPass(scene, camera));
-    if (ao !== "off") {
-      const pass = new NearFadeAO(scene, camera);
+    const pass = ao === "off" ? null : new NearFadeAO(scene, camera);
+    if (pass) {
       pass.configuration.gammaCorrection = false;
       pass.configuration.aoRadius = 1.6;
       pass.configuration.distanceFalloff = 0.6;
@@ -72,8 +88,8 @@ export function Effects() {
       // Otherwise it searches the whole scene and draws everything transparent a second time, every frame.
       pass.autoDetectTransparency = false;
       pass.configuration.transparencyAware = false;
-      result.addPass(pass);
     }
+    configureTargets(result, pass);
     result.addPass(
       new EffectPass(
         camera,
@@ -87,12 +103,21 @@ export function Effects() {
     return result;
   }, [gl, scene, camera, quality]);
 
-  useEffect(() => () => composer.dispose(), [composer]);
+  useEffect(() => () => {
+    session?.abort("Renderer disposed");
+    composer.dispose();
+  }, [composer]);
   useEffect(() => composer.setSize(size.width, size.height), [composer, size, dpr]);
   useFrame((_, delta) => {
-    const start = profile ? performance.now() : 0;
+    if (!profile) {
+      composer.render(delta);
+      return;
+    }
+    session?.begin(gl.getContext() as WebGL2RenderingContext);
+    const start = performance.now();
     composer.render(delta);
-    if (profile) record(profile.renderSubmission, start);
+    record(profile.renderSubmission, start);
+    session?.end();
   }, 1);
   return null;
 }

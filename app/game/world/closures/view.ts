@@ -9,6 +9,7 @@ import {
   type Group,
   InstancedMesh,
   MathUtils,
+  type Matrix4,
   MeshStandardMaterial,
   Object3D,
   SRGBColorSpace,
@@ -158,6 +159,10 @@ export class ClosuresView {
     false,
   );
   private readonly place = new Object3D();
+  private readonly matrices = new Map<Closure, { barriers: Matrix4[]; notice: Matrix4 | null }>();
+  private visible: Closure[] = [];
+  private nextVisible: Closure[] = [];
+  private dirty = true;
   private readonly silence: () => void;
   private x = Infinity;
   private z = Infinity;
@@ -167,14 +172,14 @@ export class ClosuresView {
     this.place.rotation.order = "YXZ";
     const arrive = (cell: LoadedCell) => {
       this.closures.set(cell.id, closuresOf(cell));
-      this.x = Infinity;
+      this.invalidate();
     };
     for (const cell of cells.loaded.values()) arrive(cell);
     this.silence = cells.subscribe({
       arrive,
       leave: ({ id }) => {
         this.closures.delete(id);
-        this.x = Infinity;
+        this.invalidate();
       },
     });
   }
@@ -187,24 +192,50 @@ export class ClosuresView {
     if (Math.hypot(x - this.x, z - this.z) < STEP) return;
     this.x = x;
     this.z = z;
-    this.barriers.count = this.notices.count = 0;
+    const visible = this.nextVisible;
+    visible.length = 0;
     for (const list of this.closures.values())
-      for (const closure of list) if (Math.hypot(closure.x - x, closure.z - z) < REACH) this.stand(closure);
+      for (const closure of list) if (Math.hypot(closure.x - x, closure.z - z) < REACH) visible.push(closure);
+    if (!this.dirty && visible.length === this.visible.length && visible.every((closure, i) => closure === this.visible[i])) return;
+    this.dirty = false;
+    this.nextVisible = this.visible;
+    this.visible = visible;
+    this.barriers.count = this.notices.count = 0;
+    for (const closure of visible) this.stand(closure);
     this.lamps.count = this.barriers.count;
     for (const mesh of [this.barriers, this.notices, this.lamps]) mesh.instanceMatrix.needsUpdate = true;
   }
 
+  private invalidate() {
+    this.x = Infinity;
+    this.dirty = true;
+    this.matrices.clear();
+  }
+
   private stand(closure: Closure) {
+    let matrices = this.matrices.get(closure);
+    if (!matrices) {
+      matrices = { barriers: [], notice: null };
+      this.matrices.set(closure, matrices);
+    }
     const width = closure.left + closure.right;
     const count = Math.max(1, Math.floor(width / BARRIER));
     for (let i = 0; i < count && this.barriers.count < MOST; i++) {
-      this.put(closure, ((i + 0.5) / count) * width - closure.left, 0.05 * Math.sin(closure.x + i * 2.4));
-      this.barriers.setMatrixAt(this.barriers.count, this.place.matrix);
-      this.lamps.setMatrixAt(this.barriers.count++, this.place.matrix);
+      let matrix = matrices.barriers[i];
+      if (!matrix) {
+        this.put(closure, ((i + 0.5) / count) * width - closure.left, 0.05 * Math.sin(closure.x + i * 2.4));
+        matrix = this.place.matrix.clone();
+        matrices.barriers.push(matrix);
+      }
+      this.barriers.setMatrixAt(this.barriers.count, matrix);
+      this.lamps.setMatrixAt(this.barriers.count++, matrix);
     }
     if (Math.min(closure.left, closure.right) < 1.2 || this.notices.count >= MOST) return;
-    this.put(closure, 0, 0);
-    this.notices.setMatrixAt(this.notices.count++, this.place.matrix);
+    if (!matrices.notice) {
+      this.put(closure, 0, 0);
+      matrices.notice = this.place.matrix.clone();
+    }
+    this.notices.setMatrixAt(this.notices.count++, matrices.notice);
   }
 
   /** Sets `place` to a point of the row, level with the ground from side to side. */

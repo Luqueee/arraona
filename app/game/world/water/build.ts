@@ -20,7 +20,7 @@ export function buildWater(water: readonly Water[], terrain: Terrain, east: numb
       const indices: number[] = [];
       const known = new Map<string, number>();
       const vertex = (corner: Corner) => {
-        const key = corner.map((v) => Math.round(v * 100)).join();
+        const key = `${Math.round(corner[0] * 100)},${Math.round(corner[1] * 100)},${Math.round(corner[2] * 100)}`;
         let id = known.get(key);
         if (id === undefined) {
           known.set(key, (id = positions.length / 3));
@@ -29,20 +29,18 @@ export function buildWater(water: readonly Water[], terrain: Terrain, east: numb
         return id;
       };
       const split = (a: Corner, b: Corner, c: Corner) => {
-        const sides = [[a, b, c], [b, c, a], [c, a, b]] as const;
-        let longest: readonly [Corner, Corner, Corner] = sides[0];
-        let length = 0;
-        for (const side of sides) {
-          const l = Math.hypot(side[1][0] - side[0][0], side[1][2] - side[0][2]);
-          if (l <= length) continue;
-          length = l;
-          longest = side;
-        }
-        if (length <= DETAIL) {
+        const ab = Math.hypot(b[0] - a[0], b[2] - a[2]);
+        const bc = Math.hypot(c[0] - b[0], c[2] - b[2]);
+        const ca = Math.hypot(a[0] - c[0], a[2] - c[2]);
+        const longest = Math.max(ab, bc, ca);
+        if (longest <= DETAIL) {
           indices.push(vertex(a), vertex(b), vertex(c));
           return;
         }
-        const [p, q, r] = longest;
+        // Keep the first edge on ties so subdivision and vertex order stay deterministic.
+        const p = longest === ab ? a : longest === bc ? b : c;
+        const q = longest === ab ? b : longest === bc ? c : a;
+        const r = longest === ab ? c : longest === bc ? a : b;
         const middle: Corner = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2];
         split(p, middle, r);
         split(middle, q, r);

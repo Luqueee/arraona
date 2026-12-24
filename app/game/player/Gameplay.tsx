@@ -12,6 +12,7 @@ import { onRestoreStreet, restoreStreet } from "../destruction/restore";
 import { setStreet, takeSounds } from "../destruction/stage";
 import { onTrack } from "../mode";
 import { room, TrackClient, useRace } from "../multiplayer/client";
+import { capture } from "../frameCapture";
 import { profile, record } from "../profile";
 import { CityClient } from "../multiplayer/city";
 import { PeerBodies } from "./peerBodies";
@@ -84,8 +85,9 @@ declare global {
   interface Window {
     /** Hooks for automated tests. */
     __arraona?: {
+      capture?: typeof capture;
       teleport(x: number, z: number, heading: number): Promise<void>;
-      state(): unknown;
+      state(): typeof runtime & { phase: string; profile: typeof profile };
       frame(x: number, z: number, height: number, targetX: number, targetZ: number, rise: number): Promise<void>;
       input(partial: Partial<InputState>, seconds: number): Promise<void>;
     };
@@ -243,6 +245,7 @@ class Session {
     this.simulation.publish(runtime);
 
     window.__arraona = {
+      capture: profile ? capture : undefined,
       frame: async (x, z, height, targetX, targetZ, rise) => {
         const ids = [...new Set([cellAt(x, z), cellAt(targetX, targetZ)])];
         if (!ids.every(cells.exists)) throw new Error(`Missing map cells for photograph: ${ids}`);

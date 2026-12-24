@@ -1,6 +1,6 @@
 import { useFrame, useLoader } from "@react-three/fiber";
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useState } from "react";
-import { type Bone, MathUtils, Vector3 } from "three";
+import { type AnimationAction, type Bone, MathUtils, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { CarState, PersonState } from "../contracts";
 import type { Bystander } from "../player/pedestrianImpact";
@@ -53,23 +53,33 @@ class Locomotion {
   private fresh = true;
   private readonly walkStride: number;
   private readonly runStride: number;
+  private readonly idle: AnimationAction;
+  private readonly walk: AnimationAction;
+  private readonly run: AnimationAction;
+  private readonly airborne: AnimationAction;
+  private readonly walkDuration: number;
+  private readonly runDuration: number;
   private readonly soles: { bone: Bone; point: Vector3; behind: number }[];
   /** Measured over nominal ground covered per cycle: mixed clips do not add up exactly. */
   private grip = 1;
 
   constructor(private readonly figure: Figure) {
+    this.idle = figure.action("idle");
+    this.walk = figure.action("walk");
+    this.run = figure.action("run");
+    this.airborne = figure.action("air");
+    this.walkDuration = this.walk.getClip().duration;
+    this.runDuration = this.run.getClip().duration;
     this.soles = (["l", "r"] as const).flatMap((side) => {
       const bone = figure.bone(`foot_${side}`);
       const { sole } = figure.build;
       const x = side === "l" ? -sole.x : sole.x;
       return [sole.heel, sole.ball].map(({ y, z }) => ({ bone, point: figure.attach(bone, x, y, z), behind: 0 }));
     });
-    const walk = figure.action("walk");
-    const run = figure.action("run");
-    this.walkStride = figure.build.walkSpeed * walk.getClip().duration;
-    this.runStride = figure.build.runSpeed * run.getClip().duration;
-    walk.timeScale = 0;
-    run.timeScale = 0;
+    this.walkStride = figure.build.walkSpeed * this.walkDuration;
+    this.runStride = figure.build.runSpeed * this.runDuration;
+    this.walk.timeScale = 0;
+    this.run.timeScale = 0;
   }
 
   update(state: Bystander & { culled?: boolean }, dt: number) {
@@ -100,15 +110,13 @@ class Locomotion {
     const advance = moving > 0.02 ? (this.speed * dt) / (stride * this.grip) : 0;
     this.phase = (this.phase + advance) % 1;
     const ground = 1 - this.air;
-    const walk = this.figure.action("walk");
-    const run = this.figure.action("run");
     // Both clips start at mid-stance of the left foot, so one phase drives them.
-    walk.time = this.phase * walk.getClip().duration;
-    run.time = this.phase * run.getClip().duration;
-    setWeight(this.figure.action("idle"), (1 - moving) * ground);
-    setWeight(walk, moving * (1 - running) * ground);
-    setWeight(run, moving * running * ground);
-    setWeight(this.figure.action("air"), this.air);
+    this.walk.time = this.phase * this.walkDuration;
+    this.run.time = this.phase * this.runDuration;
+    setWeight(this.idle, (1 - moving) * ground);
+    setWeight(this.walk, moving * (1 - running) * ground);
+    setWeight(this.run, moving * running * ground);
+    setWeight(this.airborne, this.air);
     mixer.update(dt);
 
     root.position.fromArray(state.position);
@@ -122,9 +130,11 @@ class Locomotion {
     root.updateMatrixWorld(true);
     let low = Infinity;
     let travel = 0;
+    const sinHeading = Math.sin(this.heading);
+    const cosHeading = Math.cos(this.heading);
     for (const sole of this.soles) {
       point.copy(sole.point).applyMatrix4(sole.bone.matrixWorld).sub(root.position);
-      const behind = point.x * Math.sin(this.heading) + point.z * Math.cos(this.heading);
+      const behind = point.x * sinHeading + point.z * cosHeading;
       if (point.y < low) {
         low = point.y;
         travel = behind - sole.behind;

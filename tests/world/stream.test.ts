@@ -37,6 +37,9 @@ test("streaming unloads a distant cell and builds it again on return", () => {
     workers[0]!.receive({ type: "stopped", id: "3_0" });
     follow(0, 0, 0, 0);
     expect(workers.flatMap((worker) => worker.messages).filter((message) => message.type === "build" && message.id === "0_0")).toHaveLength(2);
+    useCells.setState({ known: ["6_0"] });
+    follow(6000, 0, 0, 0);
+    expect(workers.flatMap((worker) => worker.messages)).toContainEqual(expect.objectContaining({ type: "build", id: "6_0" }));
   } finally {
     closeMap();
     detach();

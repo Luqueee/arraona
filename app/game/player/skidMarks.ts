@@ -33,6 +33,7 @@ export class SkidMarks {
   private readonly markAttribute: BufferAttribute;
   private readonly trails: Trail[];
   private cursor = 0;
+  private visibleUntil = -Infinity;
 
   constructor() {
     const geometry = new BufferGeometry();
@@ -75,6 +76,7 @@ export class SkidMarks {
     });
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
     this.mesh.renderOrder = 1;
     this.trails = Array.from({ length: 4 }, () => ({
       laying: false,
@@ -94,6 +96,7 @@ export class SkidMarks {
 
   update(time: number, wheels: readonly Wheel[]) {
     this.mesh.material.uniforms.time!.value = time;
+    if (time > this.visibleUntil) this.mesh.visible = false;
     for (let i = 0; i < wheels.length; i++) this.lay(time, this.trails[i]!, wheels[i]!);
   }
 
@@ -141,6 +144,9 @@ export class SkidMarks {
     this.markAttribute.addUpdateRange(base, 12);
     this.positionAttribute.needsUpdate = this.markAttribute.needsUpdate = true;
     this.cursor = (this.cursor + 1) % SEGMENTS;
+    // Leave a margin for the float32 mark and shader time rounding.
+    this.visibleUntil = time + LIFETIME + 0.1;
+    this.mesh.visible = true;
     trail.x += dx;
     trail.y += dy;
     trail.z += dz;

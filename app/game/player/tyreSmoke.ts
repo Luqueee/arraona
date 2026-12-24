@@ -38,6 +38,7 @@ export class TyreSmoke {
   /** When each car of the traffic broke down; NaN while it runs. */
   private readonly brokenSince: number[] = [];
   private cursor = 0;
+  private visibleUntil = -Infinity;
 
   constructor() {
     const quad = new PlaneGeometry(2, 2);
@@ -136,6 +137,7 @@ export class TyreSmoke {
     };
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
     this.mesh.receiveShadow = true;
     this.mesh.renderOrder = 2;
   }
@@ -204,10 +206,14 @@ export class TyreSmoke {
       attribute.needsUpdate = true;
     }
     this.cursor = (this.cursor + 1) % PUFFS;
+    // Leave a margin for the float32 birth, lifetime and shader time rounding.
+    this.visibleUntil = Math.max(this.visibleUntil, birth + life + 0.1);
+    this.mesh.visible = true;
   }
 
   update(time: number, dt: number, vehicle: Vehicle) {
     this.time.value = time;
+    if (time > this.visibleUntil) this.mesh.visible = false;
     const { wheels, velocity } = vehicle;
     for (let i = 0; i < wheels.length; i++) {
       const { contact, scrub, heat, surface, patch } = wheels[i]!;

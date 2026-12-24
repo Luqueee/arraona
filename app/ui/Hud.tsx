@@ -31,14 +31,14 @@ function Dashboard({ spec }: { spec: CarSpec }) {
   const lights = useRef<SVGSVGElement>(null);
 
   useLayoutEffect(() => {
-    let shownMode: typeof runtime.mode = "foot";
+    let shownMode: typeof runtime.mode | undefined;
     let shownSpeed = -1;
     let shownGear = Number.NaN;
     let shownRevs = -1;
     let shownBoost = -1;
-    let shownShift = false;
-    let shownHandbrake = false;
-    let shownLights = false;
+    let shownShift: boolean | undefined;
+    let shownHandbrake: boolean | undefined;
+    let shownLights: boolean | undefined;
     return onFrame(() => {
       if (runtime.mode !== shownMode) {
         shownMode = runtime.mode;
@@ -125,15 +125,18 @@ function FpsCounter() {
     let longest = 0;
     let since = performance.now();
     let last = since;
+    const write = (node: HTMLElement, value: string) => {
+      if (node.textContent !== value) node.textContent = value;
+    };
     return onFrame((now) => {
       frames++;
       longest = Math.max(longest, now - last);
       last = now;
       const elapsed = now - since;
       if (elapsed < 1000) return;
-      rate.current!.textContent = String(Math.round((frames * 1000) / elapsed));
-      average.current!.textContent = ms.format(elapsed / frames);
-      worst.current!.textContent = ms.format(longest);
+      write(rate.current!, String(Math.round((frames * 1000) / elapsed)));
+      write(average.current!, ms.format(elapsed / frames));
+      write(worst.current!, ms.format(longest));
       frames = 0;
       longest = 0;
       since = now;

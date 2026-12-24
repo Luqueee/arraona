@@ -29,10 +29,28 @@ const frustum = new Frustum();
 const cascade = new Frustum();
 const projection = new Matrix4();
 const eye = new Vector3();
+const closest = new Vector3();
 const toSun = new Vector3();
 const swept = new Box3();
 const order: number[] = [];
 const away: number[] = [];
+
+/** Test the corner furthest outside each plane, not just the one nearest the interior. */
+function containsBox(volume: Frustum, { min, max }: Box3): boolean {
+  for (const plane of volume.planes) {
+    const { x, y, z } = plane.normal;
+    if (x * (x < 0 ? max.x : min.x) + y * (y < 0 ? max.y : min.y) +
+        z * (z < 0 ? max.z : min.z) + plane.constant < 0) return false;
+  }
+  return true;
+}
+
+function withinReach({ min, max }: Box3, limitSq: number): boolean {
+  const x = Math.max(Math.abs(min.x - eye.x), Math.abs(max.x - eye.x));
+  const y = Math.max(Math.abs(min.y - eye.y), Math.abs(max.y - eye.y));
+  const z = Math.max(Math.abs(min.z - eye.z), Math.abs(max.z - eye.z));
+  return x * x + y * y + z * z < limitSq;
+}
 
 /**
  * Geometry of one material in one cell, drawn with a single call. Its pieces are culled in each pass. The buffers are
@@ -43,8 +61,8 @@ export class ChunkMesh extends BatchedMesh {
   /** Pieces left out for now. */
   readonly hidden = new Set<number>();
   private readonly ranges: Uint32Array;
-  private readonly drawn: number;
-  private readonly casts: number;
+  private readonly drawnSq: number;
+  private readonly castsSq: number;
 
   constructor(geometry: BufferGeometry, { ranges, boxes }: Pick<Chunked, "ranges" | "boxes">, options: ChunkOptions) {
     super(ranges.length / 2, 1, 1, options.material);
@@ -57,15 +75,15 @@ export class ChunkMesh extends BatchedMesh {
       all.union(box);
     }
     this.boundingBox = all;
+    // Three tests this sphere independently for the scene and shadow render lists.
     this.boundingSphere = all.getBoundingSphere(new Sphere());
-    this.drawn = options.drawn ?? Infinity;
-    this.casts = options.casts ?? Infinity;
+    this.drawnSq = (options.drawn ?? Infinity) ** 2;
+    this.castsSq = (options.casts ?? Infinity) ** 2;
     this.customDepthMaterial = options.depth;
     this.castShadow = options.depth !== undefined;
     this.receiveShadow = true;
     this.renderOrder = options.order ?? 0;
     this.matrixAutoUpdate = false;
-    this.frustumCulled = false;
   }
 
   /** Reads the camera in the coordinates of the cell. */
@@ -83,15 +101,16 @@ export class ChunkMesh extends BatchedMesh {
     this.look(camera);
     order.length = 0;
     // The union encloses every piece, so an entirely offscreen mesh needs no per-piece tests.
-    if (!frustum.intersectsBox(this.boundingBox!)) {
+    const bounds = this.boundingBox!;
+    if (!frustum.intersectsBox(bounds) || (this.drawnSq !== Infinity && bounds.clampPoint(eye, closest).distanceToSquared(eye) >= this.drawnSq)) {
       this.draw();
       return;
     }
     for (let i = 0; i < this.boxes.length; i++) {
       const box = this.boxes[i]!;
-      if (!frustum.intersectsBox(box) || this.hidden.has(i)) continue;
-      const distance = box.distanceToPoint(eye);
-      if (distance >= this.drawn) continue;
+      if (!frustum.intersectsBox(box) || (this.hidden.size && this.hidden.has(i))) continue;
+      const distance = box.clampPoint(eye, closest).distanceToSquared(eye);
+      if (distance >= this.drawnSq) continue;
       away[i] = distance;
       // The nearest first, so that they hide what lies behind them before it is shaded.
       let k = order.length;
@@ -108,30 +127,51 @@ export class ChunkMesh extends BatchedMesh {
     this.look(camera);
     projection.multiplyMatrices(shadowCamera.projectionMatrix, shadowCamera.matrixWorldInverse).multiply(this.matrixWorld);
     cascade.setFromProjectionMatrix(projection, shadowCamera.coordinateSystem, shadowCamera.reversedDepth);
-    order.length = 0;
-    // This is the shadow camera's frustum, not the viewer's: offscreen pieces may still cast into view.
-    if (!cascade.intersectsBox(this.boundingBox!)) {
-      this.draw();
-      return;
+    const target = this as unknown as MultiDraw;
+    const distanceSq = chunkSettings.shadowDistance ** 2;
+    const bounds = this.boundingBox!;
+    // Each swept shadow contains its caster. A fully visible group needs no per-piece tests.
+    const allVisible = this.boxes.length >= 8 && withinReach(bounds, Math.min(this.castsSq, distanceSq)) &&
+      containsBox(frustum, bounds) && containsBox(cascade, bounds);
+    if (!allVisible) {
+      toSun.setFromMatrixColumn(shadowCamera.matrixWorld, 2).normalize();
+      // The union is at least as tall as every piece, so its swept box encloses all their shadows.
+      if (this.boxes.length > 1 && !this.shades(bounds, distanceSq)) {
+        target._multiDrawCount = 0;
+        return;
+      }
     }
-    toSun.setFromMatrixColumn(shadowCamera.matrixWorld, 2).normalize();
-    for (let i = 0; i < this.boxes.length; i++) if (!this.hidden.has(i) && this.shades(this.boxes[i]!)) order.push(i);
-    this.draw();
+    target._multiDrawCount = 0;
+    for (let i = 0; i < this.boxes.length; i++) {
+      if (this.hidden.size && this.hidden.has(i)) continue;
+      if (!allVisible && !this.shades(this.boxes[i]!, distanceSq)) continue;
+      this.append(target, i);
+    }
   }
 
   private draw() {
     const target = this as unknown as MultiDraw;
-    let count = 0;
-    for (const i of order) {
-      target._multiDrawStarts[count] = this.ranges[i * 2]! * Uint32Array.BYTES_PER_ELEMENT;
-      target._multiDrawCounts[count++] = this.ranges[i * 2 + 1]!;
+    target._multiDrawCount = 0;
+    for (const i of order) this.append(target, i);
+  }
+
+  /** Merge only forward neighbours in submission order, preserving depth order and hidden gaps. */
+  private append(target: MultiDraw, i: number) {
+    const start = this.ranges[i * 2]! * Uint32Array.BYTES_PER_ELEMENT;
+    const size = this.ranges[i * 2 + 1]!;
+    const last = target._multiDrawCount - 1;
+    if (last >= 0 && target._multiDrawStarts[last]! + target._multiDrawCounts[last]! * Uint32Array.BYTES_PER_ELEMENT === start) {
+      target._multiDrawCounts[last]! += size;
+    } else {
+      target._multiDrawStarts[last + 1] = start;
+      target._multiDrawCounts[last + 1] = size;
+      target._multiDrawCount++;
     }
-    target._multiDrawCount = count;
   }
 
   /** A piece casts into view only if its box, dragged along the sunlight down to the ground, is in view. */
-  private shades(box: Box3) {
-    if (!cascade.intersectsBox(box) || (this.casts !== Infinity && box.distanceToPoint(eye) >= this.casts)) return false;
+  private shades(box: Box3, distanceSq: number) {
+    if (!cascade.intersectsBox(box) || (this.castsSq !== Infinity && box.clampPoint(eye, closest).distanceToSquared(eye) >= this.castsSq)) return false;
     const reach = Math.min(SHADOW_REACH, (box.max.y - box.min.y) / Math.max(0.05, toSun.y));
     const x = -toSun.x * reach;
     const z = -toSun.z * reach;
@@ -140,7 +180,7 @@ export class ChunkMesh extends BatchedMesh {
     swept.max.x += Math.max(0, x);
     swept.min.z += Math.min(0, z);
     swept.max.z += Math.max(0, z);
-    return swept.distanceToPoint(eye) < chunkSettings.shadowDistance && frustum.intersectsBox(swept);
+    return swept.clampPoint(eye, closest).distanceToSquared(eye) < distanceSq && frustum.intersectsBox(swept);
   }
 }
 

@@ -87,9 +87,10 @@ export class ParkedBodies {
     const pushing = player.throttle > LEAN_THROTTLE && Math.abs(player.speed) < HARD_HIT;
     const way = player.drivetrain.gear < 0 ? -1 : 1;
     const { forward } = player;
+    const canHit = this.near.length > 0 && Math.hypot(v.x, v.z) >= HARD_HIT;
     for (const car of this.near) {
       if (car.loose || Math.abs(car.y - p.y) > LEVEL) continue;
-      if (willMeet(car, p.x, p.z, player.heading, player.size, v.x, v.z)) this.setLoose(car);
+      if (canHit && willMeet(car, p.x, p.z, player.heading, player.size, v.x, v.z)) this.setLoose(car);
       else if (
         pushing &&
         ((car.x - p.x) * forward.x + (car.z - p.z) * forward.z) * way > 0 &&
@@ -226,6 +227,6 @@ function willMeet(car: ParkedCar, x: number, z: number, heading: number, size: C
   const dz = car.z - z;
   if (dx * dx + dz * dz > 100) return false;
   const distance = Math.hypot(dx, dz) || 1;
-  if (Math.hypot(vx, vz) < HARD_HIT || (vx * dx + vz * dz) / distance < HARD_HIT / 2) return false;
+  if ((vx * dx + vz * dz) / distance < HARD_HIT / 2) return false;
   return outlinesMeet(dx - vx * FORESIGHT, dz - vz * FORESIGHT, car.heading, heading, size);
 }

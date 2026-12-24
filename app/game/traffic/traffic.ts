@@ -2,6 +2,7 @@ import { CAR, CELL, type CellId, type TrafficCar } from "../contracts";
 import { runtime, whereabouts } from "../state";
 import { onRestoreStreet } from "../destruction/restore";
 import { worldClock } from "../multiplayer/world";
+import { Amber, Green, Out, Red, type SignalSource } from "./signals";
 import { syncTraffic } from "./sync";
 import { cells, groundHeight, useCells } from "../world/cells";
 import { type Network, Yield } from "./network";
@@ -52,10 +53,6 @@ const AMBER = 3;
 const CLEARING = 2;
 /** Red for cars at a signal that only protects a zebra. */
 const WALK = 14;
-const PHASES = ["green", "amber", "red", "off"] as const;
-const Red = 2;
-/** Out of work: whoever comes gives way as if there were no signal. */
-const Out = 3;
 
 const COMFORT = 1.9;
 const HARDEST = 8.5;
@@ -123,7 +120,7 @@ export class Simulation {
   net: Network | null = null;
   phases = new Uint8Array(0);
   /** Signals that have been knocked down, by their index in their cell, and the groups they put out of work. */
-  private readonly fallen = new Map<CellId, Set<number>>();
+  readonly fallen = new Map<CellId, Set<number>>();
   private dark = new Uint8Array(0);
   private amberLeft = new Float32Array(0);
   private readonly cars: TrafficCar[] = [];
@@ -395,14 +392,6 @@ export class Simulation {
     }
   }
 
-  /** What a signal shows. Those left standing beside a fallen one flash amber. */
-  shows(cell: CellId, index: number): (typeof PHASES)[number] {
-    const first = this.net?.signalsOf.get(cell);
-    const phase = first === undefined ? Red : this.phases[first + index]!;
-    if (phase !== Out) return PHASES[phase]!;
-    return this.fallen.get(cell)?.has(index) || worldClock() % 1000 > 500 ? "off" : "amber";
-  }
-
   private updateSignals({ signalGroup, signalPhase, groupPhases, groupStart }: Network) {
     const clock = worldClock() / 1000;
     for (let i = 0; i < signalGroup.length; i++) {
@@ -411,7 +400,7 @@ export class Simulation {
       const share = GREEN + AMBER + CLEARING;
       const cycle = phases > 1 ? phases * share : share + WALK;
       const t = (clock + groupStart[group]! + (phases - signalPhase[i]!) * share) % cycle;
-      this.phases[i] = this.dark[group] ? Out : t < GREEN ? 0 : t < GREEN + AMBER ? 1 : Red;
+      this.phases[i] = this.dark[group] ? Out : t < GREEN ? Green : t < GREEN + AMBER ? Amber : Red;
       this.amberLeft[i] = GREEN + AMBER - t;
     }
   }
@@ -561,7 +550,8 @@ export class Simulation {
     const last = net.count[id]! - 1;
     let best = Infinity;
     let at = 0;
-    for (let k = Math.max(0, Math.floor(from / step)); k <= Math.min(last, Math.ceil(to / step)); k++) {
+    const end = Math.min(last, Math.ceil(to / step));
+    for (let k = Math.max(0, Math.floor(from / step)); k <= end; k++) {
       const d = (net.x[first + k]! - x) ** 2 + (net.z[first + k]! - z) ** 2;
       if (d < best) {
         best = d;
@@ -818,7 +808,6 @@ export class Simulation {
         const reach = this.or[o]! + REACH;
         const rx = this.ox[o]! - this.px;
         const rz = this.oz[o]! - this.pz;
-        const along = this.ovx[o]! * this.dx + this.ovz[o]! * this.dz;
         if (rx * rx + rz * rz < reach * reach) {
           // Whoever touches the tail or the side is not in the way.
           if ((this.ox[o]! - c.x) * fx + (this.oz[o]! - c.z) * fz < 1.5) continue;
@@ -829,13 +818,19 @@ export class Simulation {
           }
           // Coming to a stop close behind it would leave no way round.
           const rest = down && this.swing[i] === 0 ? STEERING_ROOM : 1.6;
+          const along = this.ovx[o]! * this.dx + this.ovz[o]! * this.dz;
           this.follow(i, d + 0.3, Math.max(0, along), rest, 1);
           return;
         }
-        const speed = Math.hypot(this.ovx[o]!, this.ovz[o]!);
-        if (speed < 0.8 || Math.abs(along) > speed * 0.8) continue;
-        const mx = rx + this.ovx[o]! * arrival;
-        const mz = rz + this.ovz[o]! * arrival;
+        const vx = this.ovx[o]!;
+        const vz = this.ovz[o]!;
+        if (vx === 0 && vz === 0) continue;
+        const speed = Math.hypot(vx, vz);
+        if (speed < 0.8) continue;
+        const along = vx * this.dx + vz * this.dz;
+        if (Math.abs(along) > speed * 0.8) continue;
+        const mx = rx + vx * arrival;
+        const mz = rz + vz * arrival;
         if (mx * mx + mz * mz < reach * reach && d > 0.5) {
           this.follow(i, d, 0, 1, 0.2);
           return;
@@ -1624,10 +1619,7 @@ export function createTraffic(seed = 1859): Traffic {
   };
 }
 
-/** What a signal shows right now: the one at this index of `streets.signals` of a cell. */
-export function signalPhase(cell: CellId, index: number): (typeof PHASES)[number] {
-  return current?.shows(cell, index) ?? "red";
-}
+export const trafficSignals = (): SignalSource | null => current;
 
 /** Tells traffic that a signal has been knocked down, or stands again. A cell that comes back starts whole. */
 export function breakSignal(cell: CellId, index: number, broken: boolean): void {

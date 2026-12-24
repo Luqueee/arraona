@@ -126,7 +126,10 @@ export class TrafficBodies {
       const slot = this.slots[i]!;
       const car = this.cars[i]!;
       if (slot.mode !== "free") continue;
-      const { at, turn, velocity: v } = this.readBody(slot);
+      const { at, turn, velocity: v } = this;
+      slot.body.translation(at);
+      slot.body.rotation(turn);
+      slot.body.linvel(v);
       car.x = at.x;
       car.z = at.z;
       car.heading = 2 * Math.atan2(turn.y, turn.w);
@@ -279,17 +282,10 @@ export class TrafficBodies {
   /** Tyre drag of a car whose driver is standing on the brakes. An untouched one just keeps rolling. */
   private brake(dt: number, slot: TrafficSlot, car: TrafficCar) {
     if (!slot.struck) return;
-    const { body, velocity: v } = this.readBody(slot);
+    const { body } = slot;
+    const v = this.velocity;
+    body.linvel(v);
     dragWheels(v, car.heading, slot.shoved ? SHOVED : 1, dt);
     body.setLinvel(v, true);
-  }
-
-  private readBody(slot: TrafficSlot) {
-    const { at, turn, velocity } = this;
-    const { body } = slot;
-    body.translation(at);
-    body.rotation(turn);
-    body.linvel(velocity);
-    return { body, at, turn, velocity };
   }
 }

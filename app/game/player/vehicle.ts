@@ -126,6 +126,7 @@ interface Corner {
   hub: Vec;
   /** Share of the engine's torque. */
   share: number;
+  inertia: number;
   spring: number;
   bump: number;
   rebound: number;
@@ -323,6 +324,7 @@ export class Vehicle {
           tyre: new Tyre(tyreSpec(spec, axle)),
           hub: vec((side * size.track) / 2, size.wheelRadius, ((front ? -1 : 1) * size.wheelbase) / 2),
           share: (front ? frontDrive : 1 - frontDrive) / 2,
+          inertia: WHEEL_INERTIA,
           spring,
           bump: critical * suspension.bump,
           rebound: critical * suspension.rebound,
@@ -603,8 +605,11 @@ export class Vehicle {
     // The handbrake needs the clutch pressed, or it would stall the engine.
     const pressed = handbrake || this.held;
     drivetrain.control(dt, throttle, driven, rolling, this.steer, Math.abs(this.slide) > 0.17 || handbrake, pressed, allowed);
-    for (const { share } of corners) {
-      if (share > 0) this.yielding += (share * share) / (WHEEL_INERTIA + drivetrain.inertia * share);
+    // The gear ratio stays fixed through all wheel substeps.
+    for (const corner of corners) {
+      const { share } = corner;
+      corner.inertia = WHEEL_INERTIA + drivetrain.inertia * share;
+      if (share > 0) this.yielding += (share * share) / corner.inertia;
     }
   }
 
@@ -769,7 +774,7 @@ export class Vehicle {
         torque.y += reach.z * px - reach.x * pz + arm.z * qx - arm.x * qz;
         torque.z += reach.x * py - reach.y * px + arm.x * qy - arm.y * qx;
 
-        wheel.omega -= (along * corner.radius * h) / (WHEEL_INERTIA + drivetrain.inertia * corner.share);
+        wheel.omega -= (along * corner.radius * h) / corner.inertia;
         driven += corner.share * wheel.omega;
       }
 
@@ -778,7 +783,7 @@ export class Vehicle {
         const left = corners[axle]!;
         const other = corners[axle + 1]!;
         if (left.share === 0) continue;
-        const own = WHEEL_INERTIA + drivetrain.inertia * left.share;
+        const own = left.inertia;
         const half = pushed * left.share;
         // The differential passes torque to the slower wheel, in proportion to what goes through it.
         const most = Math.abs(2 * half) * biased;
@@ -800,8 +805,7 @@ export class Vehicle {
         } else corner.pressure = 1;
         if (handbrake && axle === 1) pressing += brakes.handbrake * 0.5;
         pressing += wheel.load * wheel.surface.drag;
-        const own = WHEEL_INERTIA + drivetrain.inertia * corner.share;
-        wheel.omega = approach(wheel.omega, 0, (pressing * corner.radius * h) / own);
+        wheel.omega = approach(wheel.omega, 0, (pressing * corner.radius * h) / corner.inertia);
         wheel.spin += wheel.omega * h;
       }
 
