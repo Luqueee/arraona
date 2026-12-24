@@ -13,6 +13,7 @@ import {
   SightMask,
 } from "@arraona/traffic";
 import { syncTraffic } from "./sync";
+import { PAINTS } from "./paints";
 import { cells, groundHeight, useCells } from "~/shared/world";
 import type { Order } from "./worker";
 
@@ -109,23 +110,6 @@ const QUEUE = 4;
 const RING_OUT = 2.4;
 const RING_LAST = 4.2;
 
-const PAINTS = [
-  "#e9eae8",
-  "#e9eae8",
-  "#dfe0de",
-  "#8b9094",
-  "#a9adb0",
-  "#5d6266",
-  "#17191b",
-  "#24272a",
-  "#1f3a5f",
-  "#2c4f7c",
-  "#7a1c1a",
-  "#a3211c",
-  "#5c6b55",
-  "#b9a98a",
-];
-
 const wrap = (a: number) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 export class Simulation {
@@ -208,6 +192,7 @@ export class Simulation {
 
   /** The player has moved to another place and the streets there are still empty. */
   private deserted = false;
+  private pendingTakeover = false;
   private jumped = false;
   private clock = 0;
   private tick = 0;
@@ -307,7 +292,8 @@ export class Simulation {
     this.darken(net);
     this.updateSignals(net);
     if (first) {
-      this.deserted = true;
+      if (this.pendingTakeover) this.takeOver();
+      else this.deserted = true;
       return;
     }
     const now = (id: number) => (id < 0 ? -1 : net.carried[id]!);
@@ -328,6 +314,7 @@ export class Simulation {
   }
 
   followTraffic(cars: readonly TrafficCar[], elapsed: number) {
+    this.pendingTakeover = false;
     if (this.net) this.updateSignals(this.net);
     for (let i = 0; i < POOL; i++) {
       if (this.state[i] === Held) continue;
@@ -342,7 +329,11 @@ export class Simulation {
 
   /** Restore lane ownership after following another player's traffic. */
   takeOver() {
-    if (!this.net) return;
+    if (!this.net) {
+      this.pendingTakeover = true;
+      return;
+    }
+    this.pendingTakeover = false;
     for (let i = 0; i < POOL; i++) {
       const c = this.cars[i]!;
       if (!c.active) {

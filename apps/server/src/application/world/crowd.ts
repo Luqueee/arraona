@@ -9,19 +9,24 @@ const distance = (a: CrowdState, b: CrowdState) =>
 /** Nearby clients share the first live simulation of each resident. Distant crowds remain independent. */
 export function registerCrowd(hub: WorldHub) {
   const states = new Map<string, { sender: string; state: CrowdState; at: number }>();
+  const sources = new Map<string, { sender: string; at: number }>();
   const prune = (now: number) => {
     for (const [key, entry] of states) if (now - entry.at > LEASE) states.delete(key);
+    for (const [source, entry] of sources) if (now - entry.at > LEASE) sources.delete(source);
   };
   hub.on("crowd:state", (sender, data) => {
     const now = Date.now();
     prune(now);
     residents: for (const state of data) {
       if (!hub.near(sender, state.position[0], state.position[2], 100)) continue;
+      const source = sources.get(state.source);
+      if (source && source.sender !== sender) continue;
       const key = `${sender}:${state.id}`;
       for (const entry of states.values()) {
         if (entry.sender !== sender && entry.state.id === state.id && distance(entry.state, state) < 120 ** 2)
           continue residents;
       }
+      sources.set(state.source, { sender, at: now });
       states.set(key, { sender, state, at: now });
       hub.nearby("crowd:state", state, state.position[0], state.position[2]);
     }

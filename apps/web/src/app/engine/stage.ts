@@ -44,6 +44,7 @@ export function setStreet(next: Street | null) {
   street = next;
   if (!next) return;
   next.effects = effects;
+  next.syncSignals();
   next.view = view;
   for (const id of shown) next.dress(id);
 }

@@ -6,7 +6,8 @@ import { GROUPS, type GroundHeight, type Rapier } from "@arraona/physics";
 import { emitHit, hit, setSide } from "../collisions";
 import type { HitMaterial, Striker } from "../collisions";
 import type { StaticWorld } from "../collisions";
-import { KINDS, STUMP, TREES, allPieces, treeMass, treeSize, trunkHold, trunkRadius } from "./damage-kinds";
+import { STUMP, TREES, allPieces, treeMass, treeSize, trunkHold, trunkRadius } from "./damage-kinds";
+import { PER_SIDE, TREE, indexTiles, kindOf } from "./damage-tiles";
 import type { Bit, Fragment, PieceKind, PropKind } from "./damage-kinds";
 import { useDamage } from "./restore";
 import { damageInCell, onSharedDamage, shareDamage } from "../multiplayer";
@@ -46,7 +47,6 @@ const HELD = 2;
 const TUMBLES = 100;
 /** Nothing stays in front of a car for long: it slips off to the side it was hit on, m/s and per m/s of the car. */
 const SLIP = [1.1, 0.13] as const;
-const PER_SIDE = (2 * HALF) / TILE;
 const NO_COLLISION = 0;
 
 /** What the street looks like. Slots number the pieces. All in map coordinates. */
@@ -121,31 +121,11 @@ interface Slot {
   piece: number;
 }
 
-const TREE = PROP_KINDS.indexOf("tree");
 const ANY = [...allPieces()][0]!;
 const LEAKS = 6;
 /** Bursts of drops, seconds apart, and how many each time. */
 const SPURT = 0.03;
 const DROPS = 16;
-
-function indexTiles({ kinds, places }: CellPhysics["props"]): Pick<Cell, "order" | "starts"> {
-  const starts = new Uint32Array(PER_SIDE * PER_SIDE + 1);
-  const tileOf = (i: number) => {
-    const column = Math.floor((places[i * PLACE_SIZE]! + HALF) / TILE);
-    const row = Math.floor((places[i * PLACE_SIZE + 2]! + HALF) / TILE);
-    return Math.min(PER_SIDE - 1, Math.max(0, row)) * PER_SIDE + Math.min(PER_SIDE - 1, Math.max(0, column));
-  };
-  const counts = (i: number) => kinds[i] === TREE || kindOf(kinds[i]!) !== undefined;
-  for (let i = 0; i < kinds.length; i++) if (counts(i)) starts[tileOf(i) + 1]!++;
-  for (let t = 0; t < PER_SIDE * PER_SIDE; t++) starts[t + 1]! += starts[t]!;
-  const order = new Uint16Array(starts.at(-1)!);
-  const next = starts.slice();
-  for (let i = 0; i < kinds.length; i++) if (counts(i)) order[next[tileOf(i)]!++] = i;
-  return { order, starts };
-}
-
-const TABLE = PROP_KINDS.map((name) => (name === "tree" ? undefined : KINDS[name]));
-const kindOf = (kind: number): PropKind | undefined => TABLE[kind];
 
 /**
  * Street furniture and trees that give way. They are part of the static world until a car is about to hit them hard
@@ -330,6 +310,17 @@ export class Street {
     cell.stage.fill(0);
     cell.wear.fill(0);
     cell.touched.fill(-1);
+  }
+
+  /** Restore signal failures even when their cells have not yet appeared on screen. */
+  syncSignals() {
+    if (!this.effects) return;
+    for (const [id, cell] of this.cells) {
+      for (let i = 0; i < cell.stage.length; i++) {
+        if (cell.stage[i]! >= 2 && PROP_KINDS[cell.props.kinds[i]!] === "signal")
+          this.effects.signal(id, cell.props.variants[i]!);
+      }
+    }
   }
 
   /** Shows the state of a cell that has just appeared on the screen: it can be driven through before it is seen. */

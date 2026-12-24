@@ -186,7 +186,10 @@ export class CityClient {
         };
         this.nearby.set(id, peer);
         changed = true;
-      } else advanceMotion(peer, values, now);
+      } else {
+        const previous = peer.after;
+        if (values.some((value, i) => value !== previous[i])) advanceMotion(peer, values, now);
+      }
       peer.sequence = sequence;
       peer.car.paint = paint;
     }

@@ -20,7 +20,7 @@ test("adapts to jitter within a bounded delay and recovers on steady packets", (
   for (let i = 0; i < 20; i++) {
     now += i % 2 ? INTERVAL * 2 : 1;
     advanceMotion(motion, pose(2 + i * 0.1), now);
-    expect(motion.duration).toBeLessThanOrEqual(INTERVAL * 2);
+    expect(motion.duration).toBeLessThanOrEqual(250);
   }
   const jitter = motion.jitter;
   for (let i = 0; i < 30; i++) {
@@ -28,6 +28,13 @@ test("adapts to jitter within a bounded delay and recovers on steady packets", (
     advanceMotion(motion, pose(4 + i * 0.1), now);
   }
   expect(motion.jitter).toBeLessThan(jitter / 100);
+});
+
+test("interpolates reduced-rate motion over its observed cadence", () => {
+  const motion = sample();
+  advanceMotion(motion, pose(2), 200);
+  expect(motion.duration).toBeGreaterThanOrEqual(200);
+  expect(motion.duration).toBeLessThanOrEqual(250);
 });
 
 test("early packets preserve the rendered position, wheel values and quaternion", () => {

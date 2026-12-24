@@ -54,7 +54,7 @@ export function advanceMotion(sample: MotionSample, next: number[], now: number)
   if (elapsed <= 300 && distanceSquared <= 144) {
     // Smooth packet-spacing variation, bounded to avoid accumulating excessive latency.
     sample.jitter += (Math.abs(elapsed - INTERVAL) - sample.jitter) * 0.2;
-    sample.duration = Math.min(INTERVAL * 2, INTERVAL + sample.jitter * 2);
+    sample.duration = Math.min(250, Math.max(INTERVAL, elapsed) + sample.jitter * 0.25);
   }
   sample.after = next;
   sample.received = now;

@@ -2,7 +2,7 @@ import type { Client, Room } from "../ports/room";
 import type { Movement } from "../ports/movement";
 import type { Drivers, Ranking } from "../ports/drivers";
 import type { DamageLog } from "../ports/damage-log";
-import { type Driver, groupCars, nearbyCars } from "../domain/visibility";
+import { type Driver, groupCars, nearbyCars, NearbyCadence } from "../domain/visibility";
 import { canRelocate, placeDriver } from "../domain/spawn";
 import type { Placed, EventsFile } from "@arraona/shared";
 import { CarsEncoder, clock, incoming, motion, RANGE, type Marker, type Motion } from "@arraona/protocol";
@@ -34,6 +34,7 @@ export class City {
   private tickCost = 0;
   private readonly viewingCars = new Set<string>();
   private readonly binaryCars = new Map<string, CarsEncoder>();
+  private readonly cadence = new Map<string, NearbyCadence>();
   private readonly sentAt = new Map<string, number>();
   private social!: ReturnType<typeof registerSocial>;
 
@@ -83,7 +84,10 @@ export class City {
       if (stamp.success && this.tickInterval > 0) client.send("probe", [stamp.data, this.tickInterval, this.tickCost]);
     });
     room.onMessage("cars-binary", (client, raw) => {
-      if (raw === 1) this.binaryCars.set(client.sessionId, new CarsEncoder());
+      if (raw === 1) {
+        this.binaryCars.set(client.sessionId, new CarsEncoder());
+        this.cadence.delete(client.sessionId);
+      }
     });
     room.onMessage("motion", (client, raw) => this.submit(client, raw, false, bays));
     room.onMessage("relocate", (client, raw) => this.submit(client, raw, true, bays));
@@ -138,6 +142,7 @@ export class City {
   }
   onDrop(client: Client) {
     this.binaryCars.delete(client.sessionId);
+    this.cadence.delete(client.sessionId);
     this.social.drop(client.sessionId);
   }
   onReconnect(client: Client) {
@@ -159,6 +164,7 @@ export class City {
     this.drivers.delete(client.sessionId);
     this.viewingCars.delete(client.sessionId);
     this.binaryCars.delete(client.sessionId);
+    this.cadence.delete(client.sessionId);
     this.sentAt.delete(client.sessionId);
   }
   onDispose() {
@@ -169,10 +175,12 @@ export class City {
     }
   }
 
-  private sendCars(client: Client, visible: ReturnType<typeof nearbyCars>) {
+  private sendCars(client: Client, visible: ReturnType<typeof nearbyCars>, viewer: Driver, now: number) {
     const encoder = this.binaryCars.get(client.sessionId);
-    if (encoder) client.send("cars-bin", encoder.encode(visible));
-    else client.send("cars", visible);
+    if (!encoder) return client.send("cars", visible);
+    let cadence = this.cadence.get(client.sessionId);
+    if (!cadence) this.cadence.set(client.sessionId, (cadence = new NearbyCadence()));
+    client.send("cars-bin", encoder.encode(cadence.select(visible, viewer, now)));
   }
 
   publishCars() {
@@ -213,7 +221,7 @@ export class City {
       // Send one empty snapshot to remove the last remote collider, then stay silent.
       if (visible.length) this.viewingCars.add(c.sessionId);
       else if (!this.viewingCars.delete(c.sessionId)) continue;
-      this.sendCars(c, visible);
+      this.sendCars(c, visible, p, now);
     }
     this.tickCost = performance.now() - now;
   }
