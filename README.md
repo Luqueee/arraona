@@ -25,6 +25,12 @@ Append `?pista` to the URL printed by Vite, for example `http://localhost:5173/?
 
 In **Coche**, search by make or model. Filtering keeps your current selection. Press Escape to clear the search, then again to close the garage.
 
+## Public vehicle catalog
+
+Arraona may consider noncommercial licenses for its noncommercial website. Public access alone does not disqualify a model. Before publishing, verify the source of the mesh and textures, including any donor assets, and record the author, source link, license version and changes in the car credits. Check that the license covers adaptation and redistribution in a web game. Keep unverified assets local.
+
+For [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), credit the creator, link the license, identify the changes and distribute the adapted model under the same license without additional restrictions. Review these assets before monetizing the site or reusing them in a commercial build.
+
 ## Existing websites deployment
 
 Run `bun run deploy` from the checkout with the two authorized Toyota mods and the `websites` SSH alias. Requires Bash, rsync, shasum and curl. It checks and builds the client, stages and verifies the bundles and both Toyota models, then publishes them on the existing Nginx installation. It leaves the city server, world, database and shared static models alone. The previous page stays in the printed release directory.
@@ -33,7 +39,7 @@ The public garage is available at `https://arraona.luqueee.dev/?pista`. For dire
 
 ## Local Toyota Supra RZ (1997)
 
-For the [OUTPISTON model](https://sketchfab.com/3d-models/1997-toyota-supra-rz-d6ed1376d91e4fd3b8e6fc061065c44f), put your own `source/1997 Toyota Supra RZ.glb` in `data/cache/supra/source.glb`. Run `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/blender/driving/japan/driving-toyota-supra-rz.py` and open `/?pista` with `bun run play`. The importer adds the car to **Coche** without replacing other cars. The model and generated assets are for private noncommercial use only. Keep them and the local catalog out of deployments.
+For the [OUTPISTON model](https://sketchfab.com/3d-models/1997-toyota-supra-rz-d6ed1376d91e4fd3b8e6fc061065c44f), put your own `source/1997 Toyota Supra RZ.glb` in `data/cache/supra/source.glb`. Run `blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P tools/blender/driving/japan/driving-toyota-supra-rz.py` and open `/?pista` with `bun run play`. The importer adds the car to **Coche** without replacing other cars. OUTPISTON lists the model under CC BY-NC-SA 4.0. Keep the imported assets local pending verification of the mesh and texture origins.
 
 ## Local KN5 cars
 
