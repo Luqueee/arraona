@@ -45,6 +45,7 @@ function monitor() {
 try {
   let finish: ReturnType<typeof monitor> | undefined;
   const clients = Bun.spawn([process.execPath, `${import.meta.dir}/clients.ts`, String(duration)], {
+    env: { ...process.env, BUN_JSC_logGC: process.env.ARRAONA_CLIENT_GC ?? "false" },
     stdout: "inherit",
     stderr: "inherit",
     ipc(message) {

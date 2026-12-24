@@ -53,7 +53,7 @@ export class PeerBodies {
             .setTranslation(0, size.height / 2 + 0.06, 0)
             .setFriction(0.05)
             .setFrictionCombineRule(this.R.CoefficientCombineRule.Min)
-            .setRestitution(0.12)
+            .setRestitution(0)
             // Traffic membership lets the local car and pedestrian meet it; do not affect city traffic or ground.
             .setCollisionGroups(((GROUPS.traffic & 0xffff0000) | (GROUPS.car >>> 16) | (GROUPS.person >>> 16)) >>> 0),
           body,

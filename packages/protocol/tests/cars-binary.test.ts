@@ -33,6 +33,21 @@ test("quantized deltas preserve membership, metadata and changed fields", () => 
   expect(decoder.decode(encoder.encode(snapshot))![0]![0]).toBe("peer");
 });
 
+test("replacing a peer at constant occupancy forgets its previous delta baseline", () => {
+  const encoder = new CarsEncoder();
+  const decoder = new CarsDecoder();
+  const frame = sample();
+  const first = decoder.decode(encoder.encode(frame))!;
+  frame[0]![0] = "second";
+  expect(decoder.decode(encoder.encode(frame))![0]![0]).toBe("second");
+  frame[0]![0] = "peer";
+  frame[0]![1][3][21] = -0.5;
+  const last = decoder.decode(encoder.encode(frame))!;
+  expect(last[0]![1][3][21]).toBe(-0.5);
+  expect(first[0]![1][3][21]).toBe(0);
+  expect(decoder.decode(encoder.encode([frame[0]!, frame[0]!]))).toBeUndefined();
+});
+
 test("invalid, truncated and out-of-order packets reset the decoder", () => {
   const encoder = new CarsEncoder();
   const decoder = new CarsDecoder();

@@ -56,7 +56,7 @@ export class Authority {
           .setTranslation(0, size.height / 2, 0)
           .setMass(size.mass)
           .setFriction(0.1)
-          .setRestitution(0.12),
+          .setRestitution(0),
         body,
       );
       // A new connection may join an already moving vehicle. Never let the
@@ -83,28 +83,46 @@ export class Authority {
     driver.speed = Math.min(limit, Math.abs(v[7]) + 12, distance / Math.max(elapsed, STEP) + 12);
   }
 
-  step(publish: (id: string, motion: Motion, correction?: Correction) => void) {
-    for (const driver of this.drivers.values()) {
-      const { body, pending } = driver;
-      const v = (pending ?? driver.motion)[3];
-      body.setRotation({ x: v[3], y: v[4], z: v[5], w: v[6] }, true);
-      if (!pending) {
-        body.setLinvel(ZERO, true);
-        continue;
-      }
-      const p = body.translation();
-      const x = v[0] - p.x,
-        y = v[1] - p.y,
-        z = v[2] - p.z;
-      const distance = Math.hypot(x, y, z);
-      // A delayed packet can spend accumulated credit, but must not turn it
-      // into an arbitrarily large one-tick impulse against another vehicle.
-      const scale = distance > MAX_SPEED * STEP ? (MAX_SPEED * STEP) / distance : 1;
-      driver.budget = Math.max(0, driver.budget - distance * scale);
-      body.setLinvel({ x: (x * scale) / STEP, y: (y * scale) / STEP, z: (z * scale) / STEP }, true);
+  private drive(driver: Driver) {
+    const { body, pending } = driver;
+    const v = (pending ?? driver.motion)[3];
+    body.setRotation({ x: v[3], y: v[4], z: v[5], w: v[6] }, true);
+    if (!pending) {
+      body.setLinvel(ZERO, true);
+      return;
+    }
+    const p = body.translation();
+    const x = v[0] - p.x,
+      y = v[1] - p.y,
+      z = v[2] - p.z;
+    const distance = Math.hypot(x, y, z);
+    // A delayed position covers several ticks. Catch up at the reported
+    // driving speed, not the global maximum, to avoid injecting a huge
+    // collision impulse when that distance is applied in a single step.
+    const speed = Math.min(MAX_SPEED, Math.abs(v[7]) + 3);
+    const scale = distance > speed * STEP ? (speed * STEP) / distance : 1;
+    driver.budget = Math.max(0, driver.budget - distance * scale);
+    body.setLinvel({ x: (x * scale) / STEP, y: (y * scale) / STEP, z: (z * scale) / STEP }, true);
+    if (scale < 1 && scale >= 0.2) {
+      // Drain short bursts over successive steps. Compare Rapier against
+      // this step's target, not the end of the entire delayed movement.
+      const pose = driver.motion[3];
+      pose[0] = p.x + x * scale;
+      pose[1] = p.y + y * scale;
+      pose[2] = p.z + z * scale;
+      for (let i = 3; i < v.length; i++) pose[i] = v[i]!;
+      driver.motion[0] = pending[0];
+      driver.motion[1] = pending[1];
+      driver.motion[2] = pending[2];
+      driver.motion[4] = pending[4];
+    } else {
       driver.motion = pending;
       driver.pending = undefined;
     }
+  }
+
+  step(publish: (id: string, motion: Motion, correction?: Correction) => void) {
+    for (const driver of this.drivers.values()) this.drive(driver);
     this.world.step();
     for (const [id, driver] of this.drivers) {
       const p = driver.body.translation();
@@ -115,6 +133,7 @@ export class Authority {
       v[2] = p.z;
       let correction: Correction | undefined;
       if (driver.rejected || error > 0.035) {
+        driver.pending = undefined;
         // Collision impulses, rather than a client's proposed speed, bound the
         // next movement allowance after a server-resolved impact.
         const velocity = driver.body.linvel();

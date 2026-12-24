@@ -53,6 +53,61 @@ describe("server movement authority", () => {
       authority.dispose();
     }
   });
+});
+
+test("drains five delayed ticks without a false collision correction", () => {
+  const authority = new Authority();
+  try {
+    authority.submit("a", proposal(0), 0);
+    advance(authority);
+    authority.submit("a", proposal(1.25, 5), 250);
+    for (let i = 1; i <= 5; i++) {
+      const result = advance(authority);
+      expect(result.motion[3][0]).toBeCloseTo(Math.min(1.25, i * 0.4), 3);
+      expect(result.correction).toBeUndefined();
+    }
+  } finally {
+    authority.dispose();
+  }
+});
+
+describe("server collision response", () => {
+  test("limits a delayed position to a plausible one-tick velocity", () => {
+    const authority = new Authority();
+    try {
+      authority.submit("a", proposal(0), 0);
+      advance(authority);
+      authority.submit("a", proposal(4, 5), 500);
+      const result = advance(authority);
+      expect(result.motion[3][0]).toBeLessThanOrEqual(0.41);
+      expect(result.correction).toBeDefined();
+    } finally {
+      authority.dispose();
+    }
+  });
+
+  test("resolves a real car impact without an artificial bounce", () => {
+    const authority = new Authority();
+    try {
+      authority.submit("a", proposal(-2), 0);
+      authority.submit("b", proposal(0), 0);
+      authority.step(() => {});
+      authority.submit("a", proposal(-1.5, 10), 50);
+      authority.step(() => {});
+      authority.submit("a", proposal(-1, 10), 100);
+      const results = new Map<string, { motion: Motion; correction?: Correction }>();
+      authority.step((id, value, correction) => results.set(id, { motion: value, correction }));
+      const a = results.get("a")!;
+      const b = results.get("b")!;
+      expect(a.correction).toBeDefined();
+      expect(b.correction).toBeDefined();
+      expect(a.motion[3][0]).toBeLessThan(b.motion[3][0]);
+      expect(a.correction![3]).toBeGreaterThanOrEqual(-0.1);
+      expect(b.correction![3]).toBeGreaterThan(0);
+    } finally {
+      authority.dispose();
+    }
+  });
 
   test("requires both published and requested speed to be stationary for relocation", () => {
     const driver = { x: 0, z: 0, motion: proposal(0, 20) };

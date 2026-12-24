@@ -1,0 +1,15 @@
+**
+!package.json
+!bun.lock
+!patches/
+!patches/**
+!apps/
+!apps/*/
+!apps/*/package.json
+!apps/server/src/
+!apps/server/src/**
+!packages/
+!packages/*/
+!packages/*/package.json
+!packages/*/src/
+!packages/*/src/**

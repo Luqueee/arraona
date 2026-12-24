@@ -27,16 +27,49 @@ async function parking(root: string) {
   return bays;
 }
 
-export async function serveCity(root: string, port = CITY_PORT) {
-  const [bays] = await Promise.all([parking(root), RAPIER.init()]);
+function cityTransport() {
+  const allowedOrigins = new Set(
+    (process.env.ARRAONA_ORIGINS ?? "")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+  );
+  let ready = false;
   const transport = new BunWebSockets({
     maxPayloadLength: 16384,
     beforeUpgrade: (_, context) => {
       const origin = context.headers.get("origin");
-      if (origin && !/^https?:\/\/localhost(:\d+)?$/.test(origin))
+      if (origin && !/^https?:\/\/localhost(:\d+)?$/.test(origin) && !allowedOrigins.has(origin))
         return new Response("Invalid origin", { status: 403 });
     },
   });
+  const app = transport.getExpressApp();
+  app.get("/health", (_request, response) => {
+    response.status(ready ? 200 : 503).json({ ready });
+  });
+  app.get("/metrics", (_request, response) => {
+    const room = matchMaker.getLocalRoomById(CITY);
+    response
+      .type("text/plain")
+      .send(
+        `# HELP arraona_ready Whether the city is ready to accept players.\n` +
+          `# TYPE arraona_ready gauge\narraona_ready ${Number(ready)}\n` +
+          `# HELP arraona_players Connected players in the city.\n` +
+          `# TYPE arraona_players gauge\narraona_players ${room?.clients.length ?? 0}\n`,
+      );
+  });
+  return {
+    transport,
+    markReady: () => {
+      ready = true;
+    },
+  };
+}
+
+export async function serveCity(root: string, port = CITY_PORT) {
+  const [bays] = await Promise.all([parking(root), RAPIER.init()]);
+  const hostname = process.env.ARRAONA_HOST ?? "localhost";
+  const { transport, markReady } = cityTransport();
   const server = new Server({ transport, greet: false });
   matchMaker.controller.exposedMethods = ["joinById", "reconnect"];
   const { events }: EventsFile = await Bun.file(`${root}/world/events.json`).json();
@@ -73,10 +106,11 @@ export async function serveCity(root: string, port = CITY_PORT) {
       }
     }),
   );
-  await server.listen(port, "localhost");
+  await server.listen(port, hostname);
   await matchMaker.createRoom(CITY, {});
-  consola.withTag("city").success(`Sabadell listening on ws://localhost:${port}`);
+  markReady();
+  consola.withTag("city").success(`Sabadell listening on ws://${hostname}:${port}`);
   return server;
 }
 
-if (import.meta.main) await serveCity(process.argv[2] ?? "public");
+if (import.meta.main) await serveCity(process.argv[2] ?? "public", Number(process.env.PORT ?? CITY_PORT));

@@ -7,6 +7,8 @@ const log = consola.withTag("stress");
 const drivers: ReturnType<typeof attach>[] = [];
 const cadence = new Cadence();
 const recent = new Cadence();
+const clientLag = new Cadence();
+const decodeCost = new Cadence();
 const recovery: number[] = [];
 const delays = [0, 50, 100, 200];
 let drops = 0;
@@ -59,10 +61,12 @@ function attach(room: Room, index: number) {
     state.origin = pose[2] - (pose[6] ?? state.sent) * 0.005;
   });
   room.onMessage("cars-bin", (raw: Uint8Array) => {
+    const start = performance.now();
     const cars = decoder.decode(raw);
     if (!measuring) return;
     if (cars?.length !== CAPACITY - 1) invalid++;
     const now = performance.now();
+    decodeCost.record(now - start);
     if (state.resumed && droppedAt) {
       recovery.push(now - droppedAt);
       droppedAt = 0;
@@ -125,6 +129,8 @@ function send(driver: ReturnType<typeof attach>, elapsed: number, tick: number) 
 }
 
 function report(seconds: number) {
+  log.info(`SDK timer lag · ${clientLag.summary()}`);
+  log.info(`Snapshot decode · ${decodeCost.summary()}`);
   const missing = drivers.filter((d) => !d.online || !d.frames || !d.maps || (d.index % 10 === 0 && !d.resumed));
   log.info(
     `${recovery.length} sessions resumed · slowest first snapshot ${Math.max(...recovery).toFixed(1)} ms · ${corrections} corrections · ${invalid} invalid snapshots`,
@@ -147,6 +153,7 @@ try {
   timer = setInterval(() => {
     // Don't turn a stalled client event loop into a teleport across the map.
     const now = performance.now();
+    if (measuring) clientLag.record(Math.max(0, now - previous - INTERVAL));
     elapsed += Math.min(now - previous, INTERVAL * 5);
     previous = now;
     for (const driver of drivers) send(driver, elapsed, tick);

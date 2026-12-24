@@ -39,7 +39,7 @@ export class Reconciliation {
       body.setLinvel(this.target.set(vx, vy, vz), true);
     }
     const squared = this.residual.lengthSq();
-    const blend = squared >= 1 || squared < 0.000001 ? 1 : 1 - Math.exp(-dt / 45);
+    const blend = squared < 0.000001 ? 1 : 1 - Math.exp(-Math.max(0, dt) / 45);
     body.setTranslation(this.target.copy(position).addScaledVector(this.residual, blend), true);
     this.residual.multiplyScalar(1 - blend);
   }
