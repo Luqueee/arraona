@@ -642,6 +642,11 @@ def paint_shrubs(rng):
 # ------------------------------------------------------------------ signs and print
 
 
+def bus_stops():
+    with open(os.path.join(ROOT, "tools/world/data/tus-stops.json")) as source:
+        return [dict(ref="", name="Autobús", lines=[]), *json.load(source)]
+
+
 def paint_signs():
     f = Flat()
     white, red, blue, black = "#e9e9e4", "#b3121d", "#0b4a94", "#141414"
@@ -717,6 +722,9 @@ def paint_print():
         for j, name in enumerate((tags["from"], tags["to"])):
             f.text(name, .695, y+.013-.026*j, .017, ink, .03, stretch=min(1, 18/len(name)), align="LEFT")
     f.text("Esquema de parades   ·   © OpenStreetMap", .025, .02, .013, ink, .02, align="LEFT")
+    # Static screen face for the two Francesc Macià shelters, separate from printed plates.
+    f.rect(.01, .82, .99, .865, "#172523", .01)
+    f.text("INFORMACIÓ DE SERVEI", .5, .842, .024, "#f5c46b", .02, .0005, stretch=2.4)
     # Central suspended information display, without invented live arrival times.
     f.rect(.01, .87, .99, 1.18, "#e2e8e7", .01)
     f.text("TUS", .16, 1.095, .071, green, .02, .002)
@@ -729,8 +737,7 @@ def paint_print():
     f.text("BUS", 0.18, 1.865, 0.111, "#087a47", 0.13, 0.003)
     f.text("Sabadell", 0.64, 1.865, 0.093, "#263a42", 0.13)
     f.rect(1, 0, 2, 2, "#f9faf7")
-    with open(os.path.join(ROOT, "tools/world/data/tus-stops.json")) as source:
-        labels = [dict(ref="", name="Autobús", lines=[]), *json.load(source)]
+    labels = bus_stops()
     if len(labels) > 4 * 42:
         raise ValueError("Bus stop plates exceed the PRINT atlas")
     for slot, stop in enumerate(labels):
@@ -2070,6 +2077,12 @@ def bus_shelter(m, lod):
         m.box((x, 2.411, -.378), (.027, .218, .046), TRIM, bev)
     m.box((0, 2.29, -.378), (.89, .337, .09), ALLOY, bev)
     label(0, 2.345, -.426, .833, .166, (.01, .44, .49, .585))
+    # Reuse the suspended panel face, selecting its screen by stop reference.
+    for slot, stop in enumerate(bus_stops()):
+        if stop["ref"] in ("13", "49"):
+            m.only = slot + 1
+            label(0, 2.345, -.429, .833, .166, (.005, .41, .495, .4325))
+    m.only = 0
     label(0, 2.20, -.427, .813, .096, (.501, 1-.94/42, .624, 1-.51/42))
     # Double-sided schematic, visible from the street and from the pavement.
     m.box((1.17, 1.595, .541), (1.10, .875, .072), TRIM, bev)

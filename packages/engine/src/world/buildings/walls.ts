@@ -1,5 +1,8 @@
 import type { BuildingPart } from "@arraona/shared";
-import shopFronts from "./shop-fronts.json";
+import { bayCount, compactEntrance, fullHeightGlazing, mappedShops, singleAccess, storeyClearance } from "./frontage";
+import { SIGN_BACKGROUND, AWNING, BLIND, SHOP_FRAME } from "./palette";
+import { canopy, fascia } from "./shop-relief";
+import { surveyedFront, dressFront } from "./shopfronts";
 import type { Kind, Style } from "./style";
 import {
   ATTACHED,
@@ -57,17 +60,6 @@ interface Row {
   height: number;
 }
 
-const SIGN_BACKGROUND = [
-  0x5a3a22, 0x23312a, 0xe8e2d4, 0x2f6b35, 0xc9b037, 0x1d1d1f, 0xf2f4f3, 0x201b22, 0x7b2a22, 0xe9e9e4, 0xf6f8f6,
-  0x8d1f1c, 0x3c1a20, 0xdcd5c5, 0x101418, 0x16302f, 0xe6ece0, 0xf4efe9, 0x1f5f8b, 0xead9a4, 0x214a3b, 0x4a2c1a,
-  0x2a2a28, 0xb2301f, 0xd9eef0, 0x2b1711, 0xf3d36b, 0xefeeec, 0xe36b1e, 0x1e3f8c, 0x0f2433, 0x5b2a86, 0x0f7c93,
-  0xe4e6e8, 0x24406b, 0xf4f8fa, 0xe7f0ea, 0xe9e0d6, 0x1a1a1a, 0xeee6d2, 0x22513f, 0xd8402c, 0xf0ead8, 0xe8f2f4,
-  0x5d7043, 0xc5281f, 0x2c2c2e, 0xf0eee6, 0xffffff, 0x6e4b2a, 0xf1efe9, 0x38506a, 0x23356b, 0x1f1f1d, 0xf5f3ee,
-  0xdfe9ea, 0xeef2f5, 0x2e9bc0, 0xefdcd8, 0x1a2230, 0x27331d, 0x8a3b1d, 0xf3e3e3, 0x3f5a44,
-];
-const AWNING = [0x7c2a22, 0x2f4d3a, 0x2c3f5c, 0xb9a57e, 0x8a6a2f, 0xcfc8b6, 0x4a4a48];
-const BLIND = [0x8f9190, 0x7d807f, 0xa7a59d, 0x5f6a66, 0x6b5a4c, 0x9b9484];
-const SHOP_FRAME = [0x2a2c2d, 0x9ea1a2, 0x4a3324, 0x1f3329, 0x5e1f1b, 0xd9d8d2, 0x34495c];
 const AIRCON = pack(0xd6d5cd, LAYER.plain);
 const AIRCON_FRONT = pack(0xd6d5cd, LAYER.aircon);
 const CABLE = pack(0x33312e, LAYER.plain);
@@ -108,6 +100,26 @@ interface Hole {
   trim: number;
   frame: number;
   shutter: number;
+}
+
+function blockOpening(style: Style, ny: number, width: number, doorHeight?: number): Hole {
+  return {
+    type: OPENING.sliding,
+    nx: 1,
+    ny,
+    width,
+    height: doorHeight ?? 1.2,
+    sill: doorHeight ? 0.05 : 1,
+    reveal: style.reveal,
+    arch: 0,
+    trim: style.trim,
+    frame: style.frame,
+    shutter: style.shutter,
+  };
+}
+
+function plainSlab(kind: Kind, street: boolean) {
+  return !street || kind === "block" || kind === "recent";
 }
 
 export class WallBuilder {
@@ -351,9 +363,10 @@ export class WallBuilder {
       while (this.floorY(k) - ground < 2.7) k++;
       const top = Math.min(this.floorY(k), eaves);
       this.groundFloor(wall, bottom, top);
+      this.surveyed = false;
       y = top;
     }
-    const rows = this.rows(y, 2.45);
+    const rows = this.rows(y, storeyClearance(style));
     if (rows[0]) this.emit(0, L, y, rows[0].y);
     if (rows.length > 0) {
       if (style.kind === "block") this.blockStoreys(wall, rows);
@@ -375,9 +388,13 @@ export class WallBuilder {
     const { style } = this.building;
     const { frame } = wall;
     const L = frame.length;
-    const n = Math.max(1, Math.round((L - 0.3) / style.bay));
+    const n = bayCount(style, L, 0.7, 0.3);
     const cell = L / n;
-    const width = Math.max(0.7, Math.min(style.openW, cell - 0.7));
+    const width = Math.min(style.openW, cell - 0.7);
+    if (width < 0.7) {
+      for (const row of rows) this.emit(0, L, row.y, row.y + row.height);
+      return;
+    }
     const leavesFit = cell - width > width + 0.12;
     const shutterKind = style.shutter >>> 24;
     const shutter =
@@ -421,7 +438,7 @@ export class WallBuilder {
     });
     // String course under the main floor.
     const first = rows[0]!;
-    if (style.trim >>> 24 > 0)
+    if (style.trim >>> 24 > 0 && first.y - 0.24 >= wall.lo)
       this.sink.solid.box(
         frame,
         0,
@@ -444,27 +461,15 @@ export class WallBuilder {
     const ny = Math.max(1, regular.length);
     const height = regular.length ? this.building.floorHeight : first.height;
     const top = first.y + ny * height;
-    const windowHole = (width: number): Hole => ({
-      type: OPENING.sliding,
-      nx: 1,
-      ny,
-      width,
-      height: 1.2,
-      sill: 1,
-      reveal: style.reveal,
-      arch: 0,
-      trim: style.trim,
-      frame: style.frame,
-      shutter: style.shutter,
-    });
-    const doorHole = (width: number): Hole => ({
-      ...windowHole(width),
-      height: Math.min(2.15, height - 0.4),
-      sill: 0.05,
-    });
+    const doorHeight = Math.min(2.15, height - 0.4);
 
-    if (L < 3.4) {
-      this.emit(0, L, first.y, top, windowHole(Math.min(1.5, L - 0.6)));
+    if (style.balcony === "none") {
+      const nx = bayCount(style, L, 0.5);
+      const hole = blockOpening(style, ny, Math.min(style.openW, L / nx - 0.5));
+      hole.nx = nx;
+      this.emit(0, L, first.y, top, hole);
+    } else if (L < 3.4) {
+      this.emit(0, L, first.y, top, blockOpening(style, ny, Math.min(1.5, L - 0.6)));
     } else {
       const units = Math.max(1, Math.round(L / 6.8));
       const unit = L / units;
@@ -482,9 +487,9 @@ export class WallBuilder {
         if (lead + balconyW < unit - 0.01) segments.push([u + lead + balconyW, u + unit, false]);
         for (const [a, b, balcony] of segments) {
           const w = b - a;
-          if (balcony) this.emit(a, b, first.y, top, doorHole(Math.min(w - 0.5, 2.6)));
+          if (balcony) this.emit(a, b, first.y, top, blockOpening(style, ny, Math.min(w - 0.5, 2.6), doorHeight));
           else if (w < 1.5) this.emit(a, b, first.y, top);
-          else this.emit(a, b, first.y, top, windowHole(Math.min(w - 0.7, 1.5)));
+          else this.emit(a, b, first.y, top, blockOpening(style, ny, Math.min(w - 0.7, 1.5)));
         }
         const a = u + lead + 0.1;
         for (let k = 0; k < ny; k++) {
@@ -501,17 +506,9 @@ export class WallBuilder {
     // Exposed slab edges between brick infill.
     if (style.seed % 2 === 0) {
       for (let k = 0; k <= ny; k++) {
-        this.sink.solid.box(
-          frame,
-          0,
-          L,
-          first.y + k * height - 0.28,
-          first.y + k * height,
-          0,
-          0.03,
-          style.stone,
-          FACE.front | FACE.top | FACE.bottom,
-        );
+        const y = first.y + k * height;
+        const faces = FACE.front | FACE.top | FACE.bottom;
+        if (y - 0.28 >= wall.lo) this.sink.solid.box(frame, 0, L, y - 0.28, y, 0, 0.03, style.stone, faces);
       }
     }
     const rest = rows[rows.length - 1]!;
@@ -522,10 +519,10 @@ export class WallBuilder {
     const { style } = this.building;
     const { frame } = wall;
     const L = frame.length;
-    const n = Math.max(1, Math.round(L / style.bay));
+    const n = bayCount(style, L, 0.5);
     const cell = L / n;
-    const width = Math.max(0.7, Math.min(style.openW, cell - 0.5));
-    const tall = style.balcony !== "none" || style.seed % 3 === 0;
+    const width = Math.min(style.openW, cell - 0.5);
+    const tall = fullHeightGlazing(style);
     const first = rows[0]!;
     for (const row of rows) {
       const sill = tall ? 0.04 : 0.9;
@@ -547,18 +544,12 @@ export class WallBuilder {
         for (let i = 0; i < n; i++) {
           const c = cell * (i + 0.5);
           const out = style.balcony === "each" && (i + style.seed) % 2 === 0;
-          this.balcony(
-            frame,
-            c - width / 2 - (out ? 0.25 : 0),
-            c + width / 2 + (out ? 0.25 : 0),
-            row.y,
-            out ? style.slab : 0.05,
-            true,
-          );
+          const half = width / 2 + (out ? 0.25 : 0);
+          this.balcony(frame, c - half, c + half, row.y, out ? style.slab : 0.05, true);
         }
       }
     }
-    if (style.seed % 4 === 0) {
+    if (style.seed % 4 === 0 && first.y - 0.3 >= wall.lo) {
       this.sink.solid.box(
         frame,
         0,
@@ -713,6 +704,71 @@ export class WallBuilder {
 
   // ---------- ground floor ----------
 
+  private surveyed = false;
+
+  private shopRow(wall: Wall, bottom: number, top: number) {
+    const L = wall.frame.length;
+    const front = surveyedFront(this.part.id, wall.frame, top - wall.ground);
+    if (front) {
+      // Keep the procedural random draws for upper floors and adjoining walls, but emit only the survey.
+      this.surveyed = true;
+      dressFront(front, this.sink.solid, wall, top);
+      for (const pane of front.panes) {
+        this.emit(pane.start, pane.end, bottom, top, {
+          type: pane.type,
+          nx: 1,
+          ny: 1,
+          width: pane.width,
+          height: pane.height,
+          sill: wall.ground + pane.sill - bottom,
+          reveal: pane.reveal,
+          arch: pane.arch,
+          trim: this.building.style.trim,
+          frame: pane.color,
+          shutter: 0,
+        });
+      }
+    }
+    const bays = Math.ceil(L / 4.8);
+    const mapped = mappedShops(this.part.id, wall.frame, bays);
+    if (mapped?.size) {
+      for (let i = 0; i < bays; i++) {
+        const sign = mapped.get(i);
+        const kind = sign !== undefined ? "shop" : i === (mapped.has(0) ? bays - 1 : 0) ? "door" : "window";
+        this.module(wall, (i * L) / bays, ((i + 1) * L) / bays, bottom, top, kind, sign);
+      }
+      return true;
+    }
+    return false;
+  }
+
+  private barredWindow(hole: Hole, u0: number, u1: number, compact: boolean) {
+    const { style } = this.building;
+    const { frame, ground } = this.wall;
+    const c = (u0 + u1) / 2;
+    const w = u1 - u0;
+    if (w < 1.6) return;
+    hole.type = compact ? OPENING.sliding : OPENING.casement;
+    hole.width = Math.min(style.openW, w - 0.6);
+    hole.shutter = withPayload(
+      style.shutter,
+      style.shutter >>> 24 === SHUTTER.leaves ? SHUTTER.none : style.shutter >>> 24,
+    );
+    this.sink.rail.panel(
+      frame,
+      c - hole.width / 2 - 0.03,
+      0.05,
+      c + hole.width / 2 + 0.03,
+      0.05,
+      ground + 0.82,
+      hole.height + 0.04,
+      RAIL.bars,
+      style.iron,
+    );
+    this.sills(frame, 1, w, hole.width, ground + 0.85, u0);
+    return hole;
+  }
+
   private groundFloor(wall: Wall, bottom: number, top: number) {
     const { style } = this.building;
     const L = wall.frame.length;
@@ -721,34 +777,14 @@ export class WallBuilder {
       this.emit(0, L, bottom, top);
       return;
     }
-    const compact = style.kind === "block" || style.kind === "recent" || style.kind === "office";
-    const cells = compact ? 0 : Math.max(1, Math.round((L - 0.3) / style.bay));
+    const compact = compactEntrance(style);
+    const cells = compact ? 0 : bayCount(style, L, 0.7, 0.3);
     const doorW = compact ? Math.min(2.6, L) : L / Math.max(1, cells);
     const doorFirst = this.random() < 0.5;
     const rest = L - doorW;
     // Named buildings keep a dignified ground floor: no shops, blinds or garages.
     const formal = this.part.landmark !== undefined || style.kind === "civic";
-    const fronts = (shopFronts as Record<string, number[][]>)[this.part.id];
-    if (fronts && !formal) {
-      const f = wall.frame;
-      const bays = Math.ceil(L / 4.8);
-      const mapped = new Map<number, number>();
-      for (const [x, z, sign] of fronts) {
-        const dx = x! - f.x,
-          dz = z! - f.z;
-        const u = dx * f.tx + dz * f.tz;
-        if (u < 0 || u >= L || Math.abs(dx * f.nx + dz * f.nz) > 0.05) continue;
-        mapped.set(Math.floor((u * bays) / L), sign!);
-      }
-      if (mapped.size) {
-        for (let i = 0; i < bays; i++) {
-          const sign = mapped.get(i);
-          const kind = sign !== undefined ? "shop" : i === (mapped.has(0) ? bays - 1 : 0) ? "door" : "window";
-          this.module(wall, (i * L) / bays, ((i + 1) * L) / bays, bottom, top, kind, sign);
-        }
-        return;
-      }
-    }
+    if (!formal && this.shopRow(wall, bottom, top)) return;
     const shop = !formal && this.random() < style.shopShare;
 
     if (style.kind === "factory") {
@@ -776,14 +812,19 @@ export class WallBuilder {
     }
 
     if (rest < 1.4) {
-      const single = shop && L > 2.2 ? "shop" : !formal && L > 2.9 && this.random() < 0.3 ? "garage" : "door";
+      const single = style.housing ? "door" : singleAccess(L, shop, formal, this.random);
       this.module(wall, 0, L, bottom, top, single);
       return;
     }
     const doorAt = doorFirst ? 0 : rest;
     this.module(wall, doorAt, doorAt + doorW, bottom, top, "door");
     const from = doorFirst ? doorW : 0;
-    const kind = shop ? "shop" : !formal && rest > 2.7 && this.random() < (compact ? 0.4 : 0.25) ? "garage" : "window";
+    const privateEntry = style.kind === "recent" && style.housing === "house";
+    const kind = shop
+      ? "shop"
+      : !privateEntry && !formal && rest > 2.7 && this.random() < (compact ? 0.4 : 0.25)
+        ? "garage"
+        : "window";
     if (kind === "window" && !compact) {
       const n = cells - 1;
       for (let i = 0; i < n; i++)
@@ -811,7 +852,7 @@ export class WallBuilder {
     const w = u1 - u0;
     const c = (u0 + u1) / 2;
     const clear = top - ground;
-    const compact = style.kind === "block" || style.kind === "recent" || style.kind === "office";
+    const compact = compactEntrance(style);
     const arch = compact ? 0 : style.arch;
     const hole: Hole = {
       type: OPENING.door,
@@ -834,30 +875,11 @@ export class WallBuilder {
       if (!compact) hole.frame = withPayload((style.frame & 0xff) > 0x90 ? pack(0x4b3324) : style.frame, 0);
       if (compact) hole.reveal = 0.55;
     } else if (kind === "window") {
-      if (w < 1.6) {
-        this.emit(u0, u1, bottom, top);
-        return;
-      }
-      hole.type = compact ? OPENING.sliding : OPENING.casement;
-      hole.width = Math.min(style.openW, w - 0.6);
+      if (this.surveyed) return;
       hole.height = Math.min(1.9, clear - 1.3);
       hole.sill = ground + 0.85 - bottom;
-      hole.shutter = withPayload(
-        style.shutter,
-        style.shutter >>> 24 === SHUTTER.leaves ? SHUTTER.none : style.shutter >>> 24,
-      );
-      this.sink.rail.panel(
-        frame,
-        c - hole.width / 2 - 0.03,
-        0.05,
-        c + hole.width / 2 + 0.03,
-        0.05,
-        ground + 0.82,
-        hole.height + 0.04,
-        RAIL.bars,
-        style.iron,
-      );
-      this.sills(frame, 1, w, hole.width, ground + 0.85, u0);
+      this.emit(u0, u1, bottom, top, this.barredWindow(hole, u0, u1, compact));
+      return;
     } else if (kind === "garage") {
       hole.type = this.random() < 0.55 ? OPENING.garage : OPENING.blind;
       hole.width = Math.min(3.1, w - 0.5);
@@ -879,7 +901,7 @@ export class WallBuilder {
       if (!closed && this.random() < 0.3)
         this.awning(frame, c - hole.width / 2, c + hole.width / 2, ground + hole.height + 0.04);
     }
-    this.emit(u0, u1, bottom, top, hole);
+    if (!this.surveyed) this.emit(u0, u1, bottom, top, hole);
   }
 
   // ---------- relief ----------
@@ -888,26 +910,7 @@ export class WallBuilder {
     if (height < 0.3 || width < 1.4) return;
     const { solid } = this.sink;
     const index = mapped ?? Math.floor(this.random() * SIGN_BACKGROUND.length);
-    if (index === 10) {
-      const cross = pack(0x009d54, LAYER.plain);
-      const x = c - width / 2;
-      solid.box(f, x - 0.05, x + 0.05, y + 0.22, y + 0.32, 0, 0.74, cross);
-      solid.box(f, x - 0.05, x + 0.05, y, y + 0.54, 0.38, 0.52, cross);
-    }
-    const text = Math.min(width, height * 4);
-    const h = Math.min(height, text / 4);
-    const body = pack(SIGN_BACKGROUND[index]!, LAYER.plain);
-    solid.box(f, c - width / 2, c + width / 2, y, y + h, 0, 0.09, body, ATTACHED);
-    const u = (index % 4) / 4;
-    const v = 1 - Math.floor(index / 4) / 16;
-    const a = c - text / 2;
-    const b = c + text / 2;
-    solid.quad(
-      f,
-      [a, y, 0.096, b, y, 0.096, b, y + h, 0.096, a, y + h, 0.096],
-      [u + 0.001, v - 0.0615, u + 0.249, v - 0.0615, u + 0.249, v - 0.001, u + 0.001, v - 0.001],
-      pack(0xffffff, LAYER.sign),
-    );
+    if (!this.surveyed) fascia(solid, f, index, { c, width, y, height });
   }
 
   private awning(f: Frame, u0: number, u1: number, y: number) {
@@ -916,31 +919,22 @@ export class WallBuilder {
       this.random() < 0.45 ? LAYER.fabric : LAYER.plain,
     );
     const out = 0.8 + this.random() * 0.5;
-    const low = y - out * 0.42;
-    const uv = [u0, 0, u1, 0, u1, 1, u0, 1];
-    const { solid } = this.sink;
-    solid.quad(f, [u0, low, out, u1, low, out, u1, y, 0.05, u0, y, 0.05], uv, color);
-    solid.quad(f, [u0, y - 0.01, 0.05, u1, y - 0.01, 0.05, u1, low - 0.01, out, u0, low - 0.01, out], uv, color);
-    solid.quad(f, [u0, low - 0.2, out, u1, low - 0.2, out, u1, low, out, u0, low, out], uv, color);
-    solid.quad(
-      f,
-      [u1, low - 0.2, out - 0.01, u0, low - 0.2, out - 0.01, u0, low, out - 0.01, u1, low, out - 0.01],
-      uv,
-      color,
-    );
+    if (!this.surveyed) canopy(this.sink.solid, f, color, { u0, u1, y, out });
   }
 
   private balcony(f: Frame, u0: number, u1: number, y: number, depth: number, street: boolean) {
     const { style } = this.building;
     const { solid, rail } = this.sink;
+    u0 = Math.max(0, u0);
+    u1 = Math.min(f.length, u1);
     if (u1 - u0 < 0.4) return;
     if (depth < 0.2) {
       rail.panel(f, u0 + 0.05, 0.06, u1 - 0.05, 0.06, y + 0.02, 1, style.rail, style.iron);
       return;
     }
-    const compact = style.kind === "block" || style.kind === "recent";
+    if (y - 0.2 < this.wall.lo) return;
     const slab = street ? style.stone : pack(0xb9b4a9, LAYER.roughPlaster);
-    if (compact || !street) solid.box(f, u0, u1, y - 0.2, y, 0, depth, slab);
+    if (plainSlab(style.kind, street)) solid.box(f, u0, u1, y - 0.2, y, 0, depth, slab);
     else {
       // Thin moulded slab: a lip over a set-back course.
       solid.box(f, u0, u1, y - 0.09, y, 0, depth, slab);
@@ -971,6 +965,7 @@ export class WallBuilder {
   }
 
   private sills(f: Frame, n: number, cell: number, width: number, y: number, from = 0) {
+    if (y - 0.06 < this.wall.lo) return;
     for (let i = 0; i < n; i++) {
       const c = from + cell * (i + 0.5);
       this.sink.detail.box(
@@ -989,7 +984,7 @@ export class WallBuilder {
   private aircon(f: Frame, c: number, y: number, length: number, out = 0.06) {
     const { kind } = this.building.style;
     if (this.part.landmark !== undefined || kind === "civic" || kind === "modernist") return;
-    if (c < 0.5 || c > length - 0.5 || y + 0.6 > this.wall.eaves - 0.55) return;
+    if (c < 0.5 || c > length - 0.5 || y < this.wall.lo || y + 0.6 > this.wall.eaves - 0.55) return;
     this.sink.detail.box(
       f,
       c - 0.4,
@@ -1018,11 +1013,11 @@ export class WallBuilder {
     if (this.random() < 0.55) {
       const u = this.random() < 0.5 ? 0.1 : L - 0.19;
       const color = pack(this.random() < 0.6 ? 0x8b8f90 : 0x7a4f3a, LAYER.plain);
-      this.sink.detail.pipe(frame, u + 0.05, 0.065, 0.048, ground, eaves - 0.2, color);
+      this.sink.detail.pipe(frame, u + 0.05, 0.065, 0.048, Math.max(ground, wall.lo), eaves - 0.2, color);
     }
     if (style.kind !== "block" && this.random() < 0.7) {
       const y = this.floorY(1) - 0.36 - this.random() * 0.1;
-      if (y < eaves && y > ground + 2.6) {
+      if (y < eaves && y > Math.max(wall.lo + 0.05, ground + 2.6)) {
         this.sink.detail.box(frame, 0, L, y, y + 0.022, 0.005, 0.03, CABLE, FACE.front | FACE.top | FACE.bottom);
         this.sink.detail.box(frame, 0, L, y - 0.05, y - 0.036, 0.005, 0.02, CABLE, FACE.front | FACE.top | FACE.bottom);
       }

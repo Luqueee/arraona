@@ -1,3 +1,4 @@
+import { oliverArcade } from "./oliver";
 import type { Monument } from "./sites";
 import type { Sink, Wall } from "../walls";
 import { ATTACHED, FACE, LAYER, OPENING, RAIL, SHUTTER, makeFrame, pack, type Opening } from "../writers";
@@ -183,8 +184,7 @@ export function monumentWall(kind: Monument, sink: Sink, wall: Wall, top: number
     const plaster = pack(0xefe3cd, LAYER.plaster);
     const first = ground + h * 0.37,
       second = ground + h * 0.65;
-    solid(lo, ground, stone);
-    band(ground, first, 5, bay - 0.85, first - ground - 0.38, 0.03, OPENING.glassDoor, stone, (bay - 0.85) / 2);
+    oliverArcade(sink, wall, first, top);
     band(first, second, 5, 1.58, h * 0.205, 0.2, OPENING.glassDoor, ochre);
     band(second, top, 5, 1.42, h * 0.18, 0.2, OPENING.glassDoor, ochre);
     const balcony = (x: number, y: number, half: number, d: number) => {
@@ -199,11 +199,6 @@ export function monumentWall(kind: Monument, sink: Sink, wall: Wall, top: number
       balcony(x, second, 1.12, 0.59);
       sink.solid.box(f, x - 0.96, x + 0.96, first + h * 0.205 + 0.22, first + h * 0.205 + 0.36, 0, 0.18, plaster);
       sink.solid.box(f, x - 0.93, x + 0.93, second + h * 0.18 + 0.22, second + h * 0.18 + 0.34, 0, 0.15, plaster);
-    }
-    for (let i = 0; i <= 5; i++) {
-      const x = i * bay;
-      sink.solid.box(f, x - 0.26, x + 0.26, lo, first - 1.92, 0, 0.18, stone);
-      sink.solid.box(f, x - 0.36, x + 0.36, first - 2.06, first - 1.9, 0, 0.25, plaster);
     }
     ledge(first, 0.26);
     ledge(top - 1.23, 0.14, plaster);
