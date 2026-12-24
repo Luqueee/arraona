@@ -8,7 +8,8 @@ import { FrameDriver } from "./frame-driver";
 import { onTrack, START_Z, useGame } from "@arraona/shared";
 import { TestTrack } from "../world/test-track-scene";
 import { Gameplay } from "./player/gameplay";
-import { City, compileOffscreen, isSettled } from "../world/city";
+import { City, isSettled } from "../world/city";
+import { compileOffscreen, recommendQuality } from "../world/render-output";
 import { groundHeight } from "~/shared/world";
 
 const SMOOTH_FRAMES = 12;
@@ -76,6 +77,9 @@ export default function GameCanvas() {
       camera={{ fov: 58, near: 0.2, far: 6000 }}
       gl={{ antialias: false, stencil: false, powerPreference: "high-performance" }}
       onCreated={({ gl }) => {
+        const recommendedQuality = recommendQuality(gl);
+        const { automaticQuality, quality: current } = useGame.getState();
+        useGame.setState({ recommendedQuality, quality: automaticQuality ? recommendedQuality : current });
         // Asking for errors waits for the compiler and freezes the frame.
         gl.debug.checkShaderErrors = import.meta.env.DEV;
       }}

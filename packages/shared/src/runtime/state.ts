@@ -35,6 +35,8 @@ export interface GameState {
   hint: string | null;
   streetName: string;
   quality: Quality;
+  automaticQuality: boolean;
+  recommendedQuality: Quality;
   /** Local solar hours, 0-24. */
   timeOfDay: number;
   volume: number;
@@ -60,7 +62,9 @@ export const useGame = create<GameState>()(() => ({
   error: null,
   hint: null,
   streetName: "",
-  quality: "high",
+  quality: "medium",
+  automaticQuality: true,
+  recommendedQuality: "medium",
   timeOfDay: 17.5,
   volume: 0.7,
   showFps: false,

@@ -84,11 +84,25 @@ function Choice<T extends string>({
 }
 
 function QualityLevels({ value }: { value: Quality }) {
+  const automatic = useGame((state) => state.automaticQuality);
+  const recommended = useGame((state) => state.recommendedQuality);
   const name = useId();
   return (
     <fieldset className="field">
       <legend>Calidad gráfica</legend>
-      <p className="note">Si el juego va a tirones, baja un nivel.</p>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={automatic}
+          onChange={(event) =>
+            useGame.setState({
+              automaticQuality: event.target.checked,
+              quality: event.target.checked ? recommended : value,
+            })
+          }
+        />
+        Automática · recomendada: {QUALITY_COPY[recommended].name}
+      </label>
       <div className="levels">
         {QUALITIES.map((quality) => (
           <label key={quality}>
@@ -98,7 +112,7 @@ function QualityLevels({ value }: { value: Quality }) {
               value={quality}
               checked={value === quality}
               aria-describedby={`${name}${quality}`}
-              onChange={() => useGame.setState({ quality })}
+              onChange={() => useGame.setState({ quality, automaticQuality: false })}
             />
             <b>{QUALITY_COPY[quality].name}</b>
             <span id={`${name}${quality}`}>{QUALITY_COPY[quality].detail}</span>

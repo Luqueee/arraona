@@ -94,7 +94,7 @@ export class CityClient {
     try {
       const { Client } = await import("@colyseus/sdk");
       const endpoint = new URL(location.origin);
-      endpoint.port = String(CITY_PORT);
+      if (endpoint.protocol === "http:") endpoint.port = String(CITY_PORT);
       room = await new Client(endpoint.origin).joinById(CITY);
     } catch {
       retry();

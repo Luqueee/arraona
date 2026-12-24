@@ -1,6 +1,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect } from "react";
 import { useGame } from "@arraona/shared";
+import { observePlayers } from "./player-telemetry";
 
 /** Enough frames after a change for fades, shadows and reflections to settle. */
 const SETTLE_FRAMES = 30;
@@ -18,6 +19,8 @@ const isRunning = () => {
  */
 export function FrameDriver() {
   const clock = useThree((s) => s.clock);
+  const canvas = useThree((s) => s.gl.domElement);
+  useEffect(() => observePlayers(canvas), [canvas]);
   const invalidate = useThree((s) => s.invalidate);
 
   useFrame(() => {

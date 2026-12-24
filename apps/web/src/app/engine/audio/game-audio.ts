@@ -2,6 +2,7 @@ import { type CarId, useGame } from "@arraona/shared";
 import { live } from "~/shared/navigation";
 import type { HitMaterial } from "@arraona/simulation";
 import { radio } from "~/shared/radio";
+import { setEngineSpeed } from "./engine-speed";
 
 /** What the mixer needs to know each frame. */
 export interface AudioFrame {
@@ -330,9 +331,8 @@ export class Mixer {
     if (frame.voice !== this.voice) this.fit(frame.voice);
     const { tone, level } = VOICES[frame.voice];
     const { rpm } = frame;
-    // A turbo engine is cut for an instant when it changes up.
     const load = frame.upshifting && frame.boost > 0 ? 0 : frame.load;
-    this.engine?.parameters.get("rpm")?.setTargetAtTime(rpm, now, 0.02);
+    setEngineSpeed(this.engine?.parameters.get("rpm"), rpm, now);
     this.engine?.parameters.get("load")?.setTargetAtTime(load, now, load < frame.load ? 0.01 : 0.04);
     this.engineTone.frequency.setTargetAtTime(tone[0] + tone[1] * load + tone[2] * rpm, now, 0.06);
     const idling = Math.max(0, 1 - rpm / 2000);

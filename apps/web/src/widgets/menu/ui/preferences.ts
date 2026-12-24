@@ -10,6 +10,7 @@ const KEY = "arraona.preferences";
 type Preferences = Pick<
   GameState,
   | "quality"
+  | "automaticQuality"
   | "transmission"
   | "handling"
   | "timeOfDay"
@@ -25,6 +26,13 @@ type Stored = Preferences & { paints: Paints };
 const inRange = (value: unknown, max: number): value is number =>
   typeof value === "number" && value >= 0 && value <= max;
 
+function restoreQuality(stored: Record<keyof Stored, unknown>): Partial<Preferences> {
+  const quality = QUALITIES.find((option) => option === stored.quality);
+  // Older saves wrote "high" even when the player never opened settings.
+  const automatic = stored.automaticQuality ?? quality === "high";
+  return quality && automatic === false ? { quality, automaticQuality: false } : {};
+}
+
 /** Applies what is still valid and returns the mod last driven, which can only be looked up once the list is in. */
 function restore(text: string): string | null {
   let raw: unknown;
@@ -35,9 +43,7 @@ function restore(text: string): string | null {
   }
   if (typeof raw !== "object" || raw === null) return null;
   const stored = raw as Record<keyof Stored, unknown>;
-  const valid: Partial<Preferences> = {};
-  const quality = QUALITIES.find((option) => option === stored.quality);
-  if (quality) valid.quality = quality;
+  const valid = restoreQuality(stored);
   const transmission = TRANSMISSIONS.find((option) => option === stored.transmission);
   if (transmission) valid.transmission = transmission;
   const handling = HANDLINGS.find((option) => option === stored.handling);
@@ -81,6 +87,7 @@ function saveChanges(storage: Storage, saved: string | null) {
       useGame.getState();
     const next = JSON.stringify({
       quality,
+      automaticQuality: useGame.getState().automaticQuality,
       transmission,
       handling,
       timeOfDay,

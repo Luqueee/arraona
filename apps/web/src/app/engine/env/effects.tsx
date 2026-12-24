@@ -16,6 +16,7 @@ import { DepthTexture, FloatType, HalfFloatType } from "three";
 import { session } from "../frame-capture";
 import { profile, record, useGame } from "@arraona/shared";
 import { QUALITY } from "./quality";
+import { rendersDirectly } from "../../world/render-output";
 
 /** AgX is deliberately flat. Contrast pivots on mid grey with a power curve, which cannot push shadows below zero. */
 class GradeEffect extends Effect {
@@ -64,8 +65,29 @@ function configureTargets(composer: EffectComposer, ao: NearFadeAO | null) {
   composer.addPass(ao);
 }
 
-/** Owns the frame: with a positive priority, fiber stops rendering by itself. */
 export function Effects() {
+  const gl = useThree((s) => s.gl);
+  return rendersDirectly(gl) ? <DirectRender /> : <CompositeRender />;
+}
+
+// MenuCamera also has positive priority, so Fiber won't draw automatically.
+function DirectRender() {
+  useEffect(() => () => session?.abort("Renderer disposed"), []);
+  useFrame(({ gl, scene, camera }) => {
+    if (!profile) {
+      gl.render(scene, camera);
+      return;
+    }
+    session?.begin(gl.getContext() as WebGL2RenderingContext);
+    const start = performance.now();
+    gl.render(scene, camera);
+    record(profile.renderSubmission, start);
+    session?.end();
+  }, 1);
+  return null;
+}
+
+function CompositeRender() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);

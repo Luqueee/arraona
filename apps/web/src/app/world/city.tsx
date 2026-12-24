@@ -1,15 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useState } from "react";
-import {
-  BufferAttribute,
-  BufferGeometry,
-  type Camera,
-  Group,
-  HalfFloatType,
-  type Scene,
-  type WebGLRenderer,
-  WebGLRenderTarget,
-} from "three";
+import { BufferAttribute, BufferGeometry, type Camera, Group, type Scene, type WebGLRenderer } from "three";
 import { type CellId, cellCentre, runtime, useGame, whereabouts } from "@arraona/shared";
 import * as World from "~/shared/world";
 import type { Chunked } from "@arraona/engine";
@@ -22,6 +13,7 @@ import { FarView } from "./far/view";
 import { PropsView } from "./props/view";
 import { createWaterMaterial } from "./materials/water";
 import { Uploader } from "./upload";
+import { compileOffscreen } from "./render-output";
 
 /** Per frame while driving: too little to be felt, and still a whole cell in about a second. */
 const UPLOAD = { milliseconds: 2, bytes: 3 << 20 };
@@ -34,17 +26,6 @@ interface Shown {
   group: Group;
   props: World.CellProps;
   cancel: (() => void)[];
-}
-
-/** Shaders differ between canvas and off-screen output, and post-processing draws the scene off-screen. */
-export async function compileOffscreen(gl: WebGLRenderer, scene: Scene, camera: Camera, object: Group | Scene = scene) {
-  const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
-  const previous = gl.getRenderTarget();
-  gl.setRenderTarget(target);
-  const compiled = gl.compileAsync(object, camera, scene);
-  gl.setRenderTarget(previous);
-  await compiled;
-  target.dispose();
 }
 
 /** The loaded cells on the screen. Materials, textures and shaders are made once and shared by all of them. */
