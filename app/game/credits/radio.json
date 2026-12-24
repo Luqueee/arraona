@@ -1,0 +1,15 @@
+[
+  {
+    "name": "Radio Browser",
+    "author": "Directorio comunitario de emisoras de radio",
+    "license": "Dominio público",
+    "url": "https://www.radio-browser.info/",
+    "changes": "La radio del coche busca aquí las emisoras y suena directamente desde el servidor de cada una. Los nombres y los programas son de las emisoras, que no tienen relación con Arraona."
+  },
+  {
+    "name": "Nombres y coordenadas de ciudades",
+    "author": "Wikidata",
+    "license": "CC0 1.0",
+    "url": "https://www.wikidata.org/wiki/Wikidata:Licensing"
+  }
+]

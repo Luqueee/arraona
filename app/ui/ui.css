@@ -1,0 +1,1771 @@
+/* Colours are the dye pots of a wool mill: indigo ink, tailor's chalk, weld yellow, madder red. */
+
+@font-face {
+  font-family: "Truculenta";
+  src: url("/fonts/truculenta-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sofia Sans Semi Condensed";
+  src: url("/fonts/sofia-sans-semi-condensed-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sofia Sans Semi Condensed";
+  src: url("/fonts/sofia-sans-semi-condensed-700.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+:root {
+  /* The whole interface is sized in rem: about 16px at 1280 x 800, 20px at 2560 x 1440, 24px at 4K. */
+  font-size: calc(75% + min(0.32vw, 0.55vh));
+
+  --ink: #15232d;
+  --ink-raised: #213541;
+  --ink-hover: #35505f;
+  --ink-line: #5b7686;
+  --chalk: #eef1ec;
+  --chalk-soft: #b4c3c9;
+  --weld: #f0bf3f;
+  --madder: #c2281f;
+  /* Madder as it reads on ink. */
+  --madder-pale: #ff8a75;
+  --display: "Truculenta", "Arial Narrow", sans-serif;
+  --text: "Sofia Sans Semi Condensed", "Arial Narrow", sans-serif;
+  /* 2/2 twill, drawn the way mills draft it on squared paper. */
+  --twill: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath fill='%23fff' fill-opacity='.028' d='M0 0h8v4H0zM4 4h8v4H4zM8 8h8v4H8zM12 12h4v4h-4zM0 12h4v4H0z'/%3E%3C/svg%3E");
+}
+
+.ui,
+.ui *,
+.ui *::before,
+.ui *::after {
+  box-sizing: border-box;
+}
+
+.ui {
+  color: var(--chalk);
+  font: 500 1.0625rem / 1.4 var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.ui :is(h1, h2, h3, p, ul, dl, dd, fieldset, legend) {
+  margin: 0;
+  padding: 0;
+}
+
+.ui ul {
+  list-style: none;
+}
+
+.ui [hidden],
+.ui[hidden] {
+  display: none;
+}
+
+.ui :focus-visible {
+  outline: 3px solid var(--weld);
+  outline-offset: 3px;
+}
+
+.ui kbd {
+  display: inline-block;
+  min-width: 1.6em;
+  padding: 0.12em 0.4em 0.08em;
+  border: 1px solid var(--ink-line);
+  border-bottom-width: 3px;
+  border-radius: 3px;
+  background: var(--ink-raised);
+  color: var(--chalk);
+  font: 700 0.875rem / 1.3 var(--text);
+  text-align: center;
+}
+
+.ui .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--ink-line);
+  border-radius: 3px;
+  background: var(--ink-raised);
+  color: var(--chalk);
+  font: 700 1rem / 1.3 var(--text);
+  cursor: pointer;
+}
+.ui .button:hover {
+  background: var(--ink-hover);
+}
+.ui .button:active {
+  translate: 0 1px;
+}
+
+.ui .note {
+  color: var(--chalk-soft);
+  font-size: 0.975rem;
+  text-wrap: pretty;
+}
+
+/* A cloth sample cut with pinking shears. The background only backs the joints between the border image tiles. */
+.swatch,
+.sheet {
+  border: 7px solid transparent;
+  background: linear-gradient(var(--ink), var(--ink)) center / calc(100% - 9px) calc(100% - 9px) no-repeat border-box;
+  border-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24'%3E%3Cpath fill='%2315232d' d='M8 5L12 1L16 5L22 2L19 8L23 12L19 16L22 22L16 19L12 23L8 19L2 22L5 16L1 12L5 8L2 2Z'/%3E%3C/svg%3E")
+    8 fill / 7px / 0 round;
+}
+
+/* ---------- main and pause menus ---------- */
+
+.bolt {
+  position: fixed;
+  inset: 0 auto 0 0;
+  display: flex;
+  flex-direction: column;
+  width: 26rem;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 3.25rem 2.5rem 1.75rem 3.25rem;
+  border: 0;
+  background: var(--twill), var(--ink);
+  overflow: visible;
+}
+.bolt::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 calc(100% - 1px);
+  width: 9px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='14'%3E%3Cpath fill='%2315232d' d='M0 0H1L9 7L1 14H0Z'/%3E%3C/svg%3E")
+    repeat-y;
+}
+.bolt::backdrop {
+  background: rgb(21 35 45 / 0.5);
+}
+/* An open sheet lifts the shade: the hour of the day is judged on the city itself. */
+.bolt:has(.sheet)::backdrop,
+.sheet::backdrop {
+  background: none;
+}
+
+.wordmark {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: auto;
+}
+.wordmark-small {
+  width: 11rem;
+}
+
+.tagline {
+  max-width: 19rem;
+  margin-top: 1rem !important;
+  color: var(--chalk-soft);
+  font-size: 1.1875rem;
+  text-wrap: balance;
+}
+.bolt-title {
+  margin-top: 2.25rem !important;
+  font: 700 3.25rem / 1 var(--display);
+}
+.bolt-title + .tagline {
+  min-height: 1.4em;
+  margin-top: 0.35rem !important;
+}
+
+.menu {
+  margin-top: clamp(1.25rem, 6vh, 3.5rem) !important;
+}
+.menu button {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0.3rem 0;
+  border: 0;
+  background: none;
+  color: var(--chalk);
+  font: 700 2.125rem / 1.15 var(--display);
+  text-align: left;
+  cursor: pointer;
+  transition: translate 160ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.menu li:first-child button {
+  font-size: 2.875rem;
+}
+/* Room for the eight entries of a pause during a trial. */
+@media (max-height: 720px) {
+  .menu button {
+    padding: 0.2rem 0;
+    font-size: 1.8125rem;
+  }
+  .menu li:first-child button {
+    font-size: 2.375rem;
+  }
+}
+/* The chosen entry is where the needle comes in from the selvedge. */
+.menu button::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 0.3rem);
+  left: -4.75rem;
+  width: 4.25rem;
+  height: 0.6rem;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 10'%3E%3Cpath fill='%23eef1ec' fill-rule='evenodd' d='M0 5C0 3 2 2.6 5 2.6C16 2.6 30 4 40 5C30 6 16 7.4 5 7.4C2 7.4 0 7 0 5ZM3 5C3 5.9 5 6 9 5.8V4.2C5 4 3 4.1 3 5Z'/%3E%3C/svg%3E")
+      right center / 2.4rem 0.6rem no-repeat,
+    linear-gradient(var(--weld), var(--weld)) left center / calc(100% - 2.2rem) 3px no-repeat;
+  transform: translateX(-100%);
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.menu button:is(:focus, [aria-expanded="true"]) {
+  translate: 0.75rem 0;
+  color: var(--weld);
+}
+.menu button:is(:focus, [aria-expanded="true"])::before {
+  transform: none;
+}
+.menu button:disabled {
+  color: var(--ink-line);
+  cursor: default;
+}
+.menu button:focus-visible {
+  outline: 0;
+  text-decoration: underline;
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.22em;
+}
+
+.attribution {
+  color: var(--chalk-soft);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.bolt > .attribution,
+.key-help {
+  margin-top: auto !important;
+}
+.key-help {
+  color: var(--chalk-soft);
+}
+
+/* ---------- sheets ---------- */
+
+.sheet {
+  position: fixed;
+  inset: 0 auto 0 calc(26rem + 1.75rem);
+  display: flex;
+  flex-direction: column;
+  width: 34rem;
+  max-width: calc(100vw - 26rem - 3rem);
+  height: fit-content;
+  max-height: calc(100dvh - 3rem);
+  margin: auto 0;
+  padding: 1.1rem 0;
+  color: var(--chalk);
+}
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 1.75rem 0.9rem;
+  border-bottom: 2px dashed var(--ink-line);
+}
+.sheet-head h2 {
+  font: 700 2.25rem / 1.1 var(--display);
+}
+.sheet-body {
+  padding: 1.25rem 1.75rem 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--ink-line) transparent;
+}
+.sheet-body:focus-visible {
+  outline-offset: -3px;
+}
+.sheet h3 {
+  margin: 1.5rem 0 0.4rem;
+  font: 700 1.375rem / 1.2 var(--display);
+}
+
+.controls {
+  width: 100%;
+  border-collapse: collapse;
+}
+.controls th,
+.controls td {
+  padding: 0.24rem 0.75rem 0.24rem 0;
+  font-weight: 500;
+  text-align: left;
+}
+.controls th[scope="row"] {
+  width: 42%;
+}
+.controls th[scope="col"] {
+  color: var(--chalk-soft);
+  font-size: 0.9375rem;
+  vertical-align: bottom;
+}
+.controls th[scope="rowgroup"] {
+  font: 700 1.375rem / 1.2 var(--display);
+}
+.controls tbody + tbody tr:first-child > * {
+  padding-top: 1.2rem;
+}
+.controls kbd + kbd {
+  margin-left: 0.25rem;
+}
+.controls + .note {
+  margin-top: 1.25rem;
+}
+
+/* ---------- trials ---------- */
+
+.sheet-wide {
+  width: 62rem;
+  height: 47rem;
+}
+.sheet-wide .sheet-body {
+  flex: 1;
+  min-height: 0;
+  padding: 0 0 0 1.25rem;
+  overflow: hidden;
+}
+.trials {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  height: 100%;
+}
+.trials-list {
+  padding: 1rem 0.75rem 1rem 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: var(--ink-line) transparent;
+}
+.trials fieldset {
+  min-width: 0;
+  border: 0;
+}
+.trials fieldset + fieldset {
+  margin-top: 1.1rem;
+}
+.trials legend {
+  margin-bottom: 0.25rem;
+  font: 700 1.375rem / 1.2 var(--display);
+}
+.trial {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1.6rem 1fr;
+  column-gap: 0.7rem;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.trial:hover {
+  background: var(--ink-raised);
+}
+.trial:has(:checked) {
+  background: var(--chalk);
+  color: var(--ink);
+}
+.trial:has(:focus-visible) {
+  outline: 3px solid var(--weld);
+  outline-offset: 2px;
+}
+.trial input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.trial-spool {
+  grid-row: 1 / 3;
+  width: 1.6rem;
+}
+.trial-name {
+  font-weight: 700;
+  line-height: 1.25;
+}
+.trial-time {
+  color: var(--chalk-soft);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.trial:has(:checked) .trial-time {
+  color: var(--ink-hover);
+}
+
+.trial-detail {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 1.25rem 1.75rem 0.25rem 0.75rem;
+}
+.route-map {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 8rem;
+  background: #b7c1bd;
+}
+.sheet .trial-detail h3 {
+  margin: 0.8rem 0 0;
+  font-size: 1.875rem;
+}
+.trial-facts {
+  color: var(--chalk-soft);
+}
+.medals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.6rem;
+  margin: 0.8rem 0 !important;
+}
+.medals li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  column-gap: 0.6rem;
+  align-items: center;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--ink-line);
+  border-radius: 3px;
+  line-height: 1.25;
+}
+.medals li[data-earned] {
+  border: 2px solid var(--weld);
+}
+.medal-spool {
+  grid-row: 1 / 3;
+  width: 2rem;
+}
+@container (max-width: 380px) {
+  .medals li {
+    grid-template-columns: 1fr;
+    padding: 0.35rem 0.5rem;
+  }
+  .medal-spool {
+    grid-row: auto;
+    width: 1.5rem;
+  }
+}
+.medals b {
+  font-variant-numeric: tabular-nums;
+}
+.medals em {
+  position: absolute;
+  top: -0.75rem;
+  right: 0.5rem;
+  padding: 0 0.45rem;
+  background: var(--weld);
+  color: var(--ink);
+  font-size: 0.875rem;
+  font-style: normal;
+  font-weight: 700;
+}
+.trial-detail footer {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.trial-detail footer p {
+  color: var(--chalk-soft);
+}
+.trial-detail footer b {
+  display: block;
+  color: var(--chalk);
+  font-size: 1.1875rem;
+  font-variant-numeric: tabular-nums;
+}
+.ui .button-main {
+  padding: 0.6rem 1.25rem;
+  border-color: var(--weld);
+  background: var(--weld);
+  color: var(--ink);
+  font-size: 1.25rem;
+}
+.ui .button-main:hover {
+  background: #ffd667;
+}
+.ui .button-main:focus-visible {
+  outline-color: var(--chalk);
+}
+
+/* ---------- results ---------- */
+
+:root:has(.results) :is(.hud, .minimap) {
+  visibility: hidden;
+}
+.results .bolt-title {
+  margin-top: 1.5rem !important;
+  font-size: 2.5rem;
+  text-wrap: balance;
+}
+.result {
+  display: grid;
+  grid-template-columns: 5rem 1fr;
+  column-gap: 1.1rem;
+  align-items: center;
+  margin-top: 1.1rem;
+}
+.result-spool {
+  grid-row: 1 / 3;
+  width: 5rem;
+}
+.result-time {
+  align-self: end;
+  font: 700 3.25rem / 1 var(--display);
+  font-variant-numeric: tabular-nums;
+}
+.result-medal {
+  align-self: start;
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+.result-facts {
+  margin-top: 1.1rem !important;
+  border-top: 2px dashed var(--ink-line);
+}
+.result-facts > div {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.35rem 0;
+}
+.result-facts > div + div {
+  border-top: 1px solid var(--ink-raised);
+}
+.result-facts dt {
+  color: var(--chalk-soft);
+}
+.result-facts dd {
+  font-variant-numeric: tabular-nums;
+}
+.result-facts strong {
+  padding: 0.05rem 0.5rem;
+  background: var(--weld);
+  color: var(--ink);
+}
+.results .menu {
+  margin-top: 1.4rem !important;
+}
+
+.credits li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 1.25rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--ink-raised);
+}
+.credits a {
+  grid-column: 1 / -1;
+  justify-self: start;
+  color: var(--chalk);
+  font-weight: 700;
+  text-underline-offset: 0.2em;
+}
+.credits a:hover {
+  color: var(--weld);
+}
+.credits span {
+  color: var(--chalk-soft);
+  font-size: 0.975rem;
+}
+.credits .license {
+  text-align: right;
+}
+.credits .changes {
+  grid-column: 1 / -1;
+}
+
+/* ---------- car ---------- */
+
+.garage fieldset {
+  min-width: 0;
+  border: 0;
+}
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.car {
+  position: relative;
+  display: grid;
+  grid-template-columns: 13.5rem 1fr;
+  grid-template-rows: auto auto 1fr;
+  column-gap: 1.25rem;
+  padding: 0.55rem 0.9rem;
+  border: 2px solid var(--ink-raised);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.car + .car {
+  margin-top: 0.7rem;
+}
+.car:hover {
+  background: var(--ink-raised);
+}
+.car:has(:checked) {
+  border-color: var(--weld);
+  background: var(--ink-raised);
+}
+.car:has(:focus-visible) {
+  outline: 3px solid var(--weld);
+  outline-offset: 3px;
+}
+.car input,
+.paints input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.car-profile {
+  grid-row: 1 / 4;
+  align-self: center;
+  width: 100%;
+}
+/* Tells a black car from the panel. */
+.car-body {
+  stroke: var(--chalk-soft);
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+.car-glass {
+  fill: #0b1319;
+}
+.car-lines {
+  fill: none;
+  stroke: rgb(0 0 0 / 0.45);
+  stroke-width: 5;
+}
+.car-arch {
+  fill: #0b1319;
+}
+.car-tyre {
+  fill: #1c2226;
+  stroke: #4a565e;
+  stroke-width: 4;
+}
+.car-rim {
+  fill: #30393f;
+  stroke: #cfd6d8;
+  stroke-width: 7;
+}
+.car-spoke {
+  stroke: #cfd6d8;
+  stroke-width: 11;
+}
+.car-hub {
+  fill: #cfd6d8;
+}
+.car-name {
+  font: 700 1.625rem / 1.15 var(--display);
+}
+.car:has(:checked) .car-name {
+  color: var(--weld);
+}
+.car-line {
+  margin-top: 0.15rem;
+  color: var(--chalk-soft);
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+.car-facts {
+  display: grid;
+  gap: 0.1rem;
+  align-self: end;
+  margin-top: 0.5rem;
+}
+.car-facts span {
+  display: flex;
+  justify-content: space-between;
+  color: var(--chalk-soft);
+  font-size: 0.975rem;
+  line-height: 1.3;
+}
+.car-facts b {
+  color: var(--chalk);
+}
+.car-credit {
+  grid-column: 1 / -1;
+  margin-top: 0.4rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--ink-line);
+  color: var(--chalk-soft);
+  font-size: 0.9375rem;
+}
+/* Above the radio button that covers the card. */
+.car-credit a {
+  position: relative;
+  z-index: 1;
+  color: var(--chalk);
+  font-weight: 700;
+  text-underline-offset: 0.2em;
+}
+.car-credit a:hover {
+  color: var(--weld);
+}
+/* Stays in view however many cars the player has added. */
+.garage .paints {
+  position: sticky;
+  bottom: -0.5rem;
+  z-index: 2;
+  margin: 0 -0.5rem;
+  padding: 0 0.5rem 0.75rem;
+  background: var(--ink);
+}
+/* Floated, it lies on the panel's background instead of across its edge. */
+.paints legend {
+  float: left;
+  width: 100%;
+  padding: 0.7rem 0 0.45rem;
+}
+/* The chosen car stops above the paints when it scrolls into view. */
+.sheet-body:has(.garage) {
+  scroll-padding: 0.75rem 0 7rem;
+}
+.paints legend b {
+  color: var(--weld);
+}
+.paints > div {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 0.5rem;
+  clear: both;
+}
+.paints label {
+  position: relative;
+  border: 2px solid var(--ink-line);
+  border-radius: 3px;
+}
+.paints label:hover {
+  border-color: var(--chalk-soft);
+}
+.paints label span {
+  display: block;
+  height: 2.25rem;
+}
+.paints label:has(:checked) {
+  border-color: var(--weld);
+  outline: 2px solid var(--weld);
+}
+.paints label:has(:focus-visible) {
+  outline: 3px solid var(--chalk);
+  outline-offset: 2px;
+}
+
+/* ---------- character ---------- */
+
+.people {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 1fr);
+  gap: 1.5rem;
+  height: 100%;
+}
+.people fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  /* Or the rows shrink to fit, and the names with them. */
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 4px;
+  border: 0;
+  overflow-y: auto;
+}
+.person {
+  position: relative;
+  display: grid;
+  align-content: start;
+  border: 2px solid var(--ink-line);
+  border-radius: 3px;
+  overflow: hidden;
+  cursor: pointer;
+}
+.person:hover {
+  background: var(--ink-raised);
+}
+.person:has(:checked) {
+  border-color: var(--weld);
+  background: var(--ink-raised);
+}
+.person:has(:focus-visible) {
+  outline: 3px solid var(--weld);
+  outline-offset: 3px;
+}
+.person input {
+  position: absolute;
+  opacity: 0;
+}
+.person img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  background: var(--ink-raised);
+}
+.person-name {
+  padding: 0.35rem 0.6rem 0.5rem;
+  color: var(--chalk-soft);
+  font-size: 0.9375rem;
+}
+.person-name b {
+  display: block;
+  color: var(--chalk);
+  font-size: 1.1875rem;
+}
+.person-stage {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  margin: 0;
+}
+.person-stage > div {
+  min-height: 0;
+}
+.person-stage figcaption {
+  color: var(--chalk-soft);
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ---------- settings ---------- */
+
+.settings {
+  display: grid;
+  gap: 1.75rem;
+}
+.field {
+  min-width: 0;
+  border: 0;
+}
+.settings legend,
+.settings .field-head,
+.settings .switch {
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+.field .note {
+  margin-top: 0.5rem;
+}
+.field-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+}
+.field-head output {
+  color: var(--weld);
+  font-variant-numeric: tabular-nums;
+}
+
+.levels {
+  margin-top: 0.5rem;
+  border: 1px solid var(--ink-line);
+  border-radius: 3px;
+}
+.levels label {
+  position: relative;
+  display: grid;
+  grid-template-columns: 4rem 1fr;
+  align-items: baseline;
+  padding: 0.45rem 0.75rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.levels label + label {
+  border-top: 1px solid var(--ink-raised);
+}
+.levels input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.levels span {
+  color: var(--chalk-soft);
+  font-size: 0.975rem;
+}
+.levels label:hover {
+  background: var(--ink-raised);
+}
+.levels label:has(:checked) {
+  background: var(--weld);
+  color: var(--ink);
+}
+.levels label:has(:checked) span {
+  color: var(--ink);
+}
+.levels label:has(:focus-visible) {
+  outline: 3px solid var(--chalk);
+  outline-offset: -3px;
+}
+
+.segments {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  margin-top: 0.5rem;
+  border: 1px solid var(--ink-line);
+  border-radius: 3px;
+}
+.segments label {
+  position: relative;
+  cursor: pointer;
+}
+.segments label + label {
+  border-left: 1px solid var(--ink-line);
+}
+.segments input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.segments span {
+  display: block;
+  padding: 0.5rem;
+  background: var(--ink-raised);
+  text-align: center;
+}
+.segments input:checked + span {
+  background: var(--weld);
+  color: var(--ink);
+  font-weight: 700;
+}
+.segments label:hover input:not(:checked) + span {
+  background: var(--ink-hover);
+}
+.segments input:focus-visible + span {
+  outline: 3px solid var(--weld);
+  outline-offset: 3px;
+}
+
+.settings input[type="range"] {
+  --track: linear-gradient(90deg, var(--weld) var(--fill), var(--ink-line) var(--fill));
+  display: block;
+  width: 100%;
+  height: 1.75rem;
+  margin: 0;
+  appearance: none;
+  background: var(--track) center / 100% 0.4rem no-repeat;
+  cursor: pointer;
+}
+/* The sky over the day, midnight to midnight. */
+.settings input.sky {
+  --track: linear-gradient(
+    90deg,
+    #0d1a33 0%,
+    #1b2c52 20%,
+    #c98672 27%,
+    #a9cbe0 34%,
+    #79b3dd 50%,
+    #a9cbe0 68%,
+    #eda55a 77%,
+    #8a4a5e 82%,
+    #1b2c52 88%,
+    #0d1a33 100%
+  );
+  background-size: 100% 0.9rem;
+}
+.settings input[type="range"]::-webkit-slider-thumb {
+  width: 0.75rem;
+  height: 1.75rem;
+  appearance: none;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: var(--chalk);
+}
+.settings input[type="range"]::-moz-range-thumb {
+  width: 0.5rem;
+  height: 1.5rem;
+  border: 2px solid var(--ink);
+  border-radius: 3px;
+  background: var(--chalk);
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+}
+.switch input {
+  position: relative;
+  width: 3.25rem;
+  height: 1.75rem;
+  margin: 0;
+  appearance: none;
+  border: 1px solid var(--chalk-soft);
+  border-radius: 3px;
+  background: var(--ink-raised);
+  cursor: pointer;
+}
+.switch input::before {
+  content: "";
+  position: absolute;
+  inset: 0.2rem auto 0.2rem 0.2rem;
+  width: 1.2rem;
+  border-radius: 2px;
+  background: var(--chalk-soft);
+  transition: transform 140ms ease-out;
+}
+.switch input:checked {
+  border-color: var(--weld);
+  background: var(--weld);
+}
+.switch input:checked::before {
+  background: var(--ink);
+  transform: translateX(1.5rem);
+}
+
+/* ---------- loading ---------- */
+
+.loom {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  align-content: center;
+  padding: 0 8vw;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 3px, #2c4453 3px 5px, transparent 5px 8px),
+    #101b23;
+}
+.cloth {
+  position: absolute;
+  inset: 0;
+  border-top: 4px solid var(--weld);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32'%3E%3Cpath fill='%23101b23' d='M0 0h32v32H0z'/%3E%3Cpath fill='%23223a49' d='M17 0h6v15h-6zM25 9h6v15h-6zM1 17h6v15H1zM9 25h6v7H9zM9 0h6v7H9z'/%3E%3Cpath fill='%2335596f' d='M0 1h15v6H0zM8 9h15v6H8zM16 17h15v6H16zM24 25h8v6h-8zM0 25h7v6H0z'/%3E%3C/svg%3E");
+  transition: transform 400ms ease-out;
+}
+.loom-card {
+  position: relative;
+  width: min(38rem, 100%);
+  padding: 2.5rem 2.75rem 2rem;
+  background: var(--ink);
+}
+.loom-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 2rem;
+  margin-top: 1.75rem;
+  font-size: 1.25rem;
+}
+.loom-percent {
+  flex: none;
+  color: var(--weld);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.loom-card [role="alert"] {
+  margin-top: 1.75rem;
+}
+.loom-error {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.ui .loom-detail {
+  margin: 0.4rem 0 1.25rem;
+  color: var(--chalk-soft);
+  overflow-wrap: anywhere;
+}
+.loom[data-failed] .cloth {
+  border-color: var(--madder);
+}
+
+/* ---------- in play ---------- */
+
+.hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+/*
+ * What is seen while driving does without cloth: rounded cards, light by day and dark by night like the maps. The
+ * colours of the shared pieces (buttons, keys, notes) follow from the variables.
+ */
+.day,
+.night {
+  --card-shadow: 0 0.15rem 0.35rem rgb(10 18 26 / 0.22), 0 0.35rem 1.1rem rgb(10 18 26 / 0.24);
+  --display: var(--text);
+}
+.day {
+  --ink: #fff;
+  --ink-raised: #f1f4f6;
+  --ink-hover: #e2e8ed;
+  --ink-line: #b7c2ca;
+  --chalk: #1f2a33;
+  --chalk-soft: #55646f;
+  --weld: #1a66d1;
+  --field: #f1f4f6;
+}
+.night {
+  --ink: #1c242c;
+  --ink-raised: #2a343e;
+  --ink-hover: #36424d;
+  --ink-line: #566572;
+  --chalk: #eef2f5;
+  --chalk-soft: #b3c0ca;
+  --weld: #8ab8ff;
+  --field: #2a343e;
+}
+:is(.day, .night) .swatch {
+  border: 0;
+  border-radius: 0.85rem;
+  background: var(--ink);
+  box-shadow: var(--card-shadow);
+}
+:is(.day, .night) :is(.button, kbd) {
+  border-radius: 0.5rem;
+}
+
+.ui.hud .street {
+  position: absolute;
+  top: 1.5rem;
+  left: 1.5rem;
+  padding: 0.35rem 1.1rem 0.4rem;
+  font: 700 1.5rem / 1.25 var(--text);
+  animation: street 6s both;
+}
+/* Too narrow for a long name beside the event panel. */
+@media (max-width: 1240px) {
+  .ui.hud:has(.run) .street {
+    top: 8.75rem;
+  }
+}
+@keyframes street {
+  0% {
+    opacity: 0;
+    transform: translateY(-0.4rem);
+  }
+  6% {
+    opacity: 1;
+    transform: none;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.ui .fps {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  display: flex;
+  gap: 0.9rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 0.6rem;
+  background: var(--ink);
+  font-size: 0.9375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.run {
+  position: absolute;
+  top: 1.5rem;
+  left: 50%;
+  display: grid;
+  justify-items: center;
+  transform: translateX(-50%);
+}
+.run-panel {
+  padding: 0.35rem 1.25rem 0.55rem;
+}
+.run-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4rem;
+}
+.run-cell {
+  display: grid;
+  min-width: 4.4rem;
+  color: var(--chalk-soft);
+  font-size: 0.9375rem;
+  line-height: 1.2;
+  text-align: center;
+}
+.run-cell b {
+  color: var(--chalk);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.run-time {
+  min-width: 8.2rem;
+  font: 700 2.75rem / 1.15 var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.run-next {
+  padding-top: 0.25rem !important;
+  font-size: 1.0625rem;
+  text-align: center;
+  white-space: nowrap;
+}
+.run-next b {
+  display: inline-block;
+  min-width: 3.4rem;
+  color: var(--weld);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* The sign and the words say it too, not only the colour. */
+.ui .delta {
+  margin-top: 0.5rem;
+  padding: 0.2rem 1rem;
+  border-radius: 2rem;
+  box-shadow: var(--card-shadow);
+  color: #fff;
+  font-size: 1.1875rem;
+  font-variant-numeric: tabular-nums;
+}
+.delta b {
+  font-size: 1.375rem;
+}
+.delta[data-state="ahead"] {
+  background: #14713f;
+}
+.delta[data-state="behind"] {
+  background: #b3261e;
+}
+
+.call {
+  position: absolute;
+  top: 11.5rem;
+  left: 0;
+  right: 0;
+}
+.call-cloth {
+  width: fit-content;
+  min-width: 15rem;
+  margin: 0 auto;
+  padding: 0.6rem 2rem 1.1rem;
+  text-align: center;
+}
+.call-text {
+  color: var(--weld);
+  font: 700 6rem / 1 var(--display);
+}
+.call-name {
+  font-size: 1.1875rem;
+  font-weight: 700;
+}
+.call-name span {
+  display: block;
+  color: var(--chalk-soft);
+  font-weight: 500;
+}
+
+.speed {
+  position: absolute;
+  bottom: 1rem;
+  left: 1.25rem;
+}
+/* White on a soft shade reads over a bright street as over a dark one, whatever the hour. */
+.dial {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  width: 14rem;
+  height: 14rem;
+  background: radial-gradient(closest-side, rgb(9 14 19 / 0.62) 45%, rgb(9 14 19 / 0.42) 78%, transparent);
+  color: #fff;
+  text-shadow: 0 0 0.3rem rgb(9 14 19 / 0.7);
+}
+.dial svg {
+  fill: none;
+}
+.dial > svg {
+  position: absolute;
+  inset: 0;
+}
+.dial-shade {
+  stroke: rgb(9 14 19 / 0.5);
+  stroke-width: 9;
+}
+.dial-track {
+  stroke: rgb(255 255 255 / 0.3);
+  stroke-width: 4.5;
+}
+.dial-red {
+  stroke: #ff5a48;
+  stroke-width: 4.5;
+}
+.dial-live {
+  stroke: #fff;
+  stroke-width: 5.5;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+.dial-shade.dial-fine {
+  stroke-width: 5;
+}
+.dial-track.dial-fine {
+  stroke-width: 2;
+}
+.dial-live.dial-fine {
+  stroke: #79c2ff;
+  stroke-width: 2.8;
+}
+.speed[data-shift] .dial-live:not(.dial-fine) {
+  stroke: #ff5a48;
+  animation: shift 90ms 3 alternate steps(1);
+}
+@keyframes shift {
+  from {
+    stroke: #fff;
+  }
+}
+.speed-readout {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.75rem;
+}
+.digits {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 0.56em;
+  height: 1em;
+  font: 700 4.1rem / 1 var(--text);
+  text-align: center;
+}
+.speed-unit {
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.gear {
+  display: grid;
+  justify-items: center;
+}
+.gear-value {
+  min-width: 1.1em;
+  font: 700 2.25rem / 1 var(--text);
+  text-align: center;
+}
+.gear-label {
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.35rem;
+  background: rgb(255 255 255 / 0.2);
+  font-size: 0.875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-decoration: none;
+}
+.signs {
+  display: flex;
+  gap: 0.75rem;
+  height: 1.6rem;
+  margin-top: 0.85rem;
+}
+.sign {
+  width: 1.6rem;
+  height: 1.6rem;
+  stroke: rgb(255 255 255 / 0.28);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.sign-handbrake[data-on] {
+  stroke: #ff6a58;
+}
+.sign-lights[data-on] {
+  stroke: #74e08f;
+}
+
+.hint {
+  position: absolute;
+  bottom: 2.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.hint p {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.8rem;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  white-space: nowrap;
+  animation: appear 160ms ease-out;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- camera drone ---------- */
+
+:root[data-bare] :is(.hud, .minimap) {
+  visibility: hidden;
+}
+.ui .flight-place {
+  max-width: 9.5rem;
+  margin-top: 0.75rem;
+  overflow: hidden;
+  font-weight: 700;
+  line-height: 1.15;
+  text-align: center;
+  text-wrap: balance;
+}
+.flight-height {
+  font: 700 3.75rem / 1.05 var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.ui .flight-pace {
+  margin-top: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.flight-pace span {
+  margin-left: 0.35rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.35rem;
+  background: rgb(255 255 255 / 0.2);
+  font-size: 0.875rem;
+}
+.hint .flight-street {
+  color: var(--chalk-soft);
+  font-weight: 500;
+}
+
+.minimap {
+  position: fixed;
+  right: 1.5rem;
+  bottom: 1.5rem;
+  border-radius: 1.1rem;
+  box-shadow: var(--card-shadow), 0 0 0 0.2rem var(--ink);
+  overflow: hidden;
+  pointer-events: none;
+}
+.minimap canvas {
+  display: block;
+  width: 17rem;
+  height: 11.5rem;
+}
+
+.minimap-loading {
+  position: absolute;
+  bottom: 0.4rem;
+  left: 0.4rem;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 1rem;
+  background: var(--ink);
+  font-size: 0.875rem;
+}
+.minimap-loading svg {
+  width: 1.6rem;
+}
+.minimap-loading path {
+  stroke: var(--weld);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  animation: sew 1.2s linear infinite;
+}
+@keyframes sew {
+  from {
+    stroke-dasharray: 0 26;
+  }
+  to {
+    stroke-dasharray: 26 0;
+  }
+}
+
+/* ---------- full-screen map ---------- */
+
+.map {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--field);
+  overflow: hidden;
+}
+.map > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+.map > canvas:active {
+  cursor: grabbing;
+}
+/* It fills the window, so a ring around it says nothing: the cross in the middle shows that the keys move it. */
+.ui.map > canvas:focus {
+  outline: 0 !important;
+}
+.map > .map-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.map-head {
+  position: absolute;
+  top: 1.5rem;
+  left: 1.5rem;
+  padding: 0.35rem 1rem 0.45rem;
+}
+.map-head h2 {
+  font: 700 1.5rem / 1.2 var(--text);
+}
+.map-head p {
+  color: var(--chalk-soft);
+}
+.map-tools {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.35rem;
+}
+.search {
+  position: absolute;
+  top: 1.5rem;
+  left: 50%;
+  width: 25rem;
+  padding: 0.35rem;
+  transform: translateX(-50%);
+}
+/* No room between the title and the buttons. */
+@media (max-width: 1240px) {
+  .search {
+    top: 7.5rem;
+    left: 1.5rem;
+    transform: none;
+  }
+}
+.search-field {
+  position: relative;
+}
+.search input {
+  width: 100%;
+  padding: 0.4rem 2.75rem 0.4rem 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  background: var(--field);
+  color: var(--chalk);
+  font: 700 1.1875rem / 1.4 var(--text);
+}
+.search input::placeholder {
+  color: var(--chalk-soft);
+  font-weight: 500;
+  opacity: 1;
+}
+.search input:focus-visible {
+  outline-offset: 0;
+}
+.search-key {
+  position: absolute;
+  top: 50%;
+  right: 0.55rem;
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.search input:focus + .search-key {
+  visibility: hidden;
+}
+.search [role="listbox"] {
+  margin-top: 0.35rem;
+}
+.search [role="option"] {
+  padding: 0.32rem 0.7rem;
+  border-radius: 0.5rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.search [role="option"] span {
+  color: var(--chalk-soft);
+  font-weight: 500;
+}
+.search [role="option"]:hover {
+  background: var(--ink-raised);
+}
+.search [role="option"][aria-selected="true"] {
+  background: var(--ink-hover);
+}
+.search [aria-selected="true"] span {
+  color: var(--chalk);
+}
+.search-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.6rem;
+  margin-top: 0.35rem;
+  padding: 0.45rem 0.1rem 0.1rem 0.7rem;
+}
+.search-foot .button {
+  flex: none;
+}
+.map-pick {
+  position: absolute;
+  bottom: 9.5rem;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  max-width: 34rem;
+  padding: 0.5rem 0.5rem 0.55rem 1rem;
+  transform: translateX(-50%);
+}
+.map-pick :is(b, span) {
+  display: block;
+}
+.map-pick b {
+  font-size: 1.1875rem;
+}
+.map-pick span {
+  color: var(--chalk-soft);
+}
+.map-pick .button {
+  flex: none;
+}
+.map-legend {
+  position: absolute;
+  bottom: 2.75rem;
+  left: 1.5rem;
+  padding: 0.5rem 0.85rem;
+}
+/* A bar of the length it names. */
+.ruler {
+  margin-bottom: 0.5rem;
+  border: 2px solid var(--chalk);
+  border-top: 0;
+  font-weight: 700;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  text-align: center;
+}
+.map-legend ul {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.9375rem;
+}
+.map-legend li::before {
+  content: "";
+  display: inline-block;
+  width: 0.8rem;
+  height: 0.8rem;
+  margin-right: 0.4rem;
+  border-radius: 0.2rem;
+  background: var(--key);
+  box-shadow: 0 0 0 1px var(--ink-line);
+}
+.key-route,
+.key-event {
+  --key: #7443d8;
+}
+.map-legend .key-event::before {
+  border-radius: 50%;
+}
+/* The same as in mapTheme.ts. */
+.day {
+  --key-road: #fff;
+  --key-avenue: #fbe08f;
+  --key-pedestrian: #f6f2ea;
+  --key-green: #c3e2bd;
+  --key-water: #a3d0ec;
+  --key-landmark: #ead9c6;
+  --key-traffic: #5b6975;
+}
+.night {
+  --key-road: #3d4853;
+  --key-avenue: #77643a;
+  --key-pedestrian: #30363c;
+  --key-green: #1f3c30;
+  --key-water: #173a54;
+  --key-landmark: #483a2c;
+  --key-traffic: #aab6c0;
+}
+.key-traffic {
+  --key: var(--key-traffic);
+}
+.key-road {
+  --key: var(--key-road);
+}
+.key-avenue {
+  --key: var(--key-avenue);
+}
+.key-pedestrian {
+  --key: var(--key-pedestrian);
+}
+.key-green {
+  --key: var(--key-green);
+}
+.key-water {
+  --key: var(--key-water);
+}
+.key-landmark {
+  --key: var(--key-landmark);
+}
+.ui .map-attribution {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: 0.3rem 1.5rem;
+  background: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui *,
+  .ui *::before {
+    transition: none !important;
+  }
+  .hint p,
+  .minimap-loading path,
+  .speed[data-shift] .dial-live:not(.dial-fine) {
+    animation: none;
+  }
+  .ui.hud .street {
+    animation-name: street-still;
+  }
+  @keyframes street-still {
+    0%,
+    95% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}

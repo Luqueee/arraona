@@ -1,0 +1,26 @@
+[
+  {
+    "name": "INSPIRE Buildings and Cadastral Parcels, Sabadell (08186)",
+    "author": "Dirección General del Catastro, Ministerio de Hacienda",
+    "license": "Catastro INSPIRE terms of use: free reuse with attribution (© Dirección General del Catastro)",
+    "url": "https://www.catastro.hacienda.gob.es/webinspire/index.html"
+  },
+  {
+    "name": "LiDAR Territorial v3 (2021-2023)",
+    "author": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+    "license": "CC BY 4.0",
+    "url": "https://www.icgc.cat/ca/Geoinformacio-i-mapes/Dades-i-productes/Bessons-digitals-Elevacions/Lidar-Territorial"
+  },
+  {
+    "name": "Ortofoto de Catalunya, current colour orthophoto",
+    "author": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+    "license": "CC BY 4.0",
+    "url": "https://geoserveis.icgc.cat/servei/catalunya/orto-territorial/wms"
+  },
+  {
+    "name": "OpenStreetMap",
+    "author": "OpenStreetMap contributors",
+    "license": "ODbL 1.0",
+    "url": "https://www.openstreetmap.org/copyright"
+  }
+]

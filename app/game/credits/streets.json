@@ -1,0 +1,45 @@
+[
+  {
+    "name": "food-shops.json and shop-fronts.json (shop locations and categories, adapted to local map coordinates)",
+    "author": "© OpenStreetMap contributors; building references © Dirección General del Catastro",
+    "license": "ODbL 1.0 — https://opendatacommons.org/licenses/odbl/1-0/",
+    "url": "https://www.openstreetmap.org/copyright"
+  },
+  {
+    "name": "Base topogràfica 1:500 de Sabadell (WMS btm_composiciomapa)",
+    "author": "Ajuntament de Sabadell",
+    "license": "Open access, no fees or access constraints declared by the service",
+    "url": "https://geoserver.ajsabadell.cat/geoserver/btm/wms"
+  },
+  {
+    "name": "OpenStreetMap",
+    "author": "OpenStreetMap contributors",
+    "license": "ODbL 1.0",
+    "url": "https://www.openstreetmap.org/copyright"
+  },
+  {
+    "name": "INSPIRE cadastral parcels and buildings",
+    "author": "Dirección General del Catastro",
+    "license": "Free reuse with attribution",
+    "url": "https://www.catastro.hacienda.gob.es/webinspire/index.html"
+  },
+  {
+    "name": "Planol de Sabadell: reserves de via pública i mobiliari urbà (WFS geo.sbd)",
+    "author": "Ajuntament de Sabadell",
+    "license": "Open access, no fees or access constraints declared by the service",
+    "url": "https://planol.sabadell.cat/geoserver/geo.sbd/wms"
+  },
+  {
+    "name": "Mapillary: places and texts of traffic signs, read from street photographs",
+    "author": "Mapillary contributors",
+    "license": "CC BY-SA 4.0",
+    "url": "https://www.mapillary.com/",
+    "changes": "Only the position, direction and meaning of the signs are used; every sign is drawn anew"
+  },
+  {
+    "name": "Ortofoto de Catalunya",
+    "author": "Institut Cartogràfic i Geològic de Catalunya",
+    "license": "CC BY 4.0",
+    "url": "https://www.icgc.cat/"
+  }
+]

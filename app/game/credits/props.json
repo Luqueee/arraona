@@ -1,0 +1,62 @@
+[
+  {
+    "name": "Inventari de l'arbrat viari de Sabadell",
+    "author": "Ajuntament de Sabadell",
+    "license": "Dades obertes, sense limitacions d'accés",
+    "url": "https://catalegs.ide.cat/geonetwork/srv/api/records/arbrat-viari-sabadell"
+  },
+  {
+    "name": "OpenStreetMap",
+    "author": "OpenStreetMap contributors",
+    "license": "ODbL 1.0",
+    "url": "https://www.openstreetmap.org/copyright"
+  },
+  {
+    "name": "LiDAR Territorial v3.1, 2021-2023",
+    "author": "Institut Cartogràfic i Geològic de Catalunya (ICGC)",
+    "license": "CC BY 4.0",
+    "url": "https://www.icgc.cat/en/Geoinformation-and-Maps/Data-and-products/Elevations/Territorial-elevations/Territorial-LiDAR"
+  },
+  {
+    "name": "Japanese Sycamore",
+    "author": "Charlotte Baglioni, Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/japanese_sycamore"
+  },
+  {
+    "name": "Japanese Hackberry Bark",
+    "author": "Charlotte Baglioni, Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/japanese_hackberry_bark"
+  },
+  {
+    "name": "Pine Bark",
+    "author": "Dimitrios Savva, Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/pine_bark"
+  },
+  {
+    "name": "Palm Tree Bark",
+    "author": "Dimitrios Savva and Rico Cilliers, Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/palm_tree_bark"
+  },
+  {
+    "name": "Japanese Cedar Bark",
+    "author": "Charlotte Baglioni, Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/japanese_cedar_bark"
+  },
+  {
+    "name": "Bamboo Veneer",
+    "author": "Jenelle van Heerden, Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/bamboo_veneer"
+  },
+  {
+    "name": "Farm Soil",
+    "author": "Amal Kumar, Poly Haven",
+    "license": "CC0 1.0",
+    "url": "https://polyhaven.com/a/farm_soil"
+  }
+]

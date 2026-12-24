@@ -1,0 +1,68 @@
+import { DataTexture, RepeatWrapping, SRGBColorSpace, Texture, Vector4, type WebGLRenderer } from "three";
+import { symbolSheet } from "../../signs/symbolArt";
+import type { ChunkOptions } from "../chunkMesh";
+import { nextFrame } from "./slices";
+import { LAYERS, type Layer, type Photo, TEXTURE_NAMES, TEXTURES, type TextureSet, createMaterial } from "./materials";
+
+/** Decodes off the main thread, which an <img> would only do on upload. */
+async function loadTexture(name: keyof typeof TEXTURES, signal: AbortSignal): Promise<Texture<ImageBitmap>> {
+  const response = await fetch(TEXTURES[name], { signal });
+  if (!response.ok) throw new Error(`${TEXTURES[name]}: HTTP ${response.status}`);
+  const image = await createImageBitmap(await response.blob(), {
+    imageOrientation: "flipY",
+    premultiplyAlpha: "none",
+    colorSpaceConversion: "none",
+  });
+  const texture = new Texture(image);
+  texture.flipY = false;
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.anisotropy = 8;
+  if (name.endsWith("_c")) texture.colorSpace = SRGBColorSpace;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+export interface GroundView {
+  /** How each layer is drawn. */
+  options: Record<Layer, ChunkOptions>;
+  /** Seen on the layer called apron. The far view fills it in. */
+  photo: Photo;
+  dispose(): void;
+}
+
+export async function loadGroundView(gl: WebGLRenderer, signal: AbortSignal): Promise<GroundView> {
+  const textures = await Promise.all(TEXTURE_NAMES.map((name) => loadTexture(name, signal)));
+  const set = {} as TextureSet;
+  for (const [i, name] of TEXTURE_NAMES.entries()) {
+    set[name] = textures[i]!;
+    await nextFrame();
+    signal.throwIfAborted();
+    gl.initTexture(textures[i]!);
+  }
+  set.symbols = await symbolSheet();
+  gl.initTexture(set.symbols);
+  // Dry soil everywhere until the photograph is there.
+  const soil = new DataTexture(new Uint8Array([150, 134, 113, 255]), 1, 1);
+  soil.colorSpace = SRGBColorSpace;
+  soil.needsUpdate = true;
+  const photo: Photo = { map: { value: soil }, frame: { value: new Vector4(-1e6, -1e6, 2e6, 2e6) } };
+  const options = Object.fromEntries(
+    LAYERS.map((layer): [Layer, ChunkOptions] => [
+      layer,
+      { material: createMaterial(layer, set, photo), order: layer === "marking" ? 1 : layer === "cover" ? 2 : 0 },
+    ]),
+  ) as Record<Layer, ChunkOptions>;
+  return {
+    options,
+    photo,
+    dispose() {
+      for (const { material } of Object.values(options)) material.dispose();
+      soil.dispose();
+      set.symbols.dispose();
+      for (const texture of textures) {
+        texture.dispose();
+        texture.image.close();
+      }
+    },
+  };
+}

@@ -1,0 +1,50 @@
+[
+  {
+    "name": "MakeHuman base mesh, targets and default assets",
+    "author": "Data Collection AB, Joel Palmius, Jonas Hauquier and the MakeHuman Community",
+    "license": "CC0 1.0",
+    "url": "https://github.com/makehumancommunity/makehuman"
+  },
+  {
+    "name": "MPFB2 game engine rig and weights",
+    "author": "Joel Palmius and the MakeHuman Community",
+    "license": "CC0 1.0",
+    "url": "https://github.com/makehumancommunity/mpfb2"
+  },
+  {
+    "name": "MakeHuman system assets: hair, eyes, eyelashes, eyebrows, skins, shirts, T-shirts, jacket, jeans and shoes",
+    "author": "Data Collection AB, Joel Palmius, Jonas Hauquier",
+    "license": "CC0 1.0",
+    "url": "https://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html"
+  },
+  {
+    "name": "MakeHuman Skins 01: Young Eurasian Female",
+    "author": "OnlyTheGhosts",
+    "license": "CC0 1.0",
+    "url": "https://static.makehumancommunity.org/assets/assetpacks/skins01.html"
+  },
+  {
+    "name": "MakeHuman Hair 01: Hair 05",
+    "author": "culturalibre",
+    "license": "CC0 1.0",
+    "url": "https://static.makehumancommunity.org/assets/assetpacks/hair01.html"
+  },
+  {
+    "name": "MakeHuman Pants 01, Shirts 01 and Shoes 01: Wool Pants, Tucked T-shirt, Ankle Boots",
+    "author": "MRT (toigo)",
+    "license": "CC0 1.0",
+    "url": "https://static.makehumancommunity.org/assets/assetpacks/shirts01.html"
+  },
+  {
+    "name": "CMU Graphics Lab Motion Capture Database: takes 08_03, 16_46 and 82_08",
+    "author": "Carnegie Mellon University. The database was created with funding from NSF EIA-0196217",
+    "license": "Free for any use",
+    "url": "http://mocap.cs.cmu.edu/"
+  },
+  {
+    "name": "BVH conversion of the CMU database",
+    "author": "Bruce Hahne (cgspeed)",
+    "license": "Free for any use",
+    "url": "https://github.com/una-dinosauria/cmu-mocap"
+  }
+]

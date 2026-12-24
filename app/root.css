@@ -1,0 +1,26 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: #14110f;
+  color: #f4ece0;
+  font-family: system-ui, sans-serif;
+  overflow: hidden;
+}
+
+.stage {
+  position: fixed;
+  inset: 0;
+}
+
+.boot {
+  display: grid;
+  min-height: 100%;
+  margin: 0;
+  place-content: center;
+  text-align: center;
+}
+
+.boot a {
+  color: inherit;
+}

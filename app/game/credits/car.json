@@ -1,0 +1,28 @@
+[
+  {
+    "name": "Toyota AE86 Sprinter Trueno Zenki",
+    "author": "Martin Trafas",
+    "license": "CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/",
+    "url": "https://sketchfab.com/3d-models/toyota-ae86-sprinter-trueno-zenki-a5737bf3cc9b4179a6e5ebe173ff70d9",
+    "changes": "Carrocería, ópticas, ruedas y frenos adaptados a la suspensión, la pintura, las luces y el habitáculo interactivo de Arraona. Simplificación para distintas distancias y sombras. Versiones de tráfico y aparcamiento con paleta y señalización independientes."
+  },
+  {
+    "name": "Mazda RX-7",
+    "author": "danok98",
+    "license": "CC BY 4.0 — https://creativecommons.org/licenses/by/4.0/",
+    "url": "https://sketchfab.com/3d-models/mazda-rx-7-d9f736f66ee24544bec4326ee9b135b9",
+    "changes": "Reescalado y alineación con la física; separación de carrocería, cristales y ruedas; adaptación de materiales, simplificación de geometría para LOD y unión con los mandos existentes."
+  },
+  {
+    "name": "Inter, used for the dial figures",
+    "author": "The Inter Project Authors",
+    "license": "SIL Open Font License 1.1",
+    "url": "https://github.com/rsms/inter"
+  },
+  {
+    "name": "DejaVu Sans Mono, used for the number plates",
+    "author": "DejaVu Fonts Team, based on Bitstream Vera",
+    "license": "Bitstream Vera and Arev font licences; changes in the public domain",
+    "url": "https://dejavu-fonts.github.io/"
+  }
+]
