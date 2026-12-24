@@ -1,11 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import type { Room } from "@colyseus/core";
-import { registerRanking } from "../../tools/multiplayer/ranking";
+import type { Room } from "../../apps/server/src/ports/room";
+import { registerRanking } from "../../apps/server/src/application/ranking";
+import { createSqliteRanking } from "../../apps/server/src/adapters/sqlite/drivers";
 
 function setup() {
   const db = new Database(":memory:");
-  db.exec(`CREATE TABLE players (id TEXT PRIMARY KEY, name TEXT NOT NULL, meters REAL NOT NULL DEFAULT 0, secret TEXT);
+  db.run(`CREATE TABLE players (id TEXT PRIMARY KEY, name TEXT NOT NULL, meters REAL NOT NULL DEFAULT 0, secret TEXT);
     CREATE TABLE race_results (player_id TEXT, course TEXT, place INTEGER, time_ms INTEGER);
     INSERT INTO players VALUES ('a', 'Ana', 1234, 'private'), ('b', 'Biel', 500, 'private');
     INSERT INTO race_results VALUES ('a', 'Centro', 1, 12000), ('a', 'Centro', 2, 11000),
@@ -15,7 +16,7 @@ function setup() {
     onMessage: (type: string, handler: typeof handlers extends Map<string, infer H> ? H : never) =>
       handlers.set(type, handler),
   } as unknown as Room;
-  registerRanking(room, db, (session) => (session === "online" ? "a" : undefined));
+  registerRanking(room, createSqliteRanking(db), (session) => (session === "online" ? "a" : undefined));
   const request = (type: string, value: unknown) => {
     let result: unknown;
     handlers.get(type)!(

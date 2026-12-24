@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { cells, useCells } from "../../app/game/world/cells";
-import { closeMap, follow, setStage } from "../../app/game/world/stream";
+import { cells, useCells } from "../../apps/web/src/shared/world/cells";
+import { closeMap, follow, setStage } from "../../apps/web/src/shared/world/stream";
 
 interface Message {
   type: string;

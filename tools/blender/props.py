@@ -36,7 +36,7 @@ MODELS = os.path.join(OUT, "models")
 SIZE = 1024
 NORMAL_SIZE = 512
 
-# Texture array layers, mirrored in app/game/world/props/textures.ts
+# Texture array layers, mirrored in apps/web/src/app/world/props/textures.ts
 BARK_PLANE, BARK_HACKBERRY, BARK_PINE, BARK_PALM, BARK_CYPRESS = range(5)
 LEAF_PLANE, LEAF_HACKBERRY, LEAF_GENERIC, LEAF_PINE, LEAF_PALM, LEAF_CYPRESS = range(5, 11)
 TREE_LAYERS = 11
@@ -729,7 +729,7 @@ def paint_print():
     f.text("BUS", 0.18, 1.865, 0.111, "#087a47", 0.13, 0.003)
     f.text("Sabadell", 0.64, 1.865, 0.093, "#263a42", 0.13)
     f.rect(1, 0, 2, 2, "#f9faf7")
-    with open(os.path.join(ROOT, "tools/tus-stops.json")) as source:
+    with open(os.path.join(ROOT, "tools/world/data/tus-stops.json")) as source:
         labels = [dict(ref="", name="Autobús", lines=[]), *json.load(source)]
     if len(labels) > 4 * 42:
         raise ValueError("Bus stop plates exceed the PRINT atlas")

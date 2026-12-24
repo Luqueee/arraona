@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import { inPolygon, signedArea } from "../../tools/lib/buildings/geom";
-import { node, withoutCrumbs } from "../../tools/lib/streets/surfaces";
-import { cutTo, splitSurfaces } from "../../tools/lib/streets/seams";
+import { inPolygon, signedArea } from "../../tools/world/lib/buildings/geom";
+import { node, withoutCrumbs } from "../../tools/world/lib/streets/surfaces";
+import { cutTo, splitSurfaces } from "../../tools/world/lib/streets/seams";
 
 test("a snapped duplicate corner does not erase the ground at a cell border", () => {
   const [surface] = node([

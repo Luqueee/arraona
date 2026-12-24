@@ -6,6 +6,10 @@ These instructions apply to the entire repository. See [README.md](README.md) fo
 
 Write all code in English. This includes identifiers, filenames, comments, documentation strings, test descriptions, log messages and developer-facing errors. Use the same rule for scripts, configuration keys you define and generated code templates. Keep player-facing text in its intended language and preserve external API names and data formats.
 
+## Architecture
+
+Use kebab-case paths, explicit named barrels and type-only imports. Inside a module import implementation files directly; outside it use its index. Across workspaces use the public package name. Register dependencies explicitly, never auto-approve new edges or increase quality limits to silence a check. See [ADR 0001](docs/decisions/0001-architecture-boundaries.md).
+
 ## Before editing
 
 - Check the branch, worktree and local changes. Never discard or commit someone else's work. Use separate branches and worktrees for parallel tasks. Assign one owner to each shared file.
@@ -26,11 +30,11 @@ npx --yes @fission-ai/openspec@2.4.2 list --specs
 
 ## Engine constraints
 
-- **Simulation:** Preserve the fixed time step and interpolation in `app/game/player/simulation.ts`. Keep physics independent of frame rate. Keep per-frame state out of React updates.
-- **Rendering:** `FrameDriver.tsx` schedules frames on demand and `env/Effects.tsx` runs the compositor. Do not add a second render loop. Reuse buffers and objects in hot paths. Release GPU resources and terminate workers on teardown.
-- **World:** Review `app/game/contracts.ts` before changing data formats. Update the generator, consumers and affected tests together. Never hand-edit generated files. Use `--draft` instead of publishing the world to test local changes.
-- **Networking:** Check both ends of each message in `app/game/multiplayer/` and `tools/multiplayer/`. Treat the test track and city as separate scenarios. Verify client and server compatibility.
-- **Assets:** Preserve provenance and licensing information in `app/game/credits/`. Never commit `.env`, credentials, `mods/`, `data/`, `public/world/` or build outputs.
+- **Simulation:** Preserve the fixed time step and interpolation in `packages/simulation/src/runtime/simulation.ts`. Keep physics independent of frame rate. Keep per-frame state out of React updates.
+- **Rendering:** `FrameDriver.tsx` schedules frames on demand and `env/effects.tsx` runs the compositor. Do not add a second render loop. Reuse buffers and objects in hot paths. Release GPU resources and terminate workers on teardown.
+- **World:** Review `packages/shared/src/data/contracts.ts` before changing data formats. Update the generator, consumers and affected tests together. Never hand-edit generated files. Use `--draft` instead of publishing the world to test local changes.
+- **Networking:** Check both ends of each message in `apps/web/src/game/multiplayer/` and `apps/server/src/`. Treat the test track and city as separate scenarios. Verify client and server compatibility.
+- **Assets:** Preserve provenance and licensing information in `apps/web/src/game/credits/`. Never commit `.env`, credentials, `mods/`, `data/`, `public/world/` or build outputs.
 
 ## Verification and delivery
 

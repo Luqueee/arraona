@@ -1,0 +1,17 @@
+{
+  "name": "@arraona/protocol",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "bun --bun tsc --noEmit",
+    "test": "bun test ./tests"
+  },
+  "dependencies": {
+    "@arraona/physics": "workspace:*",
+    "@arraona/shared": "workspace:*",
+    "zod": "^4.6.7"
+  }
+}

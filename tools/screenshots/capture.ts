@@ -17,11 +17,14 @@ export interface View extends Angle {
 export async function capture(views: View[]) {
   const root = resolve(import.meta.dir, "../..");
   const url = process.env.ARRAONA_URL;
-  if (!url && !(await Bun.file(root + "/build/client/index.html").exists()))
+  if (!url && !(await Bun.file(root + "/apps/web/build/client/index.html").exists()))
     throw new Error("Run bun run build or set ARRAONA_URL");
   const server = url
     ? null
-    : Bun.spawn([process.execPath, "tools/play.ts", "build/client", "0"], { cwd: root, stdout: "pipe" });
+    : Bun.spawn([process.execPath, "apps/server/src/play.ts", "apps/web/build/client", "0"], {
+        cwd: root,
+        stdout: "pipe",
+      });
   try {
     const address =
       url ||

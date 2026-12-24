@@ -20,15 +20,15 @@ import fetch  # noqa: E402
 fetch.ensure()
 
 import clips  # noqa: E402
-import hairdo  # noqa: E402
-import hands as H  # noqa: E402
-import meshes as M  # noqa: E402
+from appearance import hairdo  # noqa: E402
+from appearance import hands as H  # noqa: E402
+from appearance import meshes as M  # noqa: E402
 import mh  # noqa: E402
 import nuria  # noqa: E402
 import people  # noqa: E402
-import skin as K  # noqa: E402
-import surfaces as S  # noqa: E402
-import wardrobe as W  # noqa: E402
+from appearance import skin as K  # noqa: E402
+from appearance import surfaces as S  # noqa: E402
+from appearance import wardrobe as W  # noqa: E402
 
 
 MODELS = os.path.join(ROOT, "public", "models", "character")

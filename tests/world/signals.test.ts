@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { Amber, Green, Out, Red, type SignalSource } from "../../app/game/traffic/signals";
-import { updateLamps } from "../../app/game/world/props/signals";
+import { Amber, Green, Out, Red, type SignalSource } from "@arraona/traffic";
+import { updateLamps } from "../../apps/web/src/app/world/props/signals";
 
 test("streamed signals default to red and follow street indices rather than draw order", () => {
   const state = Float32Array.of(0, 2, 0, 0, 0, 1);

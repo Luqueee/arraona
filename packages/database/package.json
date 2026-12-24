@@ -1,0 +1,17 @@
+{
+  "name": "@arraona/database",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "bun --bun tsc --noEmit",
+    "test": "bun test ./tests"
+  },
+  "dependencies": {
+    "@arraona/protocol": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["tsconfig.base.json", "patches/**"],
+  "tasks": {
+    "dev": {
+      "cache": false,
+      "persistent": true
+    },
+    "build": {
+      "outputs": ["build/**"]
+    },
+    "@arraona/web#build": {
+      "cache": false,
+      "passThroughEnv": ["VITE_*"]
+    },
+    "typegen": {
+      "outputs": [".react-router/types/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^typecheck", "typegen"]
+    },
+    "test": {
+      "dependsOn": ["^transit"]
+    },
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    "//#test:integration": {
+      "cache": false
+    },
+    "//#architecture:check": {
+      "cache": false
+    },
+    "//#api:check": {
+      "cache": false
+    },
+    "//#test:tools": {
+      "cache": false
+    }
+  }
+}

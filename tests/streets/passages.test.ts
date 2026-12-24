@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { areaOf, polygonsOf } from "../../tools/lib/streets/region";
-import { passageRoads } from "../../tools/lib/streets/passages";
-import type { OsmWay } from "../../tools/lib/streets/osm";
+import { areaOf, polygonsOf } from "../../tools/world/lib/streets/region";
+import { passageRoads } from "../../tools/world/lib/streets/features/passages";
+import type { OsmWay } from "../../tools/world/lib/streets/sources/osm";
 
 const building = { ring: [-3, -3, -3, 3, 3, 3, 3, -3], holes: [] };
 const road = (tags: Record<string, string>, path = [-10, 0, 10, 0]): OsmWay => ({ id: 1, nodes: [1, 2], path, tags });

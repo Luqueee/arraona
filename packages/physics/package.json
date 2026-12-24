@@ -1,0 +1,17 @@
+{
+  "name": "@arraona/physics",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "bun --bun tsc --noEmit",
+    "test": "bun test ./tests"
+  },
+  "dependencies": {
+    "@arraona/shared": "workspace:*",
+    "@arraona/vehicles": "workspace:*",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  }
+}

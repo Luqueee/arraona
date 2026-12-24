@@ -1,30 +1,16 @@
 {
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      "@tools/*": ["./tools/*"],
+      "~/*": ["./apps/web/src/*"]
+    }
+  },
   "include": [
-    "app",
     "tools",
     "tests",
     "assets/buildings/*/screenshots/capture.ts",
-    "*.config.ts",
-    ".react-router/types/**/*"
-  ],
-  "compilerOptions": {
-    "rootDir": ".",
-    "target": "ES2024",
-    "lib": ["DOM", "DOM.Iterable", "ES2024"],
-    "types": ["bun", "vite/client"],
-    "module": "ESNext",
-    "moduleResolution": "bundler",
-    "jsx": "react-jsx",
-    "rootDirs": [".", "./.react-router/types"],
-    "paths": {
-      "~/*": ["./app/*"],
-      "@tools/*": ["./tools/*"]
-    },
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "verbatimModuleSyntax": true,
-    "resolveJsonModule": true,
-    "skipLibCheck": true,
-    "noEmit": true
-  }
+    "apps/web/src/**/*.d.ts",
+    "apps/web/src/app/engine/player/gameplay.tsx"
+  ]
 }

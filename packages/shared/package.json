@@ -1,0 +1,15 @@
+{
+  "name": "@arraona/shared",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "bun --bun tsc --noEmit",
+    "test": "bun test ./tests"
+  },
+  "dependencies": {
+    "zustand": "^5.1.1"
+  }
+}

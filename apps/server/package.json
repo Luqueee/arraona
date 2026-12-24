@@ -1,0 +1,21 @@
+{
+  "name": "@arraona/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cd ../.. && bun apps/server/src/global.ts",
+    "build": "bun build src/global.ts src/play.ts --target=bun --packages=external --outdir=build",
+    "typecheck": "bun --bun tsc --noEmit"
+  },
+  "dependencies": {
+    "@arraona/database": "workspace:*",
+    "@arraona/protocol": "workspace:*",
+    "@arraona/shared": "workspace:*",
+    "@arraona/simulation": "workspace:*",
+    "@arraona/vehicles": "workspace:*",
+    "@colyseus/bun-websockets": "0.18.5",
+    "@colyseus/core": "0.18.30",
+    "@colyseus/sdk": "0.18.10",
+    "@dimforge/rapier3d-compat": "^0.21.0"
+  }
+}

@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { Ray, Vector3 } from "three";
-import type { BuildingPart } from "../../../app/game/contracts";
-import { prepareCellPhysics } from "../../../app/game/player/physics/cellPhysics";
-import { paintSight, SightMask } from "../../../app/game/traffic/raster";
+import type { BuildingPart } from "@arraona/shared";
+import { prepareCellPhysics } from "@arraona/simulation";
+import { paintSight, SightMask } from "@arraona/traffic";
 
 // A covered street through a block, with a split front edge and a one-centimetre rounding difference at the exit.
 const block: BuildingPart = {

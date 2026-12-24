@@ -6,15 +6,11 @@
  * With a mod that has a `reference.json` beside its model, every figure is printed against its reference.
  */
 import RAPIER from "@dimforge/rapier3d-compat";
-import { CARS } from "../../app/game/contracts";
-import type { CarId, CarMod } from "../../app/game/contracts";
-import { specOf } from "../../app/game/player/carSpecs";
-import type { CarSpec } from "../../app/game/player/carSpecs";
-import type { CellPhysics } from "../../app/game/player/physics/cellPhysics";
-import { STEP, Simulation, idleControls } from "../../app/game/player/simulation";
-import type { Controls } from "../../app/game/player/simulation";
-import { packStreets } from "../../app/game/player/streetIndex";
-import { rasterSurfaces } from "../../app/game/player/surfaceMap";
+import { CARS, type CarId, type CarMod } from "@arraona/shared";
+import { specOf, type CarSpec } from "@arraona/vehicles";
+import { type CellPhysics, STEP, Simulation, idleControls, type Controls } from "@arraona/simulation";
+import { packStreets } from "@arraona/world";
+import { rasterSurfaces } from "@arraona/physics";
 
 const G = 9.81;
 const KMH = 3.6;

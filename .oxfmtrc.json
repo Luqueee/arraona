@@ -7,8 +7,9 @@
   "ignorePatterns": [
     "public/**",
     "data/**",
-    "build/**",
-    ".react-router/**",
+    "**/build/**",
+    "**/.turbo/**",
+    "**/.react-router/**",
     "assets/**/*.json",
     "**/*.md",
     "**/*.yaml",

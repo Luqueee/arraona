@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
-import type { AddressFile } from "../../app/game/contracts";
-import { placeOnRoad, searchAddress } from "../../app/ui/map/addresses";
-import { eachPoint, type MapStreet, packRing } from "../../app/ui/map/mapFile";
+import type { AddressFile } from "@arraona/shared";
+import { placeOnRoad, searchAddress } from "../../apps/web/src/shared/addresses";
+import { eachPoint, type MapStreet, packRing } from "@arraona/world";
 
 const file = (await Bun.file("public/world/addresses.json").json()) as AddressFile;
 const search = (query: string) => searchAddress(file, query, (x, z) => Math.max(Math.abs(x), Math.abs(z)) > 455);

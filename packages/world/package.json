@@ -1,0 +1,16 @@
+{
+  "name": "@arraona/world",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "bun --bun tsc --noEmit",
+    "test": "bun test ./tests"
+  },
+  "dependencies": {
+    "@arraona/shared": "workspace:*",
+    "three": "~0.187.0"
+  }
+}

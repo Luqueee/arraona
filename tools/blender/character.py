@@ -18,11 +18,11 @@ import fetch  # noqa: E402
 fetch.ensure()
 
 import clips  # noqa: E402
-import hands as H  # noqa: E402
-import jacket  # noqa: E402
-import meshes as M  # noqa: E402
+from appearance import hands as H  # noqa: E402
+from appearance import jacket  # noqa: E402
+from appearance import meshes as M  # noqa: E402
 import nuria  # noqa: E402
-import surfaces as S  # noqa: E402
+from appearance import surfaces as S  # noqa: E402
 
 BUILD = S.BUILD
 GLB = os.path.join(ROOT, "public", "models", "character.glb")

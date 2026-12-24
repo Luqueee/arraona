@@ -1,0 +1,23 @@
+{
+  "name": "@arraona/simulation",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "bun --bun tsc --noEmit",
+    "test": "bun test ./tests"
+  },
+  "dependencies": {
+    "@arraona/pedestrians": "workspace:*",
+    "@arraona/physics": "workspace:*",
+    "@arraona/protocol": "workspace:*",
+    "@arraona/shared": "workspace:*",
+    "@arraona/vehicles": "workspace:*",
+    "@arraona/world": "workspace:*",
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "~0.187.0",
+    "zustand": "^5.1.1"
+  }
+}

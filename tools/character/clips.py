@@ -4,7 +4,7 @@ import numpy as np
 from bpy_extras import anim_utils
 from mathutils import Matrix
 
-import meshes as M
+from appearance import meshes as M
 import motion as K
 
 FPS = 60
