@@ -128,14 +128,26 @@ const COLOR: Record<Layer, string> = {
   stone: /* glsl */ `
     first(color, vGround / 2.4);
     // Passeig de la Plaça Major, west of the service lane. Only pedestrian stone reaches this block.
-    vec2 grid = vec2(vPlan.x - 0.065 * vPlan.y, vPlan.y + 0.065 * vPlan.x);
-    if (vPlan.y >= 5.0 && vPlan.y < 154.0 && grid.x >= 143.0 && grid.x < 170.0) {
-      float joint = max(jointLine(grid.x / 0.6, 0.008), jointLine(grid.y / 0.4, 0.012));
-      float slab = unitTone(floor(grid / vec2(0.6, 0.4)), grid);
-      color = vec3(0.49, 0.47, 0.44) * mix(0.84, 1.12, slab) * mix(0.86, 1.12, fine.r);
-      color *= 1.0 - 0.56 * joint;
-      gSlope *= 0.35;
-      gRough = 0.88;
+    const mat2 paving = mat2(1.0, 0.065, -0.065, 1.0);
+    const vec2 size = vec2(0.6, 0.4);
+    vec2 grid = paving * vPlan;
+    vec2 footprint = fwidth(grid);
+    bool passeig = vPlan.y >= 5.0 && vPlan.y < 154.0 && grid.x >= 143.0 && grid.x < 170.0;
+    if (passeig) {
+      // Signed distance to the joint in metres. Widen subpixel bevels but reduce their contrast.
+      vec2 cell = grid / size;
+      vec2 offset = (fract(cell + 0.5) - 0.5) * size;
+      vec2 width = 0.006 + 0.5 * footprint;
+      vec2 t = clamp(offset / width, -1.0, 1.0);
+      vec2 groove = (1.0 - t * t) * (0.006 / width);
+      float joint = max(groove.x, groove.y);
+      float slab = unitTone(floor(cell), grid);
+      float detail = 1.0 - smoothstep(0.08, 0.4, max(footprint.x, footprint.y));
+      color = vec3(0.46, 0.455, 0.445) * (1.0 + 0.22 * (slab - 0.5) * detail);
+      color *= mix(0.86, 1.12, fine.r) * (1.0 - 0.50 * joint);
+      // The bevel faces into the joint. Replace the staggered stone normal, not just its colour.
+      gSlope = (-0.65 * t * groove) * paving + (fine.gb - 0.5) * 0.045;
+      gRough = 0.84 + 0.1 * joint;
     } else {
       float row = floor(vGround.y / 0.4);
       vec2 unit = vec2(floor((vGround.x + mod(row + 1.0, 2.0) * 0.3) / 0.6), row);
@@ -337,6 +349,16 @@ function patch(layer: Layer, textures: TextureSet, photo: Photo) {
       .replace(
         "#include <normal_fragment_maps>",
         /* glsl */ `
+        ${
+          layer === "stone"
+            ? /* glsl */ `
+        // Project east/south onto the mesh's local paving axes.
+        if (passeig) {
+          vec3 tilt = mat3(viewMatrix) * vec3(gSlope.x, 0.0, gSlope.y);
+          gSlope = vec2(dot(tilt, tbn[0]), dot(tilt, tbn[1]));
+        }`
+            : ""
+        }
         vec2 slope = gSlope * normalScale;
         normal = normalize(tbn * vec3(slope, sqrt(max(0.05, 1.0 - dot(slope, slope)))));`,
       );
