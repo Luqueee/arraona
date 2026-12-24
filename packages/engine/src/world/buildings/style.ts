@@ -1,4 +1,19 @@
 import type { BuildingPart, BuildingUse } from "@arraona/shared";
+import {
+  PLASTER,
+  RENDER,
+  BRICK,
+  MODERN,
+  STONE,
+  WOOD,
+  LOUVRE,
+  ROLLER,
+  ALUMINIUM,
+  DARK,
+  CLAY_WALL,
+  PARTY_RENDER,
+  type Weighted,
+} from "./palette";
 import { LAYER, SHUTTER, RAIL, pack, type Rail } from "./writers";
 
 /** xfnv1a followed by mulberry32: one independent, repeatable stream per string. */
@@ -28,6 +43,7 @@ export type Kind =
 
 export interface Style {
   kind: Kind;
+  housing: "house" | "apartments" | null;
   /** Packed colours, payload = texture layer. */
   wall: number;
   court: number;
@@ -59,103 +75,6 @@ export interface Style {
   shopShare: number;
   seed: number;
 }
-
-type Weighted = readonly (readonly [number, number])[];
-
-const PLASTER: Weighted = [
-  [0xe6d9bd, 5],
-  [0xe9e2d0, 5],
-  [0xdcc79c, 4],
-  [0xd6b27a, 3],
-  [0xe3cb94, 3],
-  [0xd3cec2, 4],
-  [0xd9b9a3, 2],
-  [0xd2a58e, 1.6],
-  [0xc98f68, 1.2],
-  [0xe8dfd6, 3],
-  [0xbfc2b2, 1],
-  [0xc3cbcc, 0.8],
-  [0xd0b795, 3],
-  [0xb98a62, 0.8],
-];
-const RENDER: Weighted = [
-  [0xe3ded2, 5],
-  [0xd8cdb6, 4],
-  [0xcdbfa4, 3],
-  [0xc9c6bf, 3],
-  [0xddd0bf, 2],
-  [0xc4a98a, 1],
-];
-const BRICK: Weighted = [
-  [0xa8674a, 4],
-  [0xb87b58, 4],
-  [0x9a5a41, 3],
-  [0xc29068, 2.5],
-  [0x8a5442, 1.5],
-  [0xc9a380, 1.5],
-];
-const MODERN: Weighted = [
-  [0xe6e4de, 5],
-  [0xd2ccc0, 3],
-  [0xb4b1aa, 2.5],
-  [0x8b8984, 1.2],
-  [0xcdbda4, 3],
-  [0x6d6a66, 0.8],
-];
-const STONE: Weighted = [
-  [0xc9bba0, 4],
-  [0xd6cab2, 4],
-  [0xb9b2a4, 3],
-  [0xe2dccd, 3],
-];
-const WOOD: Weighted = [
-  [0x5b3c26, 4],
-  [0x6f4d31, 3],
-  [0x3f2c20, 2],
-  [0xe5e0d4, 4],
-  [0x3d4a3d, 1.5],
-  [0x7a746a, 1],
-];
-const LOUVRE: Weighted = [
-  [0x2f4a37, 4],
-  [0x3f5a45, 2],
-  [0x5c3d28, 4],
-  [0x7c5a3c, 2],
-  [0xd9d4c6, 2.5],
-  [0x566470, 1.2],
-  [0x8f8a7e, 1],
-];
-const ROLLER: Weighted = [
-  [0xe4e1d8, 5],
-  [0xcfc7b4, 3],
-  [0x9a7f5f, 2],
-  [0x6b4a33, 1.6],
-  [0x8f918f, 1.5],
-];
-const ALUMINIUM: Weighted = [
-  [0xe8e8e6, 4],
-  [0xa9abac, 3],
-  [0x4a3a2e, 2.5],
-  [0x2d2f31, 1.5],
-];
-const DARK: Weighted = [
-  [0x2b2d2f, 4],
-  [0x47494b, 3],
-  [0x8d9092, 2],
-  [0xe4e4e2, 1],
-];
-const CLAY_WALL: Weighted = [
-  [0xb0744f, 3],
-  [0xa7694a, 2],
-  [0xc2a184, 2],
-];
-const PARTY_RENDER: Weighted = [
-  [0xc9bfae, 4],
-  [0xb8b0a2, 4],
-  [0xd3c8b4, 3],
-  [0xa59d90, 2],
-  [0xc4a78c, 1.5],
-];
 
 export function pick(options: Weighted, r: number): number {
   let total = 0;
@@ -215,6 +134,7 @@ export function styleFor(part: BuildingPart, floors: number): Style {
   const surround = r();
 
   const style: Style = {
+    housing: housingScale(part, floors),
     kind,
     wall: pack(plaster, surface < 0.55 ? LAYER.plaster : LAYER.roughPlaster),
     court: pack(pick(RENDER, r()), LAYER.roughPlaster),
@@ -373,18 +293,56 @@ export function styleFor(part: BuildingPart, floors: number): Style {
       style.plinth = 1.2;
     }
   }
-  // Contemporary industrial sheds are clad in pale sheet metal rather than
-  // the brick and arched openings of the older factories in the city centre.
-  if (part.use === "industrial" && part.year >= 1975) {
-    style.wall = pack(pick(MODERN, r()), LAYER.metal);
-    style.court = style.wall;
-    style.trim = pack(0xa6a49d, 0);
-    style.stone = pack(0xa6a49d, LAYER.concrete);
-    style.plinth = 0.8;
-    style.arch = 0;
-    style.cornice = 0;
-    style.parapet = 0.25;
-  }
+  if (part.use === "industrial" && part.year >= 1975) cladShed(style, r);
   if (old) style.courtFrame = pack(r() < 0.5 ? wood : aluminium, 70);
+  return finishHousing(style, part.year, surface, balconyMix);
+}
+
+function finishHousing(style: Style, year: number, surface: number, balconyMix: number) {
+  if (style.housing === "house") dressHouse(style, year, surface, balconyMix);
+  if (style.housing === "apartments") dressApartments(style, year, surface);
   return style;
+}
+
+function housingScale(part: BuildingPart, floors: number) {
+  if (part.use !== "residential" || part.landmark) return null;
+  return floors <= 2 ? "house" : "apartments";
+}
+
+function dressHouse(style: Style, year: number, surface: number, balconyMix: number) {
+  if (style.balcony === "long") style.balcony = "each";
+  if (year < 1950) return;
+  if (year < 1988) {
+    if (surface > 0.55) style.wall = pack(pick(BRICK, (surface - 0.55) / 0.45), LAYER.brick);
+    return;
+  }
+  style.bay = 2.5 + surface * 0.4;
+  style.openW = 1.05 + surface * 0.2;
+  style.balcony = balconyMix < 0.65 ? "none" : "each";
+  style.slab = 0.55;
+  style.groundHeight = 3.3;
+  style.shopShare = 0;
+}
+
+function dressApartments(style: Style, year: number, surface: number) {
+  if (year < 1950) {
+    style.bay = 2.8;
+    style.openW = 1.2;
+    style.slab = 0.8;
+  } else if (year < 1965 && surface < 0.4) {
+    // Early walk-up blocks often have plain rendered fronts without projecting terraces.
+    style.wall = pack(pick(RENDER, surface / 0.4), LAYER.roughPlaster);
+    style.balcony = "none";
+  }
+}
+
+function cladShed(style: Style, r: () => number) {
+  style.wall = pack(pick(MODERN, r()), LAYER.metal);
+  style.court = style.wall;
+  style.trim = pack(0xa6a49d, 0);
+  style.stone = pack(0xa6a49d, LAYER.concrete);
+  style.plinth = 0.8;
+  style.arch = 0;
+  style.cornice = 0;
+  style.parapet = 0.25;
 }

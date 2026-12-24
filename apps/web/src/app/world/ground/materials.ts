@@ -127,13 +127,24 @@ const COLOR: Record<Layer, string> = {
   `,
   stone: /* glsl */ `
     first(color, vGround / 2.4);
-    float row = floor(vGround.y / 0.4);
-    vec2 unit = vec2(floor((vGround.x + mod(row + 1.0, 2.0) * 0.3) / 0.6), row);
-    float tone = unitTone(unit, vGround * 0.4);
-    color *= mix(0.78, 1.22, tone) * mix(0.84, 1.12, mid.r) * mix(0.9, 1.08, wide.g);
-    float stain = smoothstep(0.62, 0.8, fine.r * 0.5 + mid.g * 0.5);
-    color *= mix(vec3(1.0), vec3(0.74, 0.72, 0.68), stain);
-    gRough = clamp(gRough - 0.1 * stain, 0.0, 1.0);
+    // Passeig de la Plaça Major, west of the service lane. Only pedestrian stone reaches this block.
+    vec2 grid = vec2(vPlan.x - 0.065 * vPlan.y, vPlan.y + 0.065 * vPlan.x);
+    if (vPlan.y >= 5.0 && vPlan.y < 154.0 && grid.x >= 143.0 && grid.x < 170.0) {
+      float joint = max(jointLine(grid.x / 0.6, 0.008), jointLine(grid.y / 0.4, 0.012));
+      float slab = unitTone(floor(grid / vec2(0.6, 0.4)), grid);
+      color = vec3(0.49, 0.47, 0.44) * mix(0.84, 1.12, slab) * mix(0.86, 1.12, fine.r);
+      color *= 1.0 - 0.56 * joint;
+      gSlope *= 0.35;
+      gRough = 0.88;
+    } else {
+      float row = floor(vGround.y / 0.4);
+      vec2 unit = vec2(floor((vGround.x + mod(row + 1.0, 2.0) * 0.3) / 0.6), row);
+      float tone = unitTone(unit, vGround * 0.4);
+      color *= mix(0.78, 1.22, tone) * mix(0.84, 1.12, mid.r) * mix(0.9, 1.08, wide.g);
+      float stain = smoothstep(0.62, 0.8, fine.r * 0.5 + mid.g * 0.5);
+      color *= mix(vec3(1.0), vec3(0.74, 0.72, 0.68), stain);
+      gRough = clamp(gRough - 0.1 * stain, 0.0, 1.0);
+    }
   `,
   cobble: /* glsl */ `
     first(color, vGround / 2.02);
