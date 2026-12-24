@@ -5,6 +5,9 @@ import { runtime, useGame } from "../state";
 import { CITY, CITY_PORT, INTERVAL, cars, clock, markers, spawn, validated, type Motion, type Snapshot } from "./cityProtocol";
 import { type Peer, playerMarkers, useRace } from "./client";
 import { bindWorld, receive } from "./world";
+import { connectSocial } from "./social";
+import { correction, type Correction } from "./cityProtocol";
+import type { Vehicle } from "../player/vehicle";
 
 function pack(c: CarState): Motion[3] {
   const [a, b, d, e] = c.wheels;
@@ -21,6 +24,10 @@ interface Sample extends Peer {
 
 export class CityClient {
   private connection?: Room;
+  private closeSocial?: () => void;
+  private correction?: Correction;
+  private vehicle?: Vehicle;
+  private placement = 0;
   private active = false;
   private generation = 0;
   private retry?: ReturnType<typeof setTimeout>;
@@ -38,6 +45,9 @@ export class CityClient {
 
   private clear(status: string) {
     this.ready = false;
+    this.correction = undefined;
+    this.closeSocial?.();
+    this.closeSocial = undefined;
     this.nearby.clear();
     playerMarkers.clear();
     bindWorld();
@@ -81,9 +91,11 @@ export class CityClient {
     const handlers = new Map<string, (raw: unknown) => void>([
       ["clock", validated(clock, time => {
         this.ready = true;
+        this.closeSocial ??= connectSocial(room);
         bindWorld((topic, value) => room.send(topic, value), time);
       })],
       ["spawn", validated(spawn, jump => useGame.setState({ jump }))],
+      ["correction", validated(correction, data => { this.correction = data; })],
       ["map", validated(markers, points => {
         playerMarkers.clear();
         for (const [id, x, z, heading] of points) {
@@ -127,13 +139,22 @@ export class CityClient {
     if (changed) useRace.setState({ peers: [...this.nearby.values()] });
   }
 
-  frame() {
+  frame(vehicle: Vehicle) {
     if (!this.ready) return;
     const now = performance.now();
-    if (now - this.sent >= INTERVAL && !useGame.getState().jump) {
+    const relocated = this.vehicle && (vehicle !== this.vehicle || vehicle.placement !== this.placement);
+    if (this.correction && !relocated) {
+      const [x, y, z, vx, vy, vz] = this.correction;
+      vehicle.body.setTranslation({ x, y, z }, true);
+      vehicle.body.setLinvel({ x: vx, y: vy, z: vz }, true);
+    }
+    this.correction = undefined;
+    if ((relocated || now - this.sent >= INTERVAL) && !useGame.getState().jump) {
       const { carId, modId } = useGame.getState();
       const c = runtime.car;
-      this.connection!.send("motion", [carId, modId, c.paint, pack(c)] satisfies Motion);
+      this.connection!.send(relocated ? "relocate" : "motion", [carId, modId, c.paint, pack(c)] satisfies Motion);
+      this.vehicle = vehicle;
+      this.placement = vehicle.placement;
       this.sent = now;
     }
     for (const { id, car, before: a, after: b, received } of this.nearby.values()) {

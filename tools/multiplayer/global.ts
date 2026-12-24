@@ -8,6 +8,9 @@ import { registerCrowd } from "./crowd";
 import { registerDamage } from "./damage";
 import type { Send, WorldHub } from "./hub";
 import { registerTraffic } from "./traffic";
+import RAPIER from "@dimforge/rapier3d-compat";
+import { Authority } from "./authority";
+import { registerSocial } from "./social";
 
 
 // Use unoccupied parking bays from the same deterministic layout as the city client.
@@ -35,6 +38,8 @@ class Sabadell extends Room {
   private readonly drivers = new Map<string, Driver>();
   private readonly replay: ((send: Send) => void)[] = [];
   private markerTime = 0;
+  private readonly authority = new Authority();
+  private social!: ReturnType<typeof registerSocial>;
 
   onCreate({ bays }: { bays: Placed[] }) {
     this.roomId = CITY;
@@ -61,12 +66,19 @@ class Sabadell extends Room {
     registerDamage(hub);
     registerTraffic(hub);
     registerCrowd(hub);
-    this.onMessage("motion", (client, raw: unknown) => {
+    this.social = registerSocial(this);
+    const submit = (client: Client, raw: unknown, relocate: boolean) => {
       const result = motion.safeParse(raw);
       if (!result.success) return;
       const id = client.sessionId;
       const x = result.data[3][0], z = result.data[3][2];
       let p = this.drivers.get(id);
+      if (relocate && p?.motion && !p.spawn && Math.abs(result.data[3][7]) < 3) {
+        this.social.forfeit(id);
+        this.authority.remove(id);
+        this.drivers.delete(id);
+        p = undefined;
+      }
       if (!p) {
         const free = (b: Placed) => {
           for (const other of this.drivers.values()) if ((other.x - b.x) ** 2 + (other.z - b.z) ** 2 < 30) return false;
@@ -79,13 +91,16 @@ class Sabadell extends Room {
       }
       if (p.spawn && (p.x - x) ** 2 + (p.z - z) ** 2 > 9) return;
       p.spawn = undefined;
-      p.x = x; p.z = z; p.motion = result.data;
-    });
+      this.authority.submit(id, result.data, performance.now());
+    };
+    this.onMessage("motion", (client, raw: unknown) => submit(client, raw, false));
+    this.onMessage("relocate", (client, raw: unknown) => submit(client, raw, true));
     this.setSimulationInterval(() => this.publishCars(), INTERVAL);
   }
 
   onJoin(client: Client) {
     client.send("clock", performance.now());
+    this.social.join(client);
     for (const replay of this.replay) replay((topic, data) => client.send(topic, data));
   }
   onDrop(client: Client) { this.allowReconnection(client, 15); }
@@ -94,10 +109,23 @@ class Sabadell extends Room {
     const pending = this.drivers.get(client.sessionId)?.spawn;
     if (pending) client.send("spawn", pending);
   }
-  onLeave(client: Client) { this.drivers.delete(client.sessionId); }
+  onLeave(client: Client) {
+    this.social.leave(client);
+    this.authority.remove(client.sessionId);
+    this.drivers.delete(client.sessionId);
+  }
+  onDispose() { this.authority.dispose(); }
 
   private publishCars() {
     if (!this.clients.length) return;
+    this.authority.step((id, motion, correction) => {
+      const p = this.drivers.get(id)!;
+      p.motion = motion;
+      p.x = motion[3][0];
+      p.z = motion[3][2];
+      this.social.advance(id, p.x, p.z);
+      if (correction) this.clients.getById(id)?.send("correction", correction);
+    });
     const grid = new Map<number, Snapshot>();
     const now = performance.now();
     const markers: Marker[] | null = now >= this.markerTime ? [] : null;
@@ -137,7 +165,7 @@ class Sabadell extends Room {
 }
 
 export async function serveCity(root: string, port = CITY_PORT) {
-  const bays = await parking(root);
+  const [bays] = await Promise.all([parking(root), RAPIER.init()]);
   const transport = new BunWebSockets({ maxPayloadLength: 16384, beforeUpgrade: (_, context) => {
     const origin = context.headers.get("origin");
     if (origin && !/^https?:\/\/localhost(:\d+)?$/.test(origin)) return new Response("Invalid origin", { status: 403 });

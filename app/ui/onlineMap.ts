@@ -1,4 +1,5 @@
 import { playerMarkers, useRace } from "../game/multiplayer/client";
+import { useSocial } from "../game/multiplayer/social";
 import { whereabouts } from "../game/state";
 import { drawMark, type Marks } from "./marks";
 
@@ -27,7 +28,8 @@ export function drawOnline(ctx: CanvasRenderingContext2D, marks: Marks, x: numbe
     ctx.fillText(text, 0, 0, size - 8);
   };
   if (mini) badge(`${online} en línea`, 45, 17, 74);
-  for (const peer of playerMarkers.values()) {
+  const players = useSocial.getState().players;
+  for (const [id, peer] of playerMarkers) {
     const dx = ((peer.x - x) * cos - (peer.z - z) * sin) * scale / unit;
     const dy = ((peer.x - x) * sin + (peer.z - z) * cos) * scale / unit;
     // Intersect the bearing with the viewport rather than snapping distant cars to a corner.
@@ -46,7 +48,7 @@ export function drawOnline(ctx: CanvasRenderingContext2D, marks: Marks, x: numbe
     labels[count++] = lx;
     labels[count++] = ly;
     const distance = Math.round(Math.hypot(peer.x - px, peer.z - pz));
-    badge(`${peer.name} · ${distance} m`, lx, ly, 104);
+    badge(`${players.find(player => player.id === id)?.name ?? peer.name} · ${distance} m`, lx, ly, 104);
   }
   ctx.restore();
 }

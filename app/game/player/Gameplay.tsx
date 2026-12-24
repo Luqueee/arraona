@@ -326,7 +326,7 @@ class Session {
     }
     if (playing) {
       this.city?.start();
-      this.city?.frame();
+      this.city?.frame(simulation.vehicle);
       this.peerBodies?.update();
       vehicle.drivetrain.manual = !this.online && game.transmission === "manual";
       vehicle.easy = game.handling === "easy";

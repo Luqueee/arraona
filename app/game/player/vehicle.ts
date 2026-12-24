@@ -206,6 +206,7 @@ const SLOWING = 30;
 
 export class Vehicle {
   readonly body: RapierModule.RigidBody;
+  placement = 0;
   readonly size: CarSize;
   /** With the driver, kg. */
   readonly mass: number;
@@ -378,6 +379,7 @@ export class Vehicle {
 
   /** Stands the car on its wheels, at rest. */
   place(x: number, y: number, z: number, heading: number) {
+    this.placement++;
     this.body.setTranslation({ x, y, z }, true);
     this.body.setRotation(headingQuaternion(heading), true);
     this.body.setLinvel({ x: 0, y: 0, z: 0 }, true);

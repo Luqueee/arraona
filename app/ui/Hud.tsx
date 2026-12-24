@@ -11,6 +11,7 @@ import { FlightHud } from "./FlightHud";
 import { onFrame } from "./frame";
 import { themeAt } from "./mapTheme";
 import { Prompt } from "./PadGlyph";
+import { Social } from "./Social";
 import "./ui.css";
 
 /** Revs below the limiter at which it is time to shift. */
@@ -187,6 +188,7 @@ export function Hud() {
         )}
       </div>
       <FlightHud />
+      <Social />
     </div>
   );
 }
