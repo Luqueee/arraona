@@ -19,7 +19,8 @@ test("remote collider teleports without sweeping and is removed on disconnect", 
     bodies.update();
     expect(body.translation().x).toBe(50);
     world.step();
-    expect(body.linvel().x).toBe(0);
+    // A sweep would be 3000 m/s; single-precision rounding can leave a fraction of a millimetre per second.
+    expect(body.linvel().x).toBeCloseTo(0, 2);
     useRace.setState({ peers: [] });
     bodies.update();
     expect(world.bodies.len()).toBe(0);

@@ -4,13 +4,24 @@ import { addressLoader, searchAddress } from "../../apps/web/src/shared/addresse
 import type { AddressFile } from "@arraona/shared";
 
 test("address search recovers on retry after a failed or lost map download", async () => {
-  const file: AddressFile = await Bun.file("public/world/addresses.json").json();
-  const streets = file.streets.filter(({ name }) => name === "Carrer de Calderón");
+  // Inline data: the published map is generated and is not available in a fresh checkout.
+  const file: AddressFile = {
+    streets: [
+      {
+        name: "Carrer de Calderón",
+        numbers: [
+          { n: "1", x: -7.6, z: 3.3 },
+          { n: "10", x: 22.3, z: -19.3 },
+        ],
+      },
+    ],
+    landmarks: [],
+  };
   await using net = await network({
     services: {
       city: (request) =>
         new URL(request.url).pathname === "/world/addresses.json"
-          ? Response.json({ ...file, streets })
+          ? Response.json(file)
           : new Response(null, { status: 404 }),
     },
   });
