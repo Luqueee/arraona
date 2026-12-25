@@ -161,6 +161,8 @@ export function createWebGpuPipeline(
   let previousTime = useGame.getState().timeOfDay;
   let previousScale = camera.projectionMatrix.elements[5];
   return {
+    /** Compiles the scene for the render target and outputs that `render` draws into. */
+    compile: () => passes.beauty.compileAsync(renderer),
     render() {
       const { timeOfDay } = useGame.getState();
       if (history) {

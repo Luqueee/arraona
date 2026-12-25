@@ -5,6 +5,9 @@ import type { WebGPURenderer } from "three/webgpu";
 import { session } from "../frame-capture";
 import { createWebGpuPipeline } from "./webgpu-pipeline";
 
+/** The mounted pipeline, for the loading screen to compile shaders with. */
+export const scenePipeline: { current: ReturnType<typeof createWebGpuPipeline> | null } = { current: null };
+
 export function WebGpuEffects() {
   const renderer = useThree((s) => s.gl) as unknown as WebGPURenderer;
   const scene = useThree((s) => s.scene);
@@ -14,13 +17,14 @@ export function WebGpuEffects() {
     () => createWebGpuPipeline(renderer, camera, scene, quality),
     [renderer, camera, scene, quality],
   );
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    scenePipeline.current = pipeline;
+    return () => {
+      scenePipeline.current = null;
       session?.abort("Renderer disposed");
       pipeline.dispose();
-    },
-    [pipeline],
-  );
+    };
+  }, [pipeline]);
   useFrame(() => {
     if (!profile) return pipeline.render();
     session?.begin(renderer.backend);

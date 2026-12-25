@@ -9,7 +9,8 @@ import { onTrack, START_Z, useGame } from "@arraona/shared";
 import { TestTrack } from "../world/test-track-scene";
 import { Gameplay } from "./player/gameplay";
 import { City, isSettled } from "../world/city";
-import { compileOffscreen, recommendQuality } from "../world/render-output";
+import { recommendQuality } from "../world/render-output";
+import { scenePipeline } from "./env/webgpu-effects";
 import { groundHeight } from "~/shared/world";
 import type { Session } from "./player/session/session";
 import { createRenderer, selectRenderer, setRendererIdentity, type RenderBackend } from "./render-backend";
@@ -40,7 +41,7 @@ function SceneReady({ failed }: { failed: (error: unknown) => void }) {
   function steadyFrames() {
     return elapsed.current > (onTrack ? 0.25 : 2) && smooth.current >= SMOOTH_FRAMES;
   }
-  useFrame(({ gl, scene, camera }, delta) => {
+  useFrame((_, delta) => {
     if (!warmingUp()) return;
     elapsed.current += delta;
     smooth.current = delta < 0.1 ? smooth.current + 1 : 0;
@@ -48,7 +49,7 @@ function SceneReady({ failed }: { failed: (error: unknown) => void }) {
     if (steady && shaders.current === "waiting") {
       shaders.current = "compiling";
       const current = generation.current;
-      void compileOffscreen(gl, scene, camera).then(
+      void scenePipeline.current!.compile().then(
         () => {
           if (current !== generation.current) return;
           shaders.current = "ready";
