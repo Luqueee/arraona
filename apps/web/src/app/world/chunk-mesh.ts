@@ -4,13 +4,16 @@ import {
   type BufferGeometry,
   type Camera,
   Frustum,
-  type Material,
+  Material,
   Matrix4,
+  type DataTexture,
   type Plane,
   Sphere,
   Vector3,
 } from "three";
 import type { Chunked } from "@arraona/engine";
+import { runtime } from "@arraona/shared";
+import { bindStaticBatch } from "./static-batch";
 
 /** Longest shadow worth following when deciding which pieces may cast into view, in metres. */
 const SHADOW_REACH = 180;
@@ -34,6 +37,21 @@ interface MultiDraw {
   _multiDrawStarts: Int32Array;
   _multiDrawCounts: Int32Array;
   _multiDrawCount: number;
+  _visibilityChanged: boolean;
+  _multiDrawBytesPerElement: number;
+  _mergedDrawStarts: Int32Array;
+  _mergedDrawCounts: Int32Array;
+  _mergedDrawInstanceCounts: Int32Array;
+  _mergedDrawCount: number;
+  _matricesTexture: DataTexture;
+  _previousMatricesTexture: DataTexture | null;
+  _indirectTexture: DataTexture;
+}
+
+export interface ChunkHierarchyNode {
+  bounds: readonly number[];
+  children: readonly number[];
+  pieces: readonly number[];
 }
 
 const frustum = new Frustum();
@@ -96,6 +114,8 @@ export class ChunkMesh extends BatchedMesh {
   private readonly ranges: Uint32Array;
   private readonly drawnSq: number;
   private readonly castsSq: number;
+  private hierarchy: { box: Box3; children: readonly number[]; pieces: readonly number[] }[] | undefined;
+  private readonly gpuBatch: MultiDraw | undefined;
 
   constructor(geometry: BufferGeometry, { ranges, boxes }: Pick<Chunked, "ranges" | "boxes">, options: ChunkOptions) {
     super(ranges.length / 2, 1, 1, options.material);
@@ -110,6 +130,9 @@ export class ChunkMesh extends BatchedMesh {
     this.boundingBox = all;
     // Three tests this sphere independently for the scene and shadow render lists.
     this.boundingSphere = all.getBoundingSphere(new Sphere());
+    // WebGPU sorts by the geometry sphere, not the mesh sphere used for culling.
+    // The chunk bounds already enclose all vertices, including hidden pieces.
+    if (runtime.webgpu) geometry.boundingSphere = this.boundingSphere;
     this.drawnSq = (options.drawn ?? Infinity) ** 2;
     this.castsSq = (options.casts ?? Infinity) ** 2;
     this.customDepthMaterial = options.depth;
@@ -117,6 +140,30 @@ export class ChunkMesh extends BatchedMesh {
     this.receiveShadow = true;
     this.renderOrder = options.order ?? 0;
     this.matrixAutoUpdate = false;
+    if (runtime.webgpu) {
+      // Three r187 issues one indexed draw per merged range, using firstInstance to
+      // look up a transform. The zero-filled lookup points every range at identity.
+      const batch = (this.gpuBatch = this as unknown as MultiDraw);
+      // Batch.js otherwise rebuilds ranges from Three's unused instance table
+      // after onBeforeRender has already selected our world pieces.
+      this.perObjectFrustumCulled = this.sortObjects = batch._visibilityChanged = false;
+      batch._multiDrawBytesPerElement = Uint32Array.BYTES_PER_ELEMENT;
+      batch._mergedDrawStarts = batch._multiDrawStarts;
+      batch._mergedDrawCounts = batch._multiDrawCounts;
+      batch._mergedDrawInstanceCounts.fill(1);
+      bindStaticBatch(batch);
+    }
+  }
+
+  /** The caller supplies only hierarchy data validated against this geometry. */
+  setHierarchy(nodes: readonly ChunkHierarchyNode[]) {
+    this.hierarchy = nodes.length
+      ? nodes.map(({ bounds, children, pieces }) => ({
+          box: new Box3(new Vector3().fromArray(bounds), new Vector3().fromArray(bounds, 3)),
+          children,
+          pieces,
+        }))
+      : undefined;
   }
 
   /** Reads the camera in the coordinates of the cell. */
@@ -130,38 +177,62 @@ export class ChunkMesh extends BatchedMesh {
     eye.z -= cell[14]!;
   }
 
-  override onBeforeRender(...[, , camera]: Parameters<BatchedMesh["onBeforeRender"]>) {
+  override onBeforeRender(...[, scene, camera]: Parameters<BatchedMesh["onBeforeRender"]>) {
     this.look(camera);
     order.length = 0;
     // The union encloses every piece, so an entirely offscreen mesh needs no per-piece tests.
     const bounds = this.boundingBox!;
     const count = clippingPlanes(bounds);
+    const shadow = !!this.gpuBatch && !!scene?.overrideMaterial;
     if (
       count >= 0 &&
-      (this.drawnSq === Infinity || bounds.clampPoint(eye, closest).distanceToSquared(eye) < this.drawnSq)
+      (shadow || this.drawnSq === Infinity || bounds.clampPoint(eye, closest).distanceToSquared(eye) < this.drawnSq)
     )
-      this.collectVisible(this.boxes.length === 1 ? 0 : count);
+      this.collectVisible(this.boxes.length === 1 ? 0 : count, shadow);
     this.draw();
+    if (this.gpuBatch) this.gpuBatch._mergedDrawCount = this.gpuBatch._multiDrawCount;
   }
 
-  private collectVisible(planeCount: number) {
-    for (let i = 0; i < this.boxes.length; i++) {
-      const box = this.boxes[i]!;
-      if ((this.hidden.size && this.hidden.has(i)) || outside(box, planeCount)) continue;
-      const distance = box.clampPoint(eye, closest).distanceToSquared(eye);
-      if (distance >= this.drawnSq) continue;
-      away[i] = distance;
-      // The nearest first, so that they hide what lies behind them before it is shaded.
-      let k = order.length;
-      while (k > 0 && away[order[k - 1]!]! > distance) {
-        order[k] = order[k - 1]!;
-        k--;
+  private collectVisible(planeCount: number, shadow: boolean) {
+    if (shadow) {
+      for (let i = 0; i < this.boxes.length; i++) {
+        if (!this.hidden.has(i) && !outside(this.boxes[i]!, planeCount)) order.push(i);
       }
-      order[k] = i;
+      return;
+    }
+    if (this.hierarchy) {
+      this.collectNode(0, planeCount);
+    } else {
+      for (let i = 0; i < this.boxes.length; i++) this.collectPiece(i, planeCount);
     }
   }
 
+  private collectNode(index: number, planeCount: number) {
+    const node = this.hierarchy![index]!;
+    if (!frustum.intersectsBox(node.box) || node.box.clampPoint(eye, closest).distanceToSquared(eye) >= this.drawnSq)
+      return;
+    for (const piece of node.pieces) this.collectPiece(piece, planeCount);
+    for (const child of node.children) this.collectNode(child, planeCount);
+  }
+
+  private collectPiece(i: number, planeCount: number) {
+    const box = this.boxes[i]!;
+    if ((this.hidden.size && this.hidden.has(i)) || outside(box, planeCount)) return;
+    const distance = box.clampPoint(eye, closest).distanceToSquared(eye);
+    if (distance >= this.drawnSq) return;
+    away[i] = distance;
+    // The nearest first, so that they hide what lies behind them before it is shaded.
+    let k = order.length;
+    while (k > 0 && away[order[k - 1]!]! > distance) {
+      order[k] = order[k - 1]!;
+      k--;
+    }
+    order[k] = i;
+  }
+
   override onBeforeShadow(...[, , camera, shadowCamera]: Parameters<BatchedMesh["onBeforeShadow"]>) {
+    // The WebGPU shadow pass also calls onBeforeRender with the light camera.
+    if (this.gpuBatch) return;
     this.look(camera);
     projection
       .multiplyMatrices(shadowCamera.projectionMatrix, shadowCamera.matrixWorldInverse)
@@ -202,6 +273,7 @@ export class ChunkMesh extends BatchedMesh {
   private append(target: MultiDraw, i: number) {
     const start = this.ranges[i * 2]! * Uint32Array.BYTES_PER_ELEMENT;
     const size = this.ranges[i * 2 + 1]!;
+    if (!size) return;
     const last = target._multiDrawCount - 1;
     if (
       last >= 0 &&

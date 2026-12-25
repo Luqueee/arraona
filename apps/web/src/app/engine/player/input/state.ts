@@ -92,7 +92,7 @@ export class InputShared {
   protected scriptDone: (() => void) | null = null;
   protected readonly abort = new AbortController();
 
-  constructor(protected readonly canvas: HTMLCanvasElement) {}
+  constructor(protected canvas: HTMLCanvasElement) {}
 
   protected pause(quickGarage = false) {
     if (useGame.getState().phase === "playing") useGame.setState({ phase: "paused", quickGarage });

@@ -16,6 +16,8 @@ import { session } from "../frame-capture";
 import { onTrack, profile, record, useGame } from "@arraona/shared";
 import { urbanNight } from "./night";
 import { LampBloom } from "./lamp-bloom";
+import { WebGpuEffects } from "./webgpu-effects";
+import { profileShadows } from "./shadows/profile";
 import { QUALITY } from "./quality";
 import { rendersDirectly } from "../../world/render-output";
 
@@ -84,6 +86,17 @@ function configureTargets(composer: EffectComposer, ao: NearFadeAO | null) {
 
 export function Effects() {
   const gl = useThree((s) => s.gl);
+  useEffect(() => {
+    if (!profile || "isWebGPURenderer" in gl || !new URLSearchParams(location.search).has("profile-shadows")) return;
+    const capture = profileShadows(gl, { gpu: true });
+    const report = () => console.info("[Arraona] WebGL shadow pass", capture.stop());
+    window.addEventListener("pagehide", report, { once: true });
+    return () => {
+      window.removeEventListener("pagehide", report);
+      capture.stop();
+    };
+  }, [gl]);
+  if ("isWebGPURenderer" in gl) return <WebGpuEffects />;
   return rendersDirectly(gl) ? <DirectRender /> : <CompositeRender />;
 }
 

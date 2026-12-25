@@ -2,11 +2,14 @@ import {
   AddEquation,
   CustomBlending,
   type IUniform,
+  type Material,
   MeshStandardMaterial,
   OneFactor,
   OneMinusSrcAlphaFactor,
 } from "three";
+import { runtime } from "@arraona/shared";
 import { unmoved } from "../chunk-mesh";
+import { createWaterNodeMaterial } from "./water-webgpu";
 
 const PARS = /* glsl */ `#include <common>
 uniform float uTime;
@@ -56,7 +59,8 @@ const FOG = /* glsl */ `
   gl_FragColor = mix( gl_FragColor, vec4( fogColor, 1.0 ), fogFactor );
 #endif`;
 
-export function createWaterMaterial(time: IUniform<number>): MeshStandardMaterial {
+export function createWaterMaterial(time: IUniform<number>, webgpu = runtime.webgpu): Material {
+  if (webgpu) return createWaterNodeMaterial(time);
   const material = new MeshStandardMaterial({
     roughness: 0.06,
     metalness: 0,

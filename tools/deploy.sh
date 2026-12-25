@@ -24,6 +24,7 @@ VITE_FURNITURE_URL=$(asset_url models/props_furniture.glb)
 VITE_PIECES_URL=$(asset_url models/props_pieces.glb)
 VITE_FURNITURE_COLOR_URL=$(asset_url textures/props/furniture_color.webp)
 export VITE_FURNITURE_URL VITE_PIECES_URL VITE_FURNITURE_COLOR_URL
+bun run geometry:build
 bun run build
 cp "$client/models/props_furniture.glb" "$client$VITE_FURNITURE_URL"
 cp "$client/models/props_pieces.glb" "$client$VITE_PIECES_URL"
@@ -40,8 +41,8 @@ stage=$(ssh websites mktemp -d "$root/client-XXXXXXXX")
 echo "Staging in $stage"
 (
   cd "$client"
-  rsync -rc --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r --link-dest="$root/public" assets index.html "websites:$stage/"
-  shasum -a 256 index.html assets/* | ssh websites cd "$stage" '&& sha256sum --quiet -c -'
+  rsync -rc --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r --link-dest="$root/public" assets geometry index.html "websites:$stage/"
+  shasum -a 256 index.html assets/* geometry/*.wasm | ssh websites cd "$stage" '&& sha256sum --quiet -c -'
   rsync -rcR --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r race-cars/{cars.json,performance.json} race-cars/*/preview.webp "websites:$stage/"
 )
 (
@@ -73,6 +74,7 @@ rollback() {
   exit 1
 }
 rsync -rc "$stage/assets/" public/assets/
+rsync -rc "$stage/geometry/" public/geometry/
 rsync -rc "$stage/race-cars/" public/race-cars/
 mkdir -m 755 "$stage/catalog"
 cp -al "$stage/mods/"* "$stage/catalog/"

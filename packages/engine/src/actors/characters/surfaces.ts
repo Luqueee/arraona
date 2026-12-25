@@ -11,6 +11,9 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
+import { MeshPhysicalNodeMaterial } from "three/webgpu";
+import { runtime } from "@arraona/shared";
+import { gpuCardNormals, gpuCloth, gpuPhysical } from "./gpu-surfaces";
 
 const TEXTURES = "/textures/character/";
 
@@ -31,18 +34,25 @@ interface Shared {
   textures: Texture[];
 }
 
-const shared = new WeakMap<GLTF, Shared>();
+const shared = new WeakMap<GLTF, Map<boolean, Shared>>();
 
 export const modelInUse = (gltf: GLTF) => shared.has(gltf);
 
 /** Materials are built once per loaded model and freed with their last user. */
 export function acquireSurfaces(gltf: GLTF) {
-  let entry = shared.get(gltf);
+  let variants = shared.get(gltf);
+  if (!variants) {
+    variants = new Map();
+    shared.set(gltf, variants);
+  }
+  const backend = runtime.webgpu;
+  let entry = variants.get(backend);
   if (!entry) {
     entry = build(gltf);
-    shared.set(gltf, entry);
+    variants.set(backend, entry);
   }
   const current = entry;
+  const currentVariants = variants;
   current.users++;
   let released = false;
   return {
@@ -57,11 +67,23 @@ export function acquireSurfaces(gltf: GLTF) {
       released = true;
       if (--current.users > 0) return;
       for (const { material } of current.byMesh.values()) material.dispose();
-      for (const texture of current.textures) texture.dispose();
-      gltf.scene.traverse((node) => {
-        if (node instanceof Mesh) node.geometry.dispose();
-      });
-      if (shared.get(gltf) === current) shared.delete(gltf);
+      currentVariants.delete(backend);
+      for (const texture of current.textures) {
+        let inUse = false;
+        for (const variant of currentVariants.values()) {
+          if (variant.textures.includes(texture)) {
+            inUse = true;
+            break;
+          }
+        }
+        if (!inUse) texture.dispose();
+      }
+      if (currentVariants.size === 0) {
+        gltf.scene.traverse((node) => {
+          if (node instanceof Mesh) node.geometry.dispose();
+        });
+        if (shared.get(gltf) === currentVariants) shared.delete(gltf);
+      }
     },
   };
 }
@@ -90,22 +112,24 @@ function build(gltf: GLTF): Shared {
     }
   });
 
-  const physical = (from: MeshStandardMaterial) =>
-    new MeshPhysicalMaterial({
-      normalScale: from.normalScale.clone(),
-      map: from.map,
-      normalMap: from.normalMap,
-      roughnessMap: from.roughnessMap,
-      aoMap: from.aoMap,
-      roughness: from.roughness,
-      metalness: 0,
-      side: from.side,
-    });
+  const physical = (from: MeshStandardMaterial, skin = false) =>
+    runtime.webgpu
+      ? gpuPhysical(from, skin)
+      : new MeshPhysicalMaterial({
+          normalScale: from.normalScale.clone(),
+          map: from.map,
+          normalMap: from.normalMap,
+          roughnessMap: from.roughnessMap,
+          aoMap: from.aoMap,
+          roughness: from.roughness,
+          metalness: 0,
+          side: from.side,
+        });
 
   const skin = (from: MeshStandardMaterial) => {
-    const material = physical(from);
+    const material = physical(from, true);
     material.specularIntensity = 0.8;
-    material.onBeforeCompile = scatter;
+    if (!runtime.webgpu) material.onBeforeCompile = scatter;
     // Casting only with back faces lets low sun through between the lips.
     material.shadowSide = DoubleSide;
     return material;
@@ -138,7 +162,8 @@ function build(gltf: GLTF): Shared {
       material.anisotropyMap = load("hair_direction.webp", false);
       material.specularIntensity = 0.55;
       material.specularColor.setRGB(1, 0.86, 0.72);
-      material.onBeforeCompile = keepCardNormals;
+      if (material instanceof MeshPhysicalNodeMaterial) gpuCardNormals(material);
+      else material.onBeforeCompile = keepCardNormals;
       return material;
     },
     // Hair of everybody else: no map of strand directions, the relief carries the strands.
@@ -147,7 +172,8 @@ function build(gltf: GLTF): Shared {
       material.alphaTest = 0.42;
       material.alphaToCoverage = true;
       material.specularIntensity = 0.5;
-      material.onBeforeCompile = keepCardNormals;
+      if (material instanceof MeshPhysicalNodeMaterial) gpuCardNormals(material);
+      else material.onBeforeCompile = keepCardNormals;
       return material;
     },
     beard: overlay,
@@ -221,6 +247,7 @@ void RE_Direct_Skin( const in IncidentLight directLight, const in vec3 geometryP
 
 /** Adds thread relief on top of the baked folds; mip maps fade it out with distance. */
 function cloth(material: MeshStandardMaterial, relief: Texture, tiles: number, strength: number): Material {
+  if (runtime.webgpu) return gpuCloth(material, relief, tiles, strength);
   material.onBeforeCompile = (shader) => {
     shader.uniforms.threadMap = { value: relief };
     shader.fragmentShader = shader.fragmentShader

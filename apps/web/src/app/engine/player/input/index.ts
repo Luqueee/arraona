@@ -28,8 +28,7 @@ export class Input extends GamepadInput {
     document.addEventListener("mousemove", this.onMouseMove, { signal });
     document.addEventListener("pointerlockchange", this.onLockChange, { signal });
     document.addEventListener("visibilitychange", () => document.hidden && this.pause(), { signal });
-    canvas.addEventListener("click", this.lock, { signal });
-    canvas.addEventListener("wheel", this.onWheel, { signal, passive: false });
+    this.bindCanvas(canvas);
     // The click on "Jugar" or "Continuar" is the gesture the browser wants for pointer lock.
     signal.addEventListener(
       "abort",
@@ -38,9 +37,22 @@ export class Input extends GamepadInput {
         this.release();
         this.still();
         if (state.phase === "playing") this.lock();
-        else if (document.pointerLockElement === canvas) document.exitPointerLock();
+        else if (document.pointerLockElement === this.canvas) document.exitPointerLock();
       }),
     );
+  }
+
+  prepareCanvasReplacement() {
+    this.wasLocked = false;
+  }
+
+  bindCanvas(canvas: HTMLCanvasElement) {
+    this.canvas.removeEventListener("click", this.lock);
+    this.canvas.removeEventListener("wheel", this.onWheel);
+    this.wasLocked = false;
+    this.canvas = canvas;
+    canvas.addEventListener("click", this.lock, { signal: this.abort.signal });
+    canvas.addEventListener("wheel", this.onWheel, { signal: this.abort.signal, passive: false });
   }
 
   dispose() {

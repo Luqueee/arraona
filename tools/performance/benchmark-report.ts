@@ -16,6 +16,11 @@ export interface Conditions {
   mode: string;
   count: number;
   warmup: number;
+  route?: string;
+  routeVersion?: string;
+  seed?: number;
+  graphicsApi?: string;
+  drawingBuffer?: string;
 }
 export function checkScene(scene: string, url: string) {
   if (new URL(url).searchParams.has("pista") !== (scene === "track"))
@@ -70,6 +75,11 @@ function comparisonReport(value: unknown): ComparisonReport {
     strings.some((key) => typeof conditions[key] !== "string") ||
     numbers.some((key) => typeof conditions[key] !== "number" || !Number.isFinite(conditions[key])) ||
     (conditions.world !== null && typeof conditions.world !== "string") ||
+    ["route", "routeVersion", "graphicsApi", "drawingBuffer"].some(
+      (key) => conditions[key] !== undefined && typeof conditions[key] !== "string",
+    ) ||
+    (conditions.seed !== undefined &&
+      (typeof conditions.seed !== "number" || !Number.isSafeInteger(conditions.seed))) ||
     (conditions.mode !== "profile" && conditions.mode !== "external")
   )
     throw new Error("Invalid benchmark conditions");
@@ -107,6 +117,11 @@ export function compare(baseValue: unknown, candidateValue: unknown, allowModeDi
     "mode",
     "count",
     "warmup",
+    "route",
+    "routeVersion",
+    "seed",
+    "graphicsApi",
+    "drawingBuffer",
   ];
   const differences = keys
     .filter((key) => !(allowModeDifference && key === "mode") && base.conditions[key] !== candidate.conditions[key])

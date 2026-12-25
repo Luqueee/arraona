@@ -1,8 +1,10 @@
 import { MeshStandardMaterial, NoColorSpace } from "three";
 
 import * as Engine from "@arraona/engine";
+import { runtime } from "@arraona/shared";
 
 import { OPTICAL_CORE } from "../optics";
+import { dressGpuBody } from "./gpu-material";
 
 const PALETTE_VERTEX_COMMON = `#include <common>
 attribute vec4 aSignal;
@@ -113,6 +115,15 @@ ${Engine.HURT_VERTEX.begin}`,
 
 /** Paints only the painted texels, lights the lamps by instance and picks one of the twelve number plates. */
 export function dressBody(source: MeshStandardMaterial, plate: number[] | undefined, uniforms: FleetUniforms) {
+  if (runtime.webgpu) {
+    if (plate && source.emissiveMap) source.emissiveMap.colorSpace = NoColorSpace;
+    if (plate)
+      for (const map of [source.map, source.normalMap, source.roughnessMap, source.emissiveMap])
+        if (map) map.anisotropy = 8;
+    // Fleet and wreck pools only assign and dispose this compatible node material.
+    const material = dressGpuBody(source, plate, uniforms) as unknown as MeshStandardMaterial;
+    return material;
+  }
   if (!plate) return dressPaletteBody(source, uniforms);
   const material = source.clone();
   // Lamp masks are data; the loader marks every emissive map as colour.

@@ -53,6 +53,7 @@ export const moduleDependencies: Record<string, readonly string[]> = {
   "packages/engine/src/actors": ["packages/engine/src/effects"],
   "packages/engine/src/core": [],
   "packages/engine/src/effects": [],
+  "packages/engine/src/geometry": ["packages/engine/src/world"],
   "packages/engine/src/rendering": [],
   "packages/engine/src/signs": [],
   "packages/engine/src/world": ["packages/engine/src/signs"],

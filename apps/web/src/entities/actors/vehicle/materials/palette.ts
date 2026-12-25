@@ -1,11 +1,13 @@
 import { CanvasTexture, Color, Matrix4, MeshStandardMaterial, type Texture, Vector3, Vector4 } from "three";
 
 import * as Engine from "@arraona/engine";
+import { runtime } from "@arraona/shared";
 
 import { type RearView } from "../cabin";
 import { OPTICAL_CORE } from "../optics";
 import { CONTROLS, CONTROL_NORMAL, CONTROL_POSITION, OUTSIDE, shelter } from "./paint-material";
 import { CABIN, CABIN_LIGHT, GLOW, PANES, surface, trimName } from "./palette-definitions";
+import { panePalette, solidPalette } from "./palette-node";
 import { SURFACE_DETAIL } from "./surface-detail";
 import { WINDOW_GLASS } from "./window-glass";
 
@@ -118,6 +120,7 @@ ${OPTICAL_CORE}`,
 
   /** Call once every part has its index. A normal map applies where the UVs run; elsewhere they are constant. */
   solid(page: CanvasTexture, normalMap: Texture | null, rear?: RearView) {
+    if (runtime.webgpu) return solidPalette(this, page, this.decals, normalMap, rear);
     const material = new MeshStandardMaterial({ normalMap });
     material.onBeforeCompile = (shader: Shader) => {
       this.bind(shader);
@@ -181,6 +184,7 @@ ${shader.fragmentShader}`.replace(
 
   /** Create the transparent material after all parts have been indexed. */
   panes(rear?: RearView) {
+    if (runtime.webgpu) return panePalette(this, this.names, rear);
     const inside = this.names.indexOf("glass_inside");
     const outside = this.names.indexOf("glass");
     const material = new MeshStandardMaterial({

@@ -738,11 +738,12 @@ export class Simulation {
   }
 
   /** Advances by a frame's worth of fixed steps and writes the interpolated result to `runtime`. */
-  advance(delta: number, controls: Controls) {
+  advance(delta: number, controls: Controls, beforeStep?: (controls: Controls, vehicle: Vehicle) => void) {
     this.accumulator = Math.min(this.accumulator + delta, STEP * MAX_STEPS);
     // The tolerance keeps a 60 Hz display on two steps per frame instead of alternating 1 and 3.
     for (let i = 0; this.accumulator >= STEP - 1e-6; i++) {
       this.accumulator -= STEP;
+      beforeStep?.(controls, this.vehicle);
       this.step(controls, i % STEPS_PER_PIECE === 0);
       // Only the final two steps contribute to render interpolation.
       if (this.accumulator >= 2 * STEP - 1e-6) continue;

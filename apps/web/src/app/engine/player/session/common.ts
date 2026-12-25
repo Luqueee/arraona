@@ -6,6 +6,7 @@ import { cells, groundHeight, waterLevel, type CellRequest, type LoadedCell } fr
 import { closuresOf, stubTest } from "../../../world/closures/closures";
 import { capture } from "../../frame-capture";
 import { type InputState } from "../input";
+import type { BenchmarkRoute } from "./benchmark-route";
 export const HINTS = { enter: "Entrar al coche", exit: "Salir del coche" } as const;
 export const DROWNED_HINT = "Motor ahogado: salir del coche";
 /** Why the driver cannot get out, shown for a moment. */
@@ -43,7 +44,7 @@ export const SMOKY_POP = 0.6;
 declare global {
   interface Window {
     /** Hooks for automated tests. */
-    __arraona?: {
+    __arraona?: Partial<BenchmarkRoute["api"]> & {
       capture?: typeof capture;
       teleport(x: number, z: number, heading: number): Promise<void>;
       state(): typeof runtime & { phase: string; profile: typeof profile; carModel: string | null };

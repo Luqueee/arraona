@@ -65,11 +65,26 @@ export class PropsView implements StreetView {
     ]);
     const uniforms: PropUniforms = { uTime: { value: 0 }, uNight: { value: 0 } };
     const field = new PropField(parent);
-    const treeMaterials = createTreeMaterials(treeSurfaces, uniforms);
-    const cardMaterials = createBillboardMaterials(cardSurfaces, uniforms);
-    const itemMaterials = createFurnitureMaterials(itemSurfaces, uniforms);
-    const plateMaterials = createPlateMaterials(sheet, uniforms);
-    const glass = createGlassMaterial();
+    // Keep the WebGPU node graphs out of the default WebGL bundle.
+    const gpuMaterials = runtime.webgpu
+      ? (await import("./materials/webgpu")).createWebGPUPropMaterials(
+          treeSurfaces,
+          cardSurfaces,
+          itemSurfaces,
+          uniforms,
+        )
+      : null;
+    const treeMaterials = gpuMaterials?.tree ?? createTreeMaterials(treeSurfaces, uniforms);
+    const cardMaterials = gpuMaterials?.cards ?? createBillboardMaterials(cardSurfaces, uniforms);
+    const itemMaterials = gpuMaterials?.furniture ?? createFurnitureMaterials(itemSurfaces, uniforms);
+    // Plate instances need their own vertex and cut-out node graph on WebGPU.
+    const plateMaterials = runtime.webgpu
+      ? (await import("./materials/plates-webgpu")).createWebGPUPlateMaterials(sheet, uniforms)
+      : createPlateMaterials(sheet, uniforms);
+    // Keep the WebGPU-only node material out of the default WebGL bundle.
+    const glass = runtime.webgpu
+      ? (await import("./materials/glass-webgpu")).createWebGPUGlassMaterial()
+      : createGlassMaterial();
     const cards = crossedCards();
     const pieces = collect(broken.scene);
     const meshes = new Map([...collect(trees.scene), ...collect(furniture.scene), ...pieces]);

@@ -16,6 +16,8 @@ mods/
 .react-router/
 /data/
 /public/world/
+/public/geometry/
+/native/**/target/
 /assets/vehicles/prototypes/
 /assets/vehicles/*/screenshots/game/
 /assets/vehicles/screenshots.html

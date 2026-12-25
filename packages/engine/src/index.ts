@@ -63,6 +63,15 @@ export {
   TyreSmoke,
 } from "./effects";
 export {
+  groupGeometry,
+  geometryPositions,
+  loadGeometryWasm,
+  recoverGeometry,
+  type GeometryGroups,
+  type GeometryProcessor,
+  type GeometryVariant,
+} from "./geometry";
+export {
   type Attribute,
   type Chunked,
   boxOf,

@@ -43,5 +43,5 @@
       }
     }
   ],
-  "ignorePatterns": ["public/**", "data/**", "**/build/**", "**/.turbo/**", "**/.react-router/**"]
+  "ignorePatterns": ["public/**", "data/**", "experiments/**", "**/build/**", "**/.turbo/**", "**/.react-router/**"]
 }

@@ -3,7 +3,7 @@ import {
   type IUniform,
   LinearFilter,
   LinearMipmapLinearFilter,
-  type MeshStandardMaterial,
+  type Material,
   SRGBColorSpace,
   Texture,
   type WebGLRenderer,
@@ -26,7 +26,8 @@ export class FarView {
   private ground: ChunkMesh | null = null;
   private volumes: ChunkMesh | null = null;
   private far: Far | null = null;
-  private readonly material: MeshStandardMaterial;
+  private readonly cancelUploads: (() => void)[] = [];
+  private readonly material: Material;
   /** Cells that are there in detail. */
   private readonly detailed = new Set<CellId>();
 
@@ -36,9 +37,9 @@ export class FarView {
     private readonly props: PropsView,
     private readonly texture: Texture<ImageBitmap>,
     private readonly photo: Photo,
-    night: IUniform<number>,
+    material: Material,
   ) {
-    this.material = createVolumeMaterial(night);
+    this.material = material;
   }
 
   /** land: how to draw ground with the photograph on it. */
@@ -66,7 +67,12 @@ export class FarView {
     texture.needsUpdate = true;
     gl.initTexture(texture);
     photo.map.value = texture;
-    return new FarView(parent, land, props, texture, photo, night);
+    const webgpu = (gl as WebGLRenderer & { isWebGPURenderer?: boolean }).isWebGPURenderer === true;
+    // Keep the node-material backend out of the default WebGL path.
+    const material = webgpu
+      ? (await import("./material-webgpu")).createVolumeNodeMaterial(night)
+      : createVolumeMaterial(night);
+    return new FarView(parent, land, props, texture, photo, material);
   }
 
   get options(): ChunkOptions {
@@ -77,12 +83,14 @@ export class FarView {
     this.far = far;
     const { x0, z0, step, columns, rows } = far.terrain;
     this.photo.frame.value.set(x0, z0, (columns - 1) * step, (rows - 1) * step);
-    uploader.add(far.ground, (geometry) => {
-      this.ground = this.place(new ChunkMesh(geometry, far.ground, this.land));
-    });
-    uploader.add(far.buildings, (geometry) => {
-      this.volumes = this.place(new ChunkMesh(geometry, far.buildings, this.options));
-    });
+    this.cancelUploads.push(
+      uploader.add(far.ground, (geometry) => {
+        this.ground = this.place(new ChunkMesh(geometry, far.ground, this.land));
+      }),
+      uploader.add(far.buildings, (geometry) => {
+        this.volumes = this.place(new ChunkMesh(geometry, far.buildings, this.options));
+      }),
+    );
     for (const [id, trees] of far.trees) if (!this.detailed.has(id)) this.props.addCards(trees);
   }
 
@@ -120,6 +128,8 @@ export class FarView {
   }
 
   dispose() {
+    for (const cancel of this.cancelUploads) cancel();
+    this.cancelUploads.length = 0;
     this.ground?.dispose();
     this.volumes?.dispose();
     this.material.dispose();

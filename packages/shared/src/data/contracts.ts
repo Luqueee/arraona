@@ -595,6 +595,8 @@ export interface DroneState {
 }
 
 export interface Runtime {
+  /** Effective renderer, not the requested preference. */
+  webgpu: boolean;
   /** What the player moves. While the drone flies, `person.visible` tells whether she waits on foot or in the car. */
   mode: "foot" | "car" | "fly";
   car: CarState;

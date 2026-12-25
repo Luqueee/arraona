@@ -33,6 +33,7 @@
   "ignorePatterns": [
     "public/**",
     "data/**",
+    "experiments/**",
     "**/build/**",
     "**/.turbo/**",
     "**/.react-router/**",

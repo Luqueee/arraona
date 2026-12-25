@@ -6,6 +6,19 @@ import {
   MeshStandardMaterial,
   OctahedronGeometry,
 } from "three";
+import { MeshStandardNodeMaterial } from "three/webgpu";
+import {
+  attribute,
+  float,
+  mix,
+  normalLocal,
+  positionLocal,
+  smoothstep,
+  transformNormalToView,
+  uniform,
+  vec3,
+} from "three/tsl";
+import { runtime } from "@arraona/shared";
 import type { GroundHeight } from "@arraona/physics";
 import type { Bit } from "@arraona/simulation";
 
@@ -135,7 +148,7 @@ const LOOKS: Record<Bit, Look> = {
 
 /** Everything small that flies about. A bit is written once, when it is born; its flight and rest happen on the GPU. */
 class Bits {
-  readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial>;
+  readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial | MeshStandardNodeMaterial>;
   private readonly time = { value: 0 };
   /** Origin and birth time; velocity and time in the air; colour and roughness; size and life, negative if it sails. */
   private readonly births = new Float32Array((SOLID + DROPS) * 4).fill(-1e6);
@@ -159,13 +172,14 @@ class Bits {
     );
     ["birth", "motion", "look", "form"].forEach((name, i) => geometry.setAttribute(name, this.attributes[i]!));
 
-    const material = new MeshStandardMaterial();
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.bitTime = this.time;
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          "#include <common>",
-          /* glsl */ `#include <common>
+    const material = runtime.webgpu ? this.nodeMaterial() : new MeshStandardMaterial();
+    if (material instanceof MeshStandardMaterial)
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.bitTime = this.time;
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "#include <common>",
+            /* glsl */ `#include <common>
           attribute vec4 birth;
           attribute vec4 motion;
           attribute vec4 look;
@@ -181,19 +195,19 @@ class Bits {
             vec3 axis = normalize(vec3(cos(yaw * 5.0), 0.3, sin(yaw * 5.0)));
             return bitTurned(bitTurned(v, vec3(0.0, 1.0, 0.0), yaw), axis, left * (6.0 + 9.0 * seed));
           }`,
-        )
-        .replace(
-          "#include <beginnormal_vertex>",
-          /* glsl */ `
+          )
+          .replace(
+            "#include <beginnormal_vertex>",
+            /* glsl */ `
           float bitSeed = fract(birth.w * 7.31 + birth.x * 3.17 + motion.x * 5.3 + motion.z * 2.9);
           float bitAge = bitTime - birth.w;
           float bitFlight = clamp(bitAge, 0.0, motion.w);
           float bitLife = abs(form.w);
           vec3 objectNormal = bitPosed(normalize(normal / form.xyz), bitSeed, motion.w - bitFlight);`,
-        )
-        .replace(
-          "#include <begin_vertex>",
-          /* glsl */ `
+          )
+          .replace(
+            "#include <begin_vertex>",
+            /* glsl */ `
           float bitShrink = 1.0 - smoothstep(bitLife - 1.5, bitLife, bitAge);
           vec3 transformed = bitPosed(position * form.xyz * bitShrink, bitSeed, motion.w - bitFlight) + birth.xyz;
           if (form.w < 0.0) {
@@ -208,21 +222,70 @@ class Bits {
             transformed.xz += motion.xz * 0.09 * (1.0 - exp(-7.0 * max(0.0, bitAge - motion.w)));
           }
           bitLook = look;`,
-        )
-        .replace(
-          "#include <project_vertex>",
-          /* glsl */ `#include <project_vertex>
+          )
+          .replace(
+            "#include <project_vertex>",
+            /* glsl */ `#include <project_vertex>
           if (bitAge < 0.0 || bitAge >= bitLife) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying vec4 bitLook;")
-        .replace("#include <color_fragment>", "diffuseColor.rgb = bitLook.rgb;")
-        .replace("#include <roughnessmap_fragment>", "float roughnessFactor = bitLook.a;");
-    };
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace("#include <common>", "#include <common>\nvarying vec4 bitLook;")
+          .replace("#include <color_fragment>", "diffuseColor.rgb = bitLook.rgb;")
+          .replace("#include <roughnessmap_fragment>", "float roughnessFactor = bitLook.a;");
+      };
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;
     this.mesh.visible = false;
+  }
+
+  private nodeMaterial() {
+    const material = new MeshStandardNodeMaterial();
+    const birth = attribute("birth", "vec4");
+    const motion = attribute("motion", "vec4");
+    const look = attribute("look", "vec4");
+    const form = attribute("form", "vec4");
+    const time = uniform(0).onRenderUpdate(() => this.time.value);
+    const seed = birth.w.mul(7.31).add(birth.x.mul(3.17)).add(motion.x.mul(5.3)).add(motion.z.mul(2.9)).fract();
+    const age = time.sub(birth.w);
+    const flight = age.clamp(0, motion.w);
+    const life = form.w.abs();
+    const shrink = float(1)
+      .sub(smoothstep(life.sub(1.5), life, age))
+      .mul(age.greaterThanEqual(0).and(age.lessThan(life)).select(1, 0));
+    const yaw = seed.mul(6.283);
+    const axis = vec3(yaw.mul(5).cos(), 0.3, yaw.mul(5).sin()).normalize();
+    const initial = positionLocal.mul(form.xyz).mul(shrink);
+    const up = vec3(0, 1, 0);
+    const yawed = mix(up.mul(up.dot(initial)), initial, yaw.cos()).add(up.cross(initial).mul(yaw.sin()));
+    const angle = motion.w.sub(flight).mul(seed.mul(9).add(6));
+    const posed = mix(axis.mul(axis.dot(yawed)), yawed, angle.cos()).add(axis.cross(yawed).mul(angle.sin()));
+    const normal = normalLocal.div(form.xyz).normalize();
+    const yawedNormal = mix(up.mul(up.dot(normal)), normal, yaw.cos()).add(up.cross(normal).mul(yaw.sin()));
+    const posedNormal = mix(axis.mul(axis.dot(yawedNormal)), yawedNormal, angle.cos()).add(
+      axis.cross(yawedNormal).mul(angle.sin()),
+    );
+    material.normalNode = transformNormalToView(posedNormal);
+    const sway = motion.w.sub(flight).mul(1.5).min(1).mul(flight.min(1)).mul(0.22);
+    const flying = vec3(
+      motion.x
+        .mul(float(1).sub(flight.mul(-2).exp()))
+        .mul(0.5)
+        .add(sway.mul(flight.mul(3.1).add(seed.mul(40)).sin())),
+      motion.y.mul(flight),
+      motion.z
+        .mul(float(1).sub(flight.mul(-2).exp()))
+        .mul(0.5)
+        .add(sway.mul(flight.mul(2.6).add(seed.mul(60)).cos())),
+    );
+    const skid = age.sub(motion.w).max(0).mul(-7).exp().oneMinus().mul(0.09);
+    const falling = motion.xyz
+      .mul(flight)
+      .add(vec3(motion.x.mul(skid), flight.mul(flight).mul(-GRAVITY / 2), motion.z.mul(skid)));
+    material.positionNode = posed.add(birth.xyz).add(form.w.lessThan(0).select(flying, falling));
+    material.colorNode = look.rgb;
+    material.roughnessNode = look.a;
+    return material;
   }
 
   /** Seconds of play, which stand still while the game is paused. */

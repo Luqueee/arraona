@@ -1,6 +1,6 @@
 import RAPIER from "@dimforge/rapier3d-compat";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import type { PerspectiveCamera } from "three";
 
 import { onTrack, runtime, useGame, type CellId } from "@arraona/shared";
@@ -32,19 +32,24 @@ function AllParked({ ground }: { ground: StaticWorld }) {
   return <Actors.ParkedCars cars={cars} />;
 }
 
-export function Gameplay() {
+export function Gameplay({ sessionRef }: { sessionRef: RefObject<Session | null> }) {
   const canvas = useThree((state) => state.gl.domElement);
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<Session | null>(sessionRef.current);
 
   useEffect(() => {
-    let created: Session | null = null;
+    if (sessionRef.current) {
+      sessionRef.current.bindCanvas(canvas);
+      setSession(sessionRef.current);
+      return;
+    }
     let cancelled = false;
     rapierReady ??= RAPIER.init();
     const start = requestCells([START_CELL]);
     Promise.all([rapierReady, start.ready])
       .then(() => {
         if (cancelled) return;
-        created = new Session(canvas);
+        const created = new Session(canvas);
+        sessionRef.current = created;
         setSession(created);
         // From here on the player's position keeps the cells around it.
         start.release();
@@ -52,11 +57,9 @@ export function Gameplay() {
       .catch((cause: unknown) => useGame.setState({ error: cause instanceof Error ? cause.message : String(cause) }));
     return () => {
       cancelled = true;
-      setSession(null);
-      created?.dispose();
       start.release();
     };
-  }, [canvas]);
+  }, [canvas, sessionRef]);
 
   // Ahead of every other subscriber, so all of them see this frame's state.
   useFrame(({ camera, gl }, delta) => session?.frame(delta, camera as PerspectiveCamera, gl.toneMappingExposure), -1);

@@ -1,6 +1,105 @@
 import { expect, test } from "bun:test";
-import { BufferGeometry, Frustum, Matrix4, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera } from "three";
+import {
+  BufferGeometry,
+  Frustum,
+  Matrix4,
+  MeshBasicMaterial,
+  OrthographicCamera,
+  PerspectiveCamera,
+  Scene,
+} from "three";
+import { runtime } from "@arraona/shared";
 import { ChunkMesh, chunkSettings } from "../../apps/web/src/app/world/chunk-mesh";
+
+test("WebGPU batches select visible index ranges and restore hidden pieces for each view", () => {
+  const previous = runtime.webgpu;
+  runtime.webgpu = true;
+  const geometry = new BufferGeometry();
+  const material = new MeshBasicMaterial();
+  const mesh = new ChunkMesh(
+    geometry,
+    {
+      ranges: new Uint32Array([0, 3, 3, 6]),
+      boxes: new Float32Array([-1, -1, -11, 1, 1, -9, 19, -1, -11, 21, 1, -9]),
+    },
+    { material, depth: material },
+  );
+  const scene = new Scene();
+  const camera = new PerspectiveCamera(60, 1, 1, 100);
+  camera.updateMatrixWorld();
+  mesh.updateMatrixWorld(true);
+  const batch = mesh as unknown as {
+    _mergedDrawStarts: Int32Array;
+    _mergedDrawCounts: Int32Array;
+    _mergedDrawCount: number;
+    _multiDrawBytesPerElement: number;
+  };
+  const draw = () => {
+    mesh.onBeforeRender(null as never, scene, camera, geometry, material, null as never);
+    return Array.from({ length: batch._mergedDrawCount }, (_, i) => [
+      batch._mergedDrawStarts[i]! / batch._multiDrawBytesPerElement,
+      batch._mergedDrawCounts[i],
+    ]);
+  };
+  try {
+    expect(draw()).toEqual([[0, 3]]);
+    mesh.hidden.add(0);
+    expect(draw()).toEqual([]);
+    mesh.hidden.clear();
+    camera.position.x = 20;
+    camera.updateMatrixWorld();
+    expect(draw()).toEqual([[3, 6]]);
+  } finally {
+    mesh.dispose();
+    material.dispose();
+    runtime.webgpu = previous;
+  }
+});
+
+test("validated hierarchy preserves the same visible ranges as flat traversal", () => {
+  const geometry = new BufferGeometry();
+  const material = new MeshBasicMaterial();
+  const mesh = new ChunkMesh(
+    geometry,
+    {
+      ranges: new Uint32Array([0, 3, 3, 3]),
+      boxes: new Float32Array([-1, -1, -11, 1, 1, -9, 19, -1, -11, 21, 1, -9]),
+    },
+    { material },
+  );
+  const camera = new PerspectiveCamera(60, 1, 1, 100);
+  camera.updateMatrixWorld();
+  mesh.updateMatrixWorld(true);
+  const draws = mesh as unknown as {
+    _multiDrawCount: number;
+    _multiDrawStarts: Int32Array;
+    _multiDrawCounts: Int32Array;
+  };
+  const render = () => {
+    mesh.onBeforeRender(null as never, null as never, camera, null as never, null as never, null as never);
+    return [
+      [...draws._multiDrawStarts.slice(0, draws._multiDrawCount)],
+      [...draws._multiDrawCounts.slice(0, draws._multiDrawCount)],
+    ];
+  };
+  try {
+    const flat = render();
+    mesh.setHierarchy([
+      { bounds: [-1, -1, -11, 21, 1, -9], children: [1, 2], pieces: [] },
+      { bounds: [-1, -1, -11, 1, 1, -9], children: [], pieces: [0] },
+      { bounds: [19, -1, -11, 21, 1, -9], children: [], pieces: [1] },
+    ]);
+    expect(render()).toEqual(flat);
+    camera.position.x = 20;
+    camera.updateMatrixWorld();
+    const hierarchical = render();
+    mesh.setHierarchy([]);
+    expect(render()).toEqual(hierarchical);
+  } finally {
+    mesh.dispose();
+    material.dispose();
+  }
+});
 
 test("render lists reject distant cells independently for the camera and the sun", () => {
   const material = new MeshBasicMaterial();

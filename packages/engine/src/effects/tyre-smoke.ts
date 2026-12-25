@@ -6,12 +6,27 @@ import {
   MeshStandardMaterial,
   PlaneGeometry,
 } from "three";
-import type { TrafficCar } from "@arraona/shared";
+import { MeshStandardNodeMaterial } from "three/webgpu";
+import {
+  attribute,
+  cameraProjectionMatrix,
+  cameraViewMatrix,
+  float,
+  positionGeometry,
+  smoothstep,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+} from "three/tsl";
+import { runtime, type TrafficCar } from "@arraona/shared";
 import type { Vehicle } from "@arraona/physics";
+
+import { particleNoise } from "./node-noise";
 
 const PUFFS = 260;
 /** Puffs per second from one wheel at full smoke. */
-const RATE = 46;
+const RATE = 32;
 const THRESHOLD = 0.12;
 /** Puffs of steam per second from a broken-down car, more of them for some time after the crash, seconds. */
 const STEAM = 5;
@@ -27,7 +42,7 @@ const BONNET = { side: 0.3, up: 0.85, ahead: 1.7 };
  * is born. A standard material lights them, so they match the street at any hour.
  */
 export class TyreSmoke {
-  readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial>;
+  readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial | MeshStandardNodeMaterial>;
   private readonly time = { value: 0 };
   /** Origin and birth time; velocity and lifetime; colour and opacity. */
   private readonly births = new Float32Array(PUFFS * 4).fill(-1e6);
@@ -54,13 +69,16 @@ export class TyreSmoke {
     geometry.setAttribute("motion", this.attributes[1]!);
     geometry.setAttribute("look", this.attributes[2]!);
 
-    const material = new MeshStandardMaterial({ roughness: 1, transparent: true, depthWrite: false });
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.puffTime = this.time;
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          "#include <common>",
-          /* glsl */ `#include <common>
+    const material = runtime.webgpu
+      ? this.nodeMaterial()
+      : new MeshStandardMaterial({ roughness: 1, transparent: true, depthWrite: false });
+    if (material instanceof MeshStandardMaterial)
+      material.onBeforeCompile = (shader) => {
+        shader.uniforms.puffTime = this.time;
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            "#include <common>",
+            /* glsl */ `#include <common>
           attribute vec4 birth;
           attribute vec4 motion;
           attribute vec4 look;
@@ -69,15 +87,15 @@ export class TyreSmoke {
           varying vec2 puffCorner;
           varying vec4 puffLook;
           varying float puffSeed;`,
-        )
-        .replace(
-          "#include <defaultnormal_vertex>",
-          /* glsl */ `
+          )
+          .replace(
+            "#include <defaultnormal_vertex>",
+            /* glsl */ `
           vec3 transformedNormal = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz + vec3(position.xy * 0.7, 0.5));`,
-        )
-        .replace(
-          "#include <begin_vertex>",
-          /* glsl */ `
+          )
+          .replace(
+            "#include <begin_vertex>",
+            /* glsl */ `
           float puffAge = clamp((puffTime - birth.w) / motion.w, 0.0, 1.0);
           float puffSeconds = puffAge * motion.w;
           // Air drag: most of the way is covered early on.
@@ -87,10 +105,10 @@ export class TyreSmoke {
           puffCorner = position.xy;
           float puffFade = smoothstep(0.0, 0.08, puffAge) * (1.0 - puffAge) * (1.0 - puffAge);
           puffLook = vec4(look.rgb, look.a * puffFade);`,
-        )
-        .replace(
-          "#include <project_vertex>",
-          /* glsl */ `
+          )
+          .replace(
+            "#include <project_vertex>",
+            /* glsl */ `
           vec4 mvPosition = viewMatrix * vec4(transformed, 1.0);
           float puffSize = mix(0.22, 1.35 + 0.7 * puffSeed, sqrt(puffAge));
           float puffTurn = 6.283 * puffSeed + (puffSeed - 0.5) * 1.6 * puffSeconds;
@@ -103,11 +121,11 @@ export class TyreSmoke {
           puffLook.a *= smoothstep(1.2, 5.0, -mvPosition.z);
           gl_Position = projectionMatrix * mvPosition;
           if (puffAge >= 1.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);`,
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "#include <common>",
-          /* glsl */ `#include <common>
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <common>",
+            /* glsl */ `#include <common>
           varying float puffHeight;
           varying vec2 puffCorner;
           varying vec4 puffLook;
@@ -120,10 +138,10 @@ export class TyreSmoke {
             return mix(mix(puffHash(i), puffHash(i + vec2(1, 0)), f.x),
                        mix(puffHash(i + vec2(0, 1)), puffHash(i + vec2(1, 1)), f.x), f.y);
           }`,
-        )
-        .replace(
-          "#include <color_fragment>",
-          /* glsl */ `#include <color_fragment>
+          )
+          .replace(
+            "#include <color_fragment>",
+            /* glsl */ `#include <color_fragment>
           vec2 puffAt = puffCorner * 1.7 + puffSeed * 37.0;
           float lumps = puffNoise(puffAt) * 0.65 + puffNoise(puffAt * 2.3) * 0.35;
           float puffRim = length(puffCorner);
@@ -133,13 +151,57 @@ export class TyreSmoke {
           // Thins out towards the road, or the card would show a straight cut where it enters it.
           diffuseColor.a *= puffLook.a * puffBody * smoothstep(0.02, 0.4, puffHeight);
           if (diffuseColor.a < 0.003) discard;`,
-        );
-    };
+          );
+      };
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     this.mesh.receiveShadow = true;
     this.mesh.renderOrder = 2;
+  }
+
+  private nodeMaterial() {
+    const material = new MeshStandardNodeMaterial({ roughness: 1, transparent: true, depthWrite: false });
+    const birth = attribute("birth", "vec4");
+    const motion = attribute("motion", "vec4");
+    const look = attribute("look", "vec4");
+    const time = uniform(0).onRenderUpdate(() => this.time.value);
+    const age = time.sub(birth.w).div(motion.w).clamp(0, 1);
+    const seconds = age.mul(motion.w);
+    const centre = birth.xyz
+      .add(motion.xyz.mul(float(1).sub(seconds.mul(-2.2).exp()).div(2.2)))
+      .add(vec3(0, seconds.mul(0.32), 0));
+    const seed = birth.w.mul(7.31).add(birth.x.mul(3.17)).fract();
+    const corner = positionGeometry.xy;
+    const turn = seed.mul(6.283).add(seed.sub(0.5).mul(1.6).mul(seconds));
+    const size = float(0.22).mix(seed.mul(0.7).add(1.35), age.sqrt());
+    const offset = vec2(
+      turn.cos().mul(corner.x).sub(turn.sin().mul(corner.y)),
+      turn.sin().mul(corner.x).add(turn.cos().mul(corner.y)),
+    ).mul(size);
+    const view = cameraViewMatrix.mul(vec4(centre, 1));
+    const clip = cameraProjectionMatrix.mul(vec4(view.xy.add(offset), view.zw));
+    material.vertexNode = age.greaterThanEqual(1).select(vec4(2, 2, 2, 1), clip);
+    const up = cameraViewMatrix.mul(vec4(0, 1, 0, 0));
+    material.normalNode = up.xyz.add(vec3(corner.mul(0.7), 0.5)).normalize();
+    const height = centre.y.sub(birth.y).add(0.1).add(up.xy.dot(offset));
+    const at = corner.mul(1.7).add(seed.mul(37));
+    const lumps = particleNoise(at)
+      .mul(0.65)
+      .add(particleNoise(at.mul(2.3)).mul(0.35));
+    const rim = corner.length();
+    const body = float(1)
+      .sub(smoothstep(0.15, 1, rim.add(lumps.sub(0.5).mul(0.75))))
+      .mul(float(1).sub(smoothstep(0.7, 0.98, rim)));
+    const fade = smoothstep(0, 0.08, age).mul(float(1).sub(age)).mul(float(1).sub(age));
+    material.colorNode = look.rgb;
+    material.opacityNode = look.a
+      .mul(fade)
+      .mul(smoothstep(1.2, 5, view.z.negate()))
+      .mul(body)
+      .mul(smoothstep(0.02, 0.4, height));
+    material.alphaTest = 0.003;
+    return material;
   }
 
   dispose() {
@@ -230,7 +292,11 @@ export class TyreSmoke {
     for (let i = 0; i < wheels.length; i++) {
       const { contact, scrub, heat, surface, patch } = wheels[i]!;
       // Loose ground is thrown up by driving hard on it, not only by sliding.
-      const churn = surface.loose ? Math.max(scrub, Math.min(0.55, Math.abs(vehicle.speed) / 22)) : heat * surface.grip;
+      // Hot rubber needs current slip to shed smoke. Residual heat alone
+      // should not leave a cloud behind a stopped or freely rolling wheel.
+      const churn = surface.loose
+        ? Math.max(scrub, Math.min(0.55, Math.abs(vehicle.speed) / 22))
+        : Math.min(1, heat * scrub * surface.grip);
       if (!contact || churn < THRESHOLD) {
         this.owed[i] = 0;
         continue;
@@ -239,19 +305,22 @@ export class TyreSmoke {
       while (this.owed[i]! >= 1) {
         this.owed[i]!--;
         const { loose } = surface;
+        // Space births along the contact trail, including frames with several puffs.
+        const lag = this.owed[i]! / (churn * RATE);
+        const strength = (churn - THRESHOLD) / (1 - THRESHOLD);
         this.puff(
-          patch.x + (Math.random() - 0.5) * 0.24,
-          patch.y + 0.1,
-          patch.z + (Math.random() - 0.5) * 0.24,
-          time - Math.random() * dt,
-          velocity.x * 0.22 + (Math.random() - 0.5) * 1.3,
-          0.35 + Math.random() * 0.5,
-          velocity.z * 0.22 + (Math.random() - 0.5) * 1.3,
-          1.1 + Math.random() * 1.3,
-          loose ? 0.36 : 0.74,
-          loose ? 0.29 : 0.75,
-          loose ? 0.2 : 0.77,
-          Math.min(1, (churn - THRESHOLD) * 1.25 + 0.05) * 0.45,
+          patch.x - velocity.x * lag + (Math.random() - 0.5) * 0.18,
+          patch.y + 0.07,
+          patch.z - velocity.z * lag + (Math.random() - 0.5) * 0.18,
+          time - lag,
+          velocity.x * 0.14 + (Math.random() - 0.5) * 1.1,
+          0.18 + Math.random() * 0.35,
+          velocity.z * 0.14 + (Math.random() - 0.5) * 1.1,
+          0.85 + strength * 0.65 + Math.random() * 0.45,
+          loose ? 0.36 : 0.58,
+          loose ? 0.29 : 0.61,
+          loose ? 0.2 : 0.65,
+          (0.035 + strength * 0.19) * (0.75 + Math.random() * 0.5),
         );
       }
     }

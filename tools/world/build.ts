@@ -79,6 +79,7 @@ async function publish(): Promise<void> {
     "addresses.json",
     "far.webp",
     "far.bin",
+    ...((await Bun.file(`${FOLDER}/ground-ktx2/manifest.json`).exists()) ? ["ground-ktx2"] : []),
     "cells.json",
   ]) {
     const [from, to] = [`${FOLDER}/${name}`, `${PUBLISHED}/${name}`];
@@ -163,6 +164,8 @@ const sizes = cells.map((id) => ({
 await Bun.write(`${FOLDER}/cells.json`, JSON.stringify({ cells: sizes } satisfies CellsFile));
 for (const id of built) await run("checks/check-walls", id, "--mend");
 await runEach("stages/map", built);
+if (process.argv.includes("--graphics-aux")) await runEach("stages/graphics-aux", built);
+if (process.argv.includes("--ktx2")) await run("stages/ground-ktx2");
 await run("stages/geometry/addresses");
 // New lines may come out worse than those that are driven already: with the published map they stay, and are proven again.
 if (onto || same) await cp(`${PUBLISHED}/events.json`, `${FOLDER}/events.json`);

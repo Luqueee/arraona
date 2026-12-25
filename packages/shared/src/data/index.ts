@@ -1,4 +1,6 @@
 export { engineProfile } from "./engine-profile";
+export { graphicsFingerprint, graphicsHierarchy, validGraphicsHierarchy } from "./graphics-aux";
+export type { GraphicsAuxFile, GraphicsMesh, GraphicsNode } from "./graphics-aux";
 export {
   CAR,
   CARS,

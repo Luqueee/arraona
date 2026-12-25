@@ -18,6 +18,7 @@ import { createTraffic } from "../../traffic/traffic";
 import { Input } from "../input";
 import { Crowd } from "../pedestrians/crowd";
 import { PeerBodies } from "../peer-bodies";
+import { BenchmarkRoute, benchmarking } from "./benchmark-route";
 import { playerCar } from "./car";
 import { REFUSALS, START_CELL, openHeight, asMapCell, type Trip } from "./common";
 import { onSignal } from "./events";
@@ -25,20 +26,21 @@ import { onInteraction } from "./feedback";
 import { endFlight } from "./flight";
 import { frame } from "./frame";
 export class Session {
-  readonly online = room ? new TrackClient() : null;
-  readonly city = onTrack ? null : new CityClient();
+  readonly benchmark = benchmarking ? new BenchmarkRoute() : null;
+  readonly online = room && !benchmarking ? new TrackClient() : null;
+  readonly city = onTrack || benchmarking ? null : new CityClient();
   readonly peerBodies: PeerBodies | null;
   readonly simulation: Simulation;
   readonly crowd = onTrack ? null : new Crowd();
   /** Everything the session itself draws. */
   readonly scenery = new Group();
-  readonly skids = new Engine.SkidMarks();
-  readonly smoke = new Engine.TyreSmoke();
-  readonly splash = new Engine.Splash();
+  skids = new Engine.SkidMarks();
+  smoke = new Engine.TyreSmoke();
+  splash = new Engine.Splash();
   /** Whoever the player moves was in the water in the last frame. */
   wet = false;
   photo: ((camera: PerspectiveCamera) => void) | null = null;
-  readonly flames = new Engine.ExhaustFlames();
+  flames = new Engine.ExhaustFlames();
   readonly markers: Engine.EventMarkers;
   readonly traffic = onTrack ? undefined : createTraffic();
   readonly input: Input;
@@ -73,7 +75,7 @@ export class Session {
   readonly outlet = new Vector3();
   readonly jet = new Vector3();
 
-  constructor(readonly canvas: HTMLCanvasElement) {
+  constructor(public canvas: HTMLCanvasElement) {
     const centre = cells.loaded.get(START_CELL);
     const start = centre?.physics.start;
     if (!start) throw new Error(`Cell ${START_CELL} has nowhere to start`);
@@ -112,6 +114,7 @@ export class Session {
     this.simulation.publish(runtime);
 
     window.__arraona = {
+      ...this.benchmark?.api,
       capture: profile ? capture : undefined,
       frame: async (x, z, height, targetX, targetZ, rise) => {
         const ids = [...new Set([cellAt(x, z), cellAt(targetX, targetZ)])];
@@ -144,6 +147,20 @@ export class Session {
     };
   }
 
+  bindCanvas(canvas: HTMLCanvasElement) {
+    if (canvas === this.canvas) return;
+    // A replacement context cannot consume the previous backend's shader materials.
+    this.scenery.remove(this.skids.mesh, this.smoke.mesh, this.splash.mesh, this.flames.mesh);
+    this.releaseEffects();
+    this.skids = new Engine.SkidMarks();
+    this.smoke = new Engine.TyreSmoke();
+    this.splash = new Engine.Splash();
+    this.flames = new Engine.ExhaustFlames();
+    this.scenery.add(this.skids.mesh, this.smoke.mesh, this.splash.mesh, this.flames.mesh);
+    this.canvas = canvas;
+    this.input.bindCanvas(canvas);
+  }
+
   snapshot() {
     const { phase, hint, streetName } = useGame.getState();
     const online = this.city
@@ -161,6 +178,13 @@ export class Session {
     });
   }
 
+  private releaseEffects() {
+    this.skids.dispose();
+    this.smoke.dispose();
+    this.splash.dispose();
+    this.flames.dispose();
+  }
+
   dispose() {
     this.disposed = true;
     this.online?.disconnect();
@@ -175,10 +199,7 @@ export class Session {
     this.flight.stop();
     this.input.dispose();
     this.audio.dispose();
-    this.skids.dispose();
-    this.smoke.dispose();
-    this.splash.dispose();
-    this.flames.dispose();
+    this.releaseEffects();
     this.markers.dispose();
     setStreet(null);
     this.simulation.dispose();

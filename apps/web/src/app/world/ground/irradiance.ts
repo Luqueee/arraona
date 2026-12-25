@@ -1,6 +1,8 @@
 import { CELL } from "@arraona/shared";
 import { TAIL_SPILL, type TailSpill } from "./tail-spill";
 import type { DataTexture, IUniform, Material } from "three";
+import type { MeshStandardNodeMaterial } from "three/webgpu";
+import { litGroundNode } from "./irradiance-webgpu";
 
 // The light map has no source direction; use a broad grazing-angle response for dry asphalt.
 const SHEEN = /* glsl */ `
@@ -18,6 +20,10 @@ interface GroundLights {
 
 /** Warm-up and distant terrain use the same program, with the local contribution disabled. */
 export function litGround(material: Material, asphalt: boolean, { spill, map, night }: GroundLights) {
+  if ("isNodeMaterial" in material && material.isNodeMaterial) {
+    litGroundNode(material as unknown as MeshStandardNodeMaterial, asphalt, { spill, map, night });
+    return;
+  }
   const patch = material.onBeforeCompile;
   // One border texel on either side belongs to the neighbouring tile. The centre stays at 0.5.
   const scale = map ? (1 - 2 / map.image.width) / CELL : 0;

@@ -1,5 +1,5 @@
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import {
   CircleGeometry,
   Color,
@@ -12,9 +12,11 @@ import {
   Scene,
   Vector3,
   type ShaderMaterial,
-  type WebGLRenderTarget,
+  type Texture,
 } from "three";
+import { PMREMGenerator as GpuPMREMGenerator, type WebGPURenderer } from "three/webgpu";
 import { SunLight } from "three/addons/lights/SunLight.js";
+import { SunLightNode } from "three/addons/lights/SunLightNode.js";
 import { Sky } from "three/addons/objects/Sky.js";
 import { useGame } from "@arraona/shared";
 import { SKY, SKY_SATURATION, SKY_SCALE, horizonColor, skyIrradiance } from "@arraona/engine";
@@ -22,6 +24,8 @@ import { groundHeight } from "~/shared/world";
 import { QUALITY, shadowReach } from "./quality";
 import { addScaled, SUN_IRRADIANCE, updateSolar } from "./solar";
 import { makeSkyline, WALL_RADIUS } from "./skyline";
+import { makeGpuSky } from "./gpu-sky";
+import { installClusteredLighting } from "./clustered-lighting";
 
 /** Share of the light that each metre of summer air takes away: down in the streets, and from high above them. */
 const HAZE = { street: 0.00085, above: 0.0004 };
@@ -58,12 +62,31 @@ function makeSky(haze: Color): Sky {
   return sky;
 }
 
-function createRig() {
+function createRig(gpu: boolean) {
   const fog = new FogExp2(0xffffff, HAZE.street);
-  const sky = makeSky(fog.color);
+  const makeDome = () => {
+    if (gpu) return makeGpuSky(fog.color);
+    const object = makeSky(fog.color);
+    const uniforms = (object.material as ShaderMaterial).uniforms;
+    return {
+      object,
+      setSun(direction: Vector3, glow: Color) {
+        (uniforms.sunPosition!.value as Vector3).copy(direction);
+        (uniforms.cityGlow!.value as Color).copy(glow);
+      },
+      hideSun() {
+        uniforms.showSunDisc!.value = 0;
+      },
+      updateTime(time: number) {
+        uniforms.time!.value = time;
+      },
+    };
+  };
+  const sky = makeDome();
   // Sky writes at the far plane. Let opaque scenery reject hidden clouds before
   // shading them, but keep the sky behind the blended water and detail passes.
-  sky.renderOrder = 0.5;
+  sky.object.renderOrder = 0.5;
+  if (gpu) SunLight.registerNode(SunLightNode);
   const sun = new SunLight(0xffffff, SUN_IRRADIANCE);
   const urbanAmbient = new HemisphereLight(new Color(0.32, 0.37, 0.48), new Color(0.2, 0.17, 0.14), 0);
   sun.castShadow = true;
@@ -72,13 +95,13 @@ function createRig() {
   sun.shadow.normalBias = 0.035;
 
   const envScene = new Scene();
-  const envSky = makeSky(fog.color);
-  (envSky.material as ShaderMaterial).uniforms.showSunDisc!.value = 0;
+  const envSky = makeDome();
+  envSky.hideSun();
   const bounce = new Mesh(new CircleGeometry(400, 48).rotateX(-Math.PI / 2), new MeshBasicMaterial());
   bounce.position.y = -4;
   const night = { value: 0 };
-  const skyline = makeSkyline(night);
-  envScene.add(envSky, bounce, skyline);
+  const skyline = makeSkyline(night, gpu);
+  envScene.add(envSky.object, bounce, skyline);
   const glow = new Color();
   const sunward = new Vector3();
   const ahead = new Vector3();
@@ -142,10 +165,19 @@ export function Environment() {
   const timeOfDay = useGame((s) => s.timeOfDay);
   const quality = useGame((s) => s.quality);
 
-  const rig = useMemo(createRig, []);
+  const gpu = "isWebGPURenderer" in gl && gl.isWebGPURenderer === true;
+  const rig = useMemo(() => createRig(gpu), [gpu]);
 
-  const pmrem = useMemo(() => new PMREMGenerator(gl), [gl]);
-  const environment = useRef<WebGLRenderTarget | null>(null);
+  const pmrem = useMemo(
+    () => (gpu ? new GpuPMREMGenerator(gl as unknown as WebGPURenderer) : new PMREMGenerator(gl)),
+    [gl, gpu],
+  );
+  const environment = useRef<{ texture: Texture; dispose(): void } | null>(null);
+
+  useLayoutEffect(() => {
+    if (!gpu || new URLSearchParams(globalThis.location?.search).get("lighting") !== "clustered") return;
+    return installClusteredLighting(gl as unknown as WebGPURenderer);
+  }, [gl, gpu]);
 
   useEffect(() => {
     scene.fog = rig.fog;
@@ -154,10 +186,10 @@ export function Environment() {
       if (scene.environment === environment.current?.texture) scene.environment = null;
       environment.current?.dispose();
       environment.current = null;
-      rig.sky.geometry.dispose();
-      (rig.sky.material as ShaderMaterial).dispose();
-      rig.envSky.geometry.dispose();
-      (rig.envSky.material as ShaderMaterial).dispose();
+      rig.sky.object.geometry.dispose();
+      rig.sky.object.material.dispose();
+      rig.envSky.object.geometry.dispose();
+      rig.envSky.object.material.dispose();
       rig.bounce.geometry.dispose();
       rig.bounce.material.dispose();
       rig.skyline.geometry.dispose();
@@ -184,11 +216,8 @@ export function Environment() {
     glow.r += 0.002 * cityNight;
     glow.g += 0.009 * cityNight;
     glow.b += 0.032 * cityNight;
-    for (const dome of [rig.sky, rig.envSky]) {
-      const { sunPosition, cityGlow } = (dome.material as ShaderMaterial).uniforms;
-      (sunPosition!.value as Vector3).copy(dir);
-      (cityGlow!.value as Color).copy(glow);
-    }
+    rig.sky.setSun(dir, glow);
+    rig.envSky.setSun(dir, glow);
     rig.ahead.set(-dir.z, 0, dir.x);
     rig.updateHaze(dir);
 
@@ -200,7 +229,7 @@ export function Environment() {
     // Keep the previous reflections while the time control is moving. The first
     // capture is immediate; the trailing capture uses the final lighting state.
     const capture = () => {
-      (rig.envSky.material as ShaderMaterial).uniforms.time!.value = clock.elapsedTime;
+      rig.envSky.updateTime(clock.elapsedTime);
       const target = pmrem.fromScene(rig.envScene, 0, 0.1, 2000);
       const previous = environment.current;
       environment.current = target;
@@ -219,7 +248,7 @@ export function Environment() {
 
   useFrame(({ camera, clock }) => {
     rig.sun.shadow.camera.far = shadowReach(quality);
-    rig.sky.position.copy(camera.position);
+    rig.sky.object.position.copy(camera.position);
     // Haze is brighter towards the sun, and it lies low.
     camera.getWorldDirection(rig.ahead);
     // The top of the picture tells where one is heading when the camera looks straight down.
@@ -231,13 +260,13 @@ export function Environment() {
       HAZE.above,
       MathUtils.smoothstep(y - groundHeight(x, z), ...HAZE_HEIGHTS),
     );
-    (rig.sky.material as ShaderMaterial).uniforms.time!.value = clock.elapsedTime;
+    rig.sky.updateTime(clock.elapsedTime);
     // After everything that moves the camera.
   }, 0.95);
 
   return (
     <>
-      <primitive object={rig.sky} />
+      <primitive object={rig.sky.object} />
       <primitive object={rig.sun} />
       <primitive object={rig.urbanAmbient} />
     </>

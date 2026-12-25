@@ -1,5 +1,7 @@
 import { type Distribution, distribution, FrameWindow, type GpuReport, GpuTimer } from "@arraona/engine";
 import { profile, useGame } from "@arraona/shared";
+import type { Backend } from "three/webgpu";
+import { WebGpuTimer } from "./webgpu-timer";
 
 export interface CaptureReport {
   complete: boolean;
@@ -11,7 +13,7 @@ export interface CaptureReport {
 }
 
 interface Session {
-  begin(gl: WebGL2RenderingContext): void;
+  begin(gl: WebGL2RenderingContext | Backend): void;
   end(): void;
   abort(reason: string): void;
 }
@@ -25,7 +27,7 @@ export async function capture(count: number): Promise<CaptureReport> {
   const counters = profile;
   const frames = new FrameWindow();
   const before = structuredClone(counters);
-  let gpu: GpuTimer | undefined;
+  let gpu: GpuTimer | WebGpuTimer | undefined;
   let samples = 0;
   const listeners = new AbortController();
   const { signal } = listeners;
@@ -35,6 +37,7 @@ export async function capture(count: number): Promise<CaptureReport> {
   });
   const timeout = window.setTimeout(() => finish("Capture timed out"), 90_000);
   function finish(reason: string | null) {
+    if (signal.aborted) return;
     session = undefined;
     clearTimeout(timeout);
     unsubscribe();
@@ -51,14 +54,24 @@ export async function capture(count: number): Promise<CaptureReport> {
       reason,
       cpu,
       ...frames.finish(),
-      gpu: gpu?.finish() ?? { available: false, pending: 0, discarded: 0, omitted: 0, ms: distribution([]) },
+      gpu: gpu?.finish() ?? {
+        available: false,
+        pending: 0,
+        discarded: 0,
+        omitted: 0,
+        ms: distribution([]),
+      },
     });
   }
   session = {
     begin(gl) {
       if (!gpu) {
-        gpu = new GpuTimer(gl);
-        gl.canvas.addEventListener("webglcontextlost", () => finish("WebGL context lost"), { signal });
+        if (!("getExtension" in gl)) {
+          gpu = new WebGpuTimer(gl);
+        } else {
+          gpu = new GpuTimer(gl);
+          gl.canvas.addEventListener("webglcontextlost", () => finish("WebGL context lost"), { signal });
+        }
         frames.push(performance.now());
         return;
       }
@@ -78,6 +91,9 @@ export async function capture(count: number): Promise<CaptureReport> {
   };
   const interrupt = () => finish("Page hidden or unfocused");
   window.addEventListener("blur", interrupt, { signal });
+  window.addEventListener("resize", () => finish("Viewport changed"), {
+    signal,
+  });
   document.addEventListener("visibilitychange", interrupt, { signal });
   if (useGame.getState().phase !== "playing" || document.hidden || !document.hasFocus()) finish("Gameplay not active");
   return promise;

@@ -1,3 +1,5 @@
+export { graphicsFingerprint, graphicsHierarchy, validGraphicsHierarchy } from "./data";
+export type { GraphicsAuxFile, GraphicsMesh, GraphicsNode } from "./data";
 export {
   CAR,
   CARS,

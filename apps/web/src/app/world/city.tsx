@@ -8,6 +8,7 @@ import { ChunkMesh, type ChunkOptions } from "./chunk-mesh";
 import { type BuildingsView, loadBuildingsView } from "./buildings/view";
 import { ClosuresView } from "./closures/view";
 import { type GroundView, loadGroundView } from "./ground/view";
+import { fingerprintMesh, loadGraphicsAux, matchingHierarchy } from "./ground/graphics-aux";
 import { createPlaqueMaterial } from "./materials/plaques";
 import { FarView } from "./far/view";
 import { PropsView } from "./props/view";
@@ -32,6 +33,7 @@ interface Shown {
 /** The loaded cells on the screen. Materials, textures and shaders are made once and shared by all of them. */
 class CityStage implements World.Stage {
   private readonly uploader: Uploader;
+  private readonly cellMaterials = new Map<string, ChunkOptions>();
   private readonly shown = new Map<CellId, Shown>();
   private readonly closures: ClosuresView;
   private jets?: PasseigJets;
@@ -50,7 +52,7 @@ class CityStage implements World.Stage {
     /** The names of the streets, which nobody can read from farther. */
     private readonly plaques: ChunkOptions,
   ) {
-    this.uploader = new Uploader(gl.getContext() as WebGL2RenderingContext);
+    this.uploader = new Uploader(gl);
     this.closures = new ClosuresView(parent);
   }
 
@@ -79,7 +81,7 @@ class CityStage implements World.Stage {
       city.dispose();
       signal.throwIfAborted();
     }
-    await city.compile(gl, scene, camera);
+    if (!("isWebGPURenderer" in gl)) await city.compile(gl, scene, camera);
     return city;
   }
 
@@ -120,6 +122,11 @@ class CityStage implements World.Stage {
     this.parent.add(group);
     const shown: Shown = { group, props, cancel: [] };
     this.shown.set(id, shown);
+    const auxiliaryController = new AbortController();
+    const auxiliary = new URLSearchParams(location.search).has("graphics-aux")
+      ? loadGraphicsAux(id, auxiliaryController.signal)
+      : null;
+    if (auxiliary) shown.cancel.push(() => auxiliaryController.abort());
     let left = 1;
     const finish = () => {
       if (--left > 0) return;
@@ -130,29 +137,62 @@ class CityStage implements World.Stage {
       World.completeCell(id);
       advance(0.9, "Preparando la ciudad");
     };
-    const add = (chunked: Chunked | null, options: ChunkOptions) => {
+    const add = (chunked: Chunked | null, options: ChunkOptions, kind?: "facade" | "solid" | "detail" | "rail") => {
       if (!chunked) return;
       left++;
       shown.cancel.push(
         this.uploader.add(chunked, (geometry) => {
           const mesh = new ChunkMesh(geometry, chunked, options);
+          if (runtime.webgpu) mesh.userData.streetLight = map;
+          if (auxiliary && kind) {
+            const fingerprints = fingerprintMesh(chunked);
+            if (fingerprints) {
+              const boxes = chunked.boxes;
+              void Promise.all([auxiliary, fingerprints])
+                .then(([file, hashes]) => {
+                  if (this.shown.get(id) !== shown || !file) return;
+                  const nodes = matchingHierarchy(file.meshes[kind], hashes, boxes);
+                  if (nodes) mesh.setHierarchy(nodes);
+                })
+                .catch(() => {});
+            }
+          }
           group.add(mesh);
           mesh.updateMatrixWorld(true);
           finish();
         }),
       );
     };
+    // GLSL patches own their sampler. Node materials bind the current mesh's
+    // light texture and can share a compiled graph across equally sized tiles.
+    const optionsFor = (name: string, create: () => ChunkOptions) => {
+      if (!runtime.webgpu) {
+        const options = create();
+        shown.cancel.push(() => options.material.dispose());
+        return options;
+      }
+      const key = `${name}:${map.image.width}`;
+      let options = this.cellMaterials.get(key);
+      if (!options) {
+        options = create();
+        this.cellMaterials.set(key, options);
+      }
+      return options;
+    };
     for (const [layer, chunked] of ground) {
-      const options = this.ground.forCell(layer, map, this.buildings.night);
-      shown.cancel.push(() => options.material.dispose());
-      add(chunked, options);
+      add(
+        chunked,
+        optionsFor(layer, () => this.ground.forCell(layer, map, this.buildings.night)),
+      );
     }
     if (buildings.facade) {
-      const options = this.buildings.facadeForCell(map);
-      shown.cancel.push(() => options.material.dispose());
-      add(buildings.facade, options);
+      add(
+        buildings.facade,
+        optionsFor("facade", () => this.buildings.facadeForCell(map)),
+        "facade",
+      );
     }
-    for (const kind of ["solid", "detail", "rail"] as const) add(buildings[kind], this.buildings.options[kind]);
+    for (const kind of ["solid", "detail", "rail"] as const) add(buildings[kind], this.buildings.options[kind], kind);
     add(water, this.water);
     add(plaques, this.plaques);
     finish();
@@ -202,6 +242,8 @@ class CityStage implements World.Stage {
 
   dispose() {
     for (const id of [...this.shown.keys()]) this.leave(id);
+    for (const { material } of this.cellMaterials.values()) material.dispose();
+    this.cellMaterials.clear();
     this.ground.dispose();
     this.buildings.dispose();
     this.props.lighting.dispose();

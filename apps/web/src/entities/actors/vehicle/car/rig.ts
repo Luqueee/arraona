@@ -65,7 +65,7 @@ export class CarRig {
   /** Keep the distant shell hidden until camera distance crosses the LOD threshold. */
   private mountDistant(
     { lod, wheel }: ReturnType<typeof prepareModel>,
-    solid: MeshStandardMaterial,
+    solid: Material,
     add: (mesh: Mesh, receives: boolean, parent: Group) => Mesh,
   ) {
     if (lod) {

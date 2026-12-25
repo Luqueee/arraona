@@ -70,6 +70,13 @@ describe("benchmark comparison", () => {
       quality: "low",
       count: 5,
       warmup: 1,
+      viewport: "1440x900",
+      dpr: 2,
+      route: "other",
+      routeVersion: "2",
+      seed: 3,
+      graphicsApi: "webgpu",
+      drawingBuffer: "2880x1800",
     })) {
       const candidate = report([10]);
       Object.assign(candidate.conditions, { [field]: value });

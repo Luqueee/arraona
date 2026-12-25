@@ -1,4 +1,5 @@
 import {
+  BufferAttribute,
   BufferGeometry,
   Color,
   DynamicDrawUsage,
@@ -17,7 +18,7 @@ import {
 import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 
 import * as Engine from "@arraona/engine";
-import { CAR } from "@arraona/shared";
+import { CAR, runtime } from "@arraona/shared";
 
 import { dressBody, type FleetUniforms } from "./material";
 import { SILHOUETTES, axlesOf, lightMesh, type Entry } from "./model";
@@ -91,6 +92,12 @@ export class Fleet {
         const capacity = room[i]!;
         // Two fleets share the model, but each owns the attribute it writes.
         const geometry = source.geometry.clone();
+        if (runtime.webgpu && !geometry.hasAttribute("aHurt")) {
+          geometry.setAttribute(
+            "aHurt",
+            new BufferAttribute(new Uint8Array(geometry.getAttribute("position").count * 4), 4, true),
+          );
+        }
         const signal = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4).setUsage(DynamicDrawUsage);
         geometry.setAttribute("aSignal", signal);
         const mesh = this.add(new InstancedMesh(geometry, material, capacity));

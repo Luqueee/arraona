@@ -26,6 +26,7 @@ function specializeSunCascades(source: string) {
 export const sunShadowChunk = specializeSunCascades(ShaderChunk.shadowmap_pars_fragment);
 
 export function rendersDirectly(gl: WebGLRenderer) {
+  if ("isWebGPURenderer" in gl && gl.isWebGPURenderer) return false;
   return (
     compatibilityMode ||
     !(gl.extensions.has("EXT_color_buffer_float") || gl.extensions.has("EXT_color_buffer_half_float"))
@@ -42,6 +43,7 @@ function hardwarePreset(limit: number): Quality {
 }
 
 export function recommendQuality(renderer: WebGLRenderer): Quality {
+  if ("isWebGPURenderer" in renderer && renderer.isWebGPURenderer) return hardwarePreset(8192);
   if (rendersDirectly(renderer)) return "low";
   const gl = renderer.getContext();
   if (!("getInternalformatParameter" in gl)) return "low";
@@ -57,6 +59,10 @@ export function recommendQuality(renderer: WebGLRenderer): Quality {
 
 /** Shaders differ between canvas and off-screen output, and post-processing draws the scene off-screen. */
 export async function compileOffscreen(gl: WebGLRenderer, scene: Scene, camera: Camera, object: Group | Scene = scene) {
+  if ("isWebGPURenderer" in gl && gl.isWebGPURenderer) {
+    await gl.compileAsync(object, camera, scene);
+    return;
+  }
   if (rendersDirectly(gl)) {
     await gl.compileAsync(object, camera, scene);
     return;

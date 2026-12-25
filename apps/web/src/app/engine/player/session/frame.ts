@@ -50,7 +50,7 @@ export function frame(session: Session, delta: number, camera: PerspectiveCamera
       input.controls.viewYaw = rig.yaw;
       session.online?.frame(simulation, input.controls);
       const start = profile ? performance.now() : 0;
-      simulation.advance(delta, input.controls);
+      simulation.advance(delta, input.controls, session.benchmark?.beforeStep);
       if (profile) record(profile.simulation, start);
       simulation.publish(runtime);
       rig.jolt(simulation.impact);

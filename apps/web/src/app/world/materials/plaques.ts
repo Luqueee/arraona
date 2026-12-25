@@ -1,5 +1,6 @@
-import { CanvasTexture, MeshStandardMaterial } from "three";
+import { CanvasTexture, type Material, MeshStandardMaterial } from "three";
 import { LETTERS, SHEET_ROW, SQUARE } from "@arraona/engine";
+import { runtime } from "@arraona/shared";
 import { lettering, loadLettering } from "../../signs/pictograms";
 import { unmoved } from "../chunk-mesh";
 
@@ -26,8 +27,10 @@ async function letterSheet(): Promise<CanvasTexture> {
 }
 
 /** Pale stone with red letters. */
-export async function createPlaqueMaterial(): Promise<MeshStandardMaterial> {
+export async function createPlaqueMaterial(webgpu = runtime.webgpu): Promise<Material> {
   const map = await letterSheet();
+  // Load the WebGPU backend only when selected.
+  if (webgpu) return (await import("./plaques-webgpu")).createPlaqueNodeMaterial(map);
   const material = new MeshStandardMaterial({ map, roughness: 0.55 });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = unmoved(shader.vertexShader);

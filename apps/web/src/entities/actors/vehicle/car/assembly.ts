@@ -126,7 +126,7 @@ export function buildCockpit({
   fittings: CarFittings;
   fixed: Piece[];
   palette: Palette;
-  solid: MeshStandardMaterial;
+  solid: Material;
   skin: Mesh;
   trim: Mesh;
   windows: Mesh;
@@ -202,7 +202,7 @@ export function createBodywork(
   );
 }
 /** Bind steering and gauge meshes in their imported rest poses. */
-export function createPivots(add: (mesh: Mesh) => Mesh, solid: MeshStandardMaterial) {
+export function createPivots(add: (mesh: Mesh) => Mesh, solid: Material) {
   const pose = ({ node, geometry }: { node: Object3D; geometry: BufferGeometry }) => {
     const mesh = add(new Mesh(geometry, solid));
     mesh.position.copy(node.position);

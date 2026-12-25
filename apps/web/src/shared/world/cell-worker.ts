@@ -27,17 +27,27 @@ import {
   heightsOf,
   buildPlaques,
   buildWater,
+  geometryPositions,
+  type GeometryProcessor,
+  type GeometryVariant,
 } from "@arraona/engine";
 import { type Far, buildFar } from "./far/build";
 import { type PropModels, loadPropModels } from "./props/models";
 import { type CellProps, placeProps } from "./props/placement";
 import { placeStreetFurniture } from "./props/street-furniture";
 import { addLightVisibility } from "./light-visibility";
+import { geometryProcessor } from "./worker-geometry";
 
 /** Work for this thread: one cell at a time, or the far view. */
 export type Order =
-  | { type: "build"; id: CellId; joined: Joined }
-  | { type: "cancel"; id: CellId }
+  | {
+      type: "build";
+      id: CellId;
+      request: number;
+      joined: Joined;
+      geometry?: GeometryVariant | "ts";
+    }
+  | { type: "cancel"; id: CellId; request: number }
   | { type: "far"; known: readonly CellId[] };
 
 /** Everything there is to see of a cell. */
@@ -54,23 +64,41 @@ export type Report =
   | {
       type: "ground";
       id: CellId;
+      request: number;
       heights: Heights;
       decks: Deck[];
       water: Water[];
       physics: CellPhysics;
       traffic: TrafficSource;
     }
-  | { type: "visuals"; id: CellId; visuals: Visuals }
+  | {
+      type: "visuals";
+      id: CellId;
+      request: number;
+      visuals: Visuals;
+      effective: GeometryVariant | "ts" | "mixed";
+    }
   | { type: "far"; far: Far }
-  | { type: "stopped"; id: CellId }
-  | { type: "failed"; id: CellId; message: string };
+  | { type: "stopped"; id: CellId; request: number }
+  | { type: "failed"; id: CellId; request: number; message: string };
 
 /** Time between looks at the messages, milliseconds. */
 const SLICE = 40;
 const cancelled = new Set<CellId>();
-let loading: { id: CellId; controller: AbortController } | undefined;
+let loading: { id: CellId; request: number; controller: AbortController } | undefined;
 const channel = new MessageChannel();
 let models: Promise<PropModels> | undefined;
+async function regroup(id: CellId, chunks: (Chunked | null)[], processor: GeometryProcessor): Promise<void> {
+  for (const chunk of chunks) {
+    if (!chunk) continue;
+    const groups = processor(geometryPositions(chunk), chunk.index);
+    chunk.ranges = groups.ranges;
+    chunk.boxes = groups.boxes;
+    // Allow cancellation between batches, even when each batch finishes quickly.
+    await breathe();
+    if (cancelled.has(id)) throw new Stopped();
+  }
+}
 
 /** Ends the current task, so that a message can come in. */
 function breathe() {
@@ -120,7 +148,12 @@ async function load(id: CellId, signal: AbortSignal): Promise<WorldData> {
     json("props.json"),
   ]);
   placeStreetFurniture(id, props);
-  return { terrain: readTerrain(terrain), streets, buildings, props } as WorldData;
+  return {
+    terrain: readTerrain(terrain),
+    streets,
+    buildings,
+    props,
+  } as WorldData;
 }
 
 function propModels(): Promise<PropModels> {
@@ -136,10 +169,19 @@ async function far(known: readonly CellId[]) {
   const response = await fetch(path);
   if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
   const file = await response.arrayBuffer();
-  report({ type: "far", far: buildFar(file, new Set(known), (await propModels()).trees) });
+  report({
+    type: "far",
+    far: buildFar(file, new Set(known), (await propModels()).trees),
+  });
 }
 
-async function build(id: CellId, joined: Joined, signal: AbortSignal) {
+async function build(
+  id: CellId,
+  request: number,
+  joined: Joined,
+  signal: AbortSignal,
+  variant?: GeometryVariant | "ts",
+) {
   const placing = propModels();
   const world = await load(id, signal);
   const { x, z } = cellCentre(id);
@@ -155,7 +197,10 @@ async function build(id: CellId, joined: Joined, signal: AbortSignal) {
     buildCollision(
       ground,
       accessFences.length
-        ? { ...world.streets, fences: [...(world.streets.fences ?? []), ...accessFences] }
+        ? {
+            ...world.streets,
+            fences: [...(world.streets.fences ?? []), ...accessFences],
+          }
         : world.streets,
     ),
   );
@@ -165,6 +210,7 @@ async function build(id: CellId, joined: Joined, signal: AbortSignal) {
   report({
     type: "ground",
     id,
+    request,
     heights,
     decks: world.streets.decks ?? [],
     water: world.streets.water ?? [],
@@ -179,7 +225,21 @@ async function build(id: CellId, joined: Joined, signal: AbortSignal) {
   const water = buildWater(world.streets.water ?? [], world.terrain, x, -z);
   const plaques = buildPlaques(world.props.plaques, groundHeight);
   const lights = buildLightMap(id, world.props, shopLights);
-  report({ type: "visuals", id, visuals: { ground: layers, buildings, lights, props, water, plaques } });
+  let effective: GeometryVariant | "ts" | "mixed" = "ts";
+  if (variant) {
+    const processor = await geometryProcessor(variant);
+    const before = processor.variant ?? "ts";
+    if (cancelled.has(id)) throw new Stopped();
+    await regroup(id, [...layers.values(), ...Object.values(buildings), water, plaques], processor);
+    effective = before === (processor.variant ?? "ts") ? before : "mixed";
+  }
+  report({
+    type: "visuals",
+    id,
+    request,
+    effective,
+    visuals: { ground: layers, buildings, lights, props, water, plaques },
+  });
 }
 onmessage = async ({ data }: MessageEvent<Order>) => {
   if (data.type === "far") {
@@ -188,20 +248,28 @@ onmessage = async ({ data }: MessageEvent<Order>) => {
     close();
     return;
   }
-  const { id } = data;
+  const { id, request } = data;
   if (data.type === "cancel") {
-    cancelled.add(id);
-    if (loading?.id === id) loading.controller.abort();
+    if (loading?.request === request && loading.id === id) {
+      cancelled.add(id);
+      loading.controller.abort();
+    }
     return;
   }
   cancelled.delete(id);
   const controller = new AbortController();
-  loading = { id, controller };
+  loading = { id, request, controller };
   try {
-    await build(id, data.joined, controller.signal);
+    await build(id, request, data.joined, controller.signal, data.geometry);
   } catch (cause) {
-    if (cause instanceof Stopped || cancelled.has(id)) report({ type: "stopped", id });
-    else report({ type: "failed", id, message: cause instanceof Error ? cause.message : String(cause) });
+    if (cause instanceof Stopped || cancelled.has(id)) report({ type: "stopped", id, request });
+    else
+      report({
+        type: "failed",
+        id,
+        request,
+        message: cause instanceof Error ? cause.message : String(cause),
+      });
   } finally {
     loading = undefined;
     cancelled.delete(id);

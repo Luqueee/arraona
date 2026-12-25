@@ -23,6 +23,7 @@
     "check": "bun run typecheck && turbo run architecture:check api:check && bun run lint && bun run format:check",
     "test": "turbo run test test:integration test:tools",
     "engines": "bun tools/vehicles/engines.ts",
+    "geometry:build": "bun native/geometry/build.ts",
     "test:driving": "bun run engines && bun tests/vehicle/driving.ts",
     "cars:performance": "bun run engines && bun tools/vehicles/performance.ts",
     "test:models": "bun tests/vehicle/models.mjs",

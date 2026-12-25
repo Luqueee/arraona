@@ -27,10 +27,13 @@ const WAITING = 90;
 const RETRY = 5000;
 /** Threads that build cells. Two, because a corner can bring two cells at the same time. */
 const THREADS = 2;
+const option = new URLSearchParams(globalThis.location?.search).get("geometry");
+const geometry = option === "ts" || option === "scalar" || option === "simd" ? option : undefined;
 
 interface Thread {
   worker: Worker;
   building: CellId | null;
+  request: number;
   /** Nobody wants what it builds any more. Until it says that it has stopped, whatever it sends is thrown away. */
   cancelled: boolean;
 }
@@ -46,12 +49,16 @@ export interface Stage {
 const threads: Thread[] = [];
 /** Cells that came apart: built, not yet handed to the stage, which may not be there at first. */
 const pending = new Map<CellId, Visuals>();
+// A run spanning two implementations must never be labelled as pure WASM.
+export let geometryEffective: Extract<Report, { type: "visuals" }>["effective"] | null = null;
 const failedUntil = new Map<CellId, number>();
 let stage: Stage | null = null;
 let far: Far | null = null;
 let farWorker: Worker | null = null;
 let knownCells: readonly CellId[] | null = null;
 let centres: { id: CellId; x: number; z: number }[] = [];
+let nextRequest = 0;
+let mapGeneration = 0;
 
 /** Distance from a point to a cell, 0 inside. */
 export function distanceTo(id: CellId, x: number, z: number): number {
@@ -64,6 +71,7 @@ const rebuild = new Set<CellId>();
 
 /** Loads what the whole map shares. Cells follow with `follow`. */
 export async function openMap(signal: AbortSignal): Promise<void> {
+  const generation = ++mapGeneration;
   const [index, events] = await Promise.all(
     ["/world/cells.json", "/world/events.json"].map(async (path) => {
       const response = await fetch(path, { signal });
@@ -71,7 +79,11 @@ export async function openMap(signal: AbortSignal): Promise<void> {
       return response.json() as Promise<unknown>;
     }),
   );
-  useCells.setState({ known: (index as CellsFile).cells.map(({ id }) => id), events: (events as EventsFile).events });
+  if (generation !== mapGeneration || signal.aborted) return;
+  useCells.setState({
+    known: (index as CellsFile).cells.map(({ id }) => id),
+    events: (events as EventsFile).events,
+  });
   loadFar();
 }
 
@@ -146,7 +158,7 @@ export function follow(x: number, z: number, vx: number, vz: number): void {
     const id = thread.building;
     if (!id || thread.cancelled || wanted.includes(id) || distanceTo(id, x, z) <= FAR) continue;
     thread.cancelled = true;
-    send(thread, { type: "cancel", id });
+    send(thread, { type: "cancel", id, request: thread.request });
   }
   schedule(wanted);
 
@@ -166,17 +178,34 @@ function schedule(wanted: CellId[]) {
     const thread = threads.find((t) => !t.building) ?? (threads.length < THREADS ? spawn() : undefined);
     if (!thread) break;
     thread.building = id;
+    thread.request = ++nextRequest;
     if (profile) starts.set(thread, performance.now());
-    send(thread, { type: "build", id, joined: joinedOf(id) });
+
+    send(thread, {
+      type: "build",
+      id,
+      request: thread.request,
+      joined: joinedOf(id),
+      geometry,
+    });
   }
 }
 
 /** Lets go of everything, for when the game goes away. */
 export function closeMap(): void {
-  for (const { worker } of threads) worker.terminate();
+  geometryEffective = null;
+  mapGeneration++;
+  for (const { worker } of threads) {
+    worker.onmessage = null;
+    worker.onerror = null;
+    worker.terminate();
+  }
   threads.length = 0;
-  farWorker?.terminate();
-  farWorker = null;
+  if (farWorker) {
+    farWorker.onmessage = null;
+    farWorker.terminate();
+    farWorker = null;
+  }
   far = null;
   knownCells = null;
   centres = [];
@@ -187,16 +216,37 @@ export function closeMap(): void {
     if (!pending.delete(id)) stage?.leave(id);
     removeCell(id);
   }
+  pending.clear();
+  rebuild.clear();
+  useCells.setState({ loading: [] });
 }
 
 const send = ({ worker }: Thread, order: Order) => worker.postMessage(order);
 
 function spawn(): Thread {
-  const worker = new Worker(new URL("./cell-worker.ts", import.meta.url), { type: "module" });
-  const thread: Thread = { worker, building: null, cancelled: false };
+  const worker = new Worker(new URL("./cell-worker.ts", import.meta.url), {
+    type: "module",
+  });
+  const thread: Thread = {
+    worker,
+    building: null,
+    request: 0,
+    cancelled: false,
+  };
   worker.onmessage = ({ data }: MessageEvent<Report>) => receive(thread, data);
   worker.onerror = (event) => {
-    if (thread.building) receive(thread, { type: "failed", id: thread.building, message: event.message });
+    if (thread.building)
+      receive(thread, {
+        type: "failed",
+        id: thread.building,
+        request: thread.request,
+        message: event.message,
+      });
+    worker.onmessage = null;
+    worker.onerror = null;
+    worker.terminate();
+    const index = threads.indexOf(thread);
+    if (index !== -1) threads.splice(index, 1);
   };
   threads.push(thread);
   return thread;
@@ -204,16 +254,27 @@ function spawn(): Thread {
 
 /** The far view has a thread of its own, which ends with it. */
 function loadFar() {
-  const worker = new Worker(new URL("./cell-worker.ts", import.meta.url), { type: "module" });
+  if (farWorker) {
+    farWorker.onmessage = null;
+    farWorker.terminate();
+  }
+  const worker = new Worker(new URL("./cell-worker.ts", import.meta.url), {
+    type: "module",
+  });
   farWorker = worker;
   worker.onmessage = ({ data }: MessageEvent<Report>) => {
     if (farWorker !== worker || data.type !== "far") return;
     farWorker = null;
+    worker.onmessage = null;
+    worker.terminate();
     far = data.far;
     setFarTerrain(far.terrain);
     stage?.setFar(far);
   };
-  worker.postMessage({ type: "far", known: useCells.getState().known } satisfies Order);
+  worker.postMessage({
+    type: "far",
+    known: useCells.getState().known,
+  } satisfies Order);
 }
 
 function receiveGround(thread: Thread, report: Extract<Report, { type: "ground" }>) {
@@ -226,6 +287,7 @@ function receiveGround(thread: Thread, report: Extract<Report, { type: "ground" 
 function receive(thread: Thread, report: Report) {
   if (report.type === "far") return;
   const { id } = report;
+  if (!threads.includes(thread) || thread.building !== id || thread.request !== report.request) return;
   if (report.type === "ground") {
     receiveGround(thread, report);
     return;
@@ -233,10 +295,16 @@ function receive(thread: Thread, report: Report) {
   const { cancelled } = thread;
   thread.building = null;
   thread.cancelled = false;
-  if (cancelled) return;
+  if (cancelled) {
+    // Ground may already have arrived before its visuals were cancelled.
+    if (!rebuild.has(id) && cells.loaded.has(id)) removeCell(id);
+    return;
+  }
   if (report.type === "visuals") {
     // It can have left again while its visuals were still being built.
     if (!cells.loaded.has(id)) return;
+    geometryEffective =
+      geometryEffective === null || geometryEffective === report.effective ? report.effective : "mixed";
     if (profile) record(profile.visualsReady, starts.get(thread)!);
     rebuild.delete(id);
     if (stage) stage.arrive(id, report.visuals);
@@ -263,5 +331,10 @@ export function onFailure(listener: (message: string) => void): () => void {
 function joinedOf(id: CellId): Joined {
   const { x, z } = cellCentre(id);
   const has = (i: number, j: number) => cells.exists(cellId(x / CELL + i, z / CELL + j));
-  return { north: has(0, -1), east: has(1, 0), south: has(0, 1), west: has(-1, 0) };
+  return {
+    north: has(0, -1),
+    east: has(1, 0),
+    south: has(0, 1),
+    west: has(-1, 0),
+  };
 }

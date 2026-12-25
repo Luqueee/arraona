@@ -4,12 +4,16 @@ import {
   type Group,
   InstancedMesh,
   type IUniform,
+  type Material,
   Matrix4,
   MeshStandardMaterial,
   PlaneGeometry,
   ShaderMaterial,
   Vector3,
 } from "three";
+import { runtime } from "@arraona/shared";
+import { MeshBasicNodeMaterial } from "three/webgpu";
+import { configureSprayNodeMaterial, outletNodeMaterial } from "./passeig-jets-webgpu";
 
 // ICGC orthophoto, cell 0_0: northern edge and direction of the walkable fountain.
 const EAST = 0.068;
@@ -98,10 +102,10 @@ function sprayMaterial(time: IUniform<number>, night: IUniform<number>) {
 export class PasseigJets {
   private readonly plates = new InstancedMesh(
     new CircleGeometry(0.16, 20).rotateX(-Math.PI / 2),
-    outletMaterial(),
+    runtime.webgpu ? outletNodeMaterial() : outletMaterial(),
     COUNT,
   );
-  private readonly water: InstancedMesh<PlaneGeometry, ShaderMaterial>;
+  private readonly water: InstancedMesh<PlaneGeometry, Material>;
 
   constructor(
     parent: Group,
@@ -110,7 +114,13 @@ export class PasseigJets {
     night: IUniform<number>,
   ) {
     const spray = new PlaneGeometry(1, 1, 1, 4).translate(0, 0.5, 0);
-    this.water = new InstancedMesh(spray, sprayMaterial(time, night), COUNT);
+    const material = runtime.webgpu
+      ? new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+      : sprayMaterial(time, night);
+    this.water = new InstancedMesh(spray, material, COUNT);
+    if (material instanceof MeshBasicNodeMaterial) {
+      configureSprayNodeMaterial(material, this.water.instanceMatrix, time, night);
+    }
     const matrix = new Matrix4();
     for (let i = 0; i < COUNT; i++) {
       const along = (Math.floor(i / 3) + 0.5) * (28 / COLUMNS);

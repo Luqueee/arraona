@@ -1,6 +1,7 @@
-import { type TrafficCar, whereabouts } from "@arraona/shared";
 import type { Output } from "@arraona/protocol";
+import { type TrafficCar, whereabouts } from "@arraona/shared";
 import { listen, sendEvent, worldConnected } from "@arraona/simulation";
+
 import type { Simulation } from "./traffic";
 
 const PERIOD = 250;

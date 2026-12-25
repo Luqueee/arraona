@@ -7,6 +7,8 @@ import {
   Vector4,
   type WebGLRenderer,
 } from "three";
+import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
+import { graphicsFingerprint } from "@arraona/shared";
 import { litGround } from "./irradiance";
 import { TailSpill } from "./tail-spill";
 import { symbolSheet } from "../../signs/symbol-art";
@@ -17,10 +19,43 @@ import { createMaterial } from "./materials/surface";
 import { type Photo, TEXTURE_NAMES, TEXTURES, type TextureSet } from "./materials/textures";
 
 /** Decodes off the main thread, which an <img> would only do on upload. */
-async function loadTexture(name: keyof typeof TEXTURES, signal: AbortSignal): Promise<Texture<ImageBitmap>> {
+async function loadTexture(
+  name: keyof typeof TEXTURES,
+  signal: AbortSignal,
+  compressed?: { loader: KTX2Loader; entries: Record<string, { source: string; hash: string; colorSpace: string }> },
+): Promise<Texture> {
   const response = await fetch(TEXTURES[name], { signal });
   if (!response.ok) throw new Error(`${TEXTURES[name]}: HTTP ${response.status}`);
-  const image = await createImageBitmap(await response.blob(), {
+  const blob = await response.blob();
+  const entry = compressed?.entries[name];
+  if (entry && entry.colorSpace === (name.endsWith("_c") ? "srgb" : "linear")) {
+    try {
+      const source = new Uint8Array(await blob.arrayBuffer());
+      if ((await graphicsFingerprint(source)) === entry.source) {
+        const derived = await fetch(`/world/ground-ktx2/${name}.ktx2`, { signal });
+        if (derived.ok) {
+          const bytes = await derived.arrayBuffer();
+          if ((await graphicsFingerprint(new Uint8Array(bytes))) === entry.hash) {
+            const { promise, resolve, reject } = Promise.withResolvers<Texture>();
+            compressed!.loader.parse(bytes, resolve, reject);
+            const texture = await promise;
+            if (signal.aborted) {
+              texture.dispose();
+              signal.throwIfAborted();
+            }
+            texture.wrapS = texture.wrapT = RepeatWrapping;
+            texture.anisotropy = 8;
+            if (name.endsWith("_c")) texture.colorSpace = SRGBColorSpace;
+            texture.needsUpdate = true;
+            return texture;
+          }
+        }
+      }
+    } catch (error) {
+      signal.throwIfAborted();
+    }
+  }
+  const image = await createImageBitmap(blob, {
     imageOrientation: "flipY",
     premultiplyAlpha: "none",
     colorSpaceConversion: "none",
@@ -45,7 +80,34 @@ export interface GroundView {
 }
 
 export async function loadGroundView(gl: WebGLRenderer, signal: AbortSignal): Promise<GroundView> {
-  const textures = await Promise.all(TEXTURE_NAMES.map((name) => loadTexture(name, signal)));
+  let compressed:
+    | { loader: KTX2Loader; entries: Record<string, { source: string; hash: string; colorSpace: string }> }
+    | undefined;
+  if (new URLSearchParams(location.search).has("ktx2")) {
+    try {
+      const response = await fetch("/world/ground-ktx2/manifest.json", { signal });
+      if (response.ok) {
+        const manifest = await response.json();
+        if (
+          manifest.version === 1 &&
+          manifest.encoder === "basisu-uastc" &&
+          manifest.entries &&
+          typeof manifest.entries === "object"
+        ) {
+          const loader = new KTX2Loader().setTranscoderPath("/world/ground-ktx2/").detectSupport(gl);
+          compressed = { loader, entries: manifest.entries };
+        }
+      }
+    } catch (error) {
+      signal.throwIfAborted();
+    }
+  }
+  let textures: Texture[];
+  try {
+    textures = await Promise.all(TEXTURE_NAMES.map((name) => loadTexture(name, signal, compressed)));
+  } finally {
+    compressed?.loader.dispose();
+  }
   const set = {} as TextureSet;
   for (const [i, name] of TEXTURE_NAMES.entries()) {
     set[name] = textures[i]!;
@@ -78,7 +140,7 @@ export async function loadGroundView(gl: WebGLRenderer, signal: AbortSignal): Pr
       set.symbols.dispose();
       for (const texture of textures) {
         texture.dispose();
-        texture.image.close();
+        if (texture.image instanceof ImageBitmap) texture.image.close();
       }
     },
   };

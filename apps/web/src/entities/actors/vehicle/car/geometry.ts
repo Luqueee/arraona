@@ -6,6 +6,7 @@ import {
   Matrix3,
   Matrix4,
   Mesh,
+  type Material,
   type MeshStandardMaterial,
   type Object3D,
   Vector3,
@@ -127,7 +128,7 @@ export function stuffOf(name: string): Stuff {
 
 /** Configure shading for the wheel geometry reused across axles. */
 export function configureWheelMaterial(
-  rolling: MeshStandardMaterial,
+  rolling: Material,
   bakedWheel: boolean,
   wheel: BufferGeometry,
   distant?: BufferGeometry,

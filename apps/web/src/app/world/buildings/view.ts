@@ -54,7 +54,31 @@ if ( uNight > 0.0 && wallHeight < 6.0 ) {
 }
 
 export async function loadBuildingsView(gl: WebGLRenderer, signal: AbortSignal): Promise<BuildingsView> {
-  const materials = createMaterials(await loadBuildingTextures(gl, signal));
+  const textures = await loadBuildingTextures(gl, signal);
+  if ((gl as WebGLRenderer & { isWebGPURenderer?: boolean }).isWebGPURenderer) {
+    // Node materials are loaded only for the WebGPU backend.
+    const { createWebGPUBuildingMaterials } = await import("./materials/webgpu");
+    const night: IUniform<number> = { value: 0 };
+    const materials = createWebGPUBuildingMaterials(textures, night);
+    const { facade, solid, detail, rail, depth, railDepth } = materials;
+    const small = { drawn: DETAIL_FADE[1], casts: SMALL_SHADOWS };
+    return {
+      options: {
+        facade: { material: facade, depth },
+        solid: { material: solid, depth },
+        detail: { ...small, material: detail, depth, order: 1 },
+        rail: { ...small, material: rail, depth: railDepth, order: 2 },
+      },
+      facadeForCell: (map) => ({ material: materials.facadeForCell(map), depth }),
+      night,
+      update(timeOfDay, quality) {
+        chunkSettings.shadowDistance = shadowReach(quality);
+        night.value = urbanNight(timeOfDay);
+      },
+      dispose: materials.dispose,
+    };
+  }
+  const materials = createMaterials(textures);
   const { facade, solid, detail, rail, depth, railDepth } = materials;
   const compile = facade.onBeforeCompile;
   facadeLighting(facade, compile);

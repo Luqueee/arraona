@@ -1,4 +1,5 @@
 import type { CarDynamics } from "@arraona/shared";
+
 import type { AudioFrame } from "./game-audio";
 
 export function audioFrame(engine: CarDynamics["engine"]): AudioFrame {
