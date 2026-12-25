@@ -8,6 +8,7 @@ import {
   SRGBColorSpace,
   Texture,
 } from "three";
+
 import type { Finish, Reply, Vehicle } from "./model";
 
 function mount({ points, tilt, atlas, parts }: Vehicle) {
@@ -62,6 +63,7 @@ function mount({ points, tilt, atlas, parts }: Vehicle) {
 
 /** R3F caches the result by URL, just as it does for GLTFLoader. */
 export class Kn5Loader extends Loader<{ scene: Group }> {
+  /** Decode off the render thread and release the worker before handing the result to Three. */
   override load(
     url: string,
     onLoad: (value: { scene: Group }) => void,

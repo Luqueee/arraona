@@ -116,6 +116,20 @@ export class Crowd {
     }
   }
 
+  private applyImpacts(sim: Simulation) {
+    for (const impact of this.impacts.splice(0)) {
+      const index = this.people.findIndex((p) => p.id === impact.id);
+      if (index < 0 || this.remote.has(impact.id)) continue;
+      const [vx, vy, vz, heading, width, length, dx, dz] = impact.vehicle;
+      const p = this.people[index]!;
+      const fall = this.falls[index]!;
+      fall.check(sim.physics, vx!, vy!, vz!, heading!, width!, length!, dx!, dz!);
+      if (!fall.active || p.returning) continue;
+      [p.homeX, , p.homeZ] = p.position;
+      p.returning = true;
+    }
+  }
+
   update(dt: number, sim: Simulation, quality: Quality) {
     const [x, , z] = whereabouts();
     this.nextSpawn -= dt;
@@ -130,19 +144,7 @@ export class Crowd {
       if (index >= 0) this.falls[index]!.clear(sim.physics);
       this.remote.delete(id);
     }
-    for (const impact of this.impacts.splice(0)) {
-      const index = this.people.findIndex((p) => p.id === impact.id);
-      if (index < 0 || this.remote.has(impact.id)) continue;
-      const [vx, vy, vz, heading, width, length, dx, dz] = impact.vehicle;
-      const p = this.people[index]!;
-      const fall = this.falls[index]!;
-      fall.check(sim.physics, vx!, vy!, vz!, heading!, width!, length!, dx!, dz!);
-      if (fall.active && !p.returning) {
-        p.homeX = p.position[0];
-        p.homeZ = p.position[2];
-        p.returning = true;
-      }
-    }
+    if (this.impacts.length) this.applyImpacts(sim);
     let active = 0;
     for (let i = 0; i < this.people.length; i++) {
       const p = this.people[i]!;
@@ -320,12 +322,12 @@ const slopes = new Float64Array(view.planes.length);
 
 // The shadow of an offscreen person can enter the view. Clip a swept sphere along the light ray.
 function inView(p: Passer) {
-  centre.fromArray(p.position);
-  centre.y += 0.8;
+  centre.fromArray(p.position).y += 0.8;
+  const radius = p.tumble ? 3 : 1.8;
   let enter = 0,
     exit = Infinity;
   for (let i = 0; i < view.planes.length; i++) {
-    const d = view.planes[i]!.distanceToPoint(centre) + (p.tumble ? 3 : 1.8);
+    const d = view.planes[i]!.distanceToPoint(centre) + radius;
     const slope = slopes[i]!;
     if (slope > 0) exit = Math.min(exit, d / slope);
     else if (slope < 0) enter = Math.max(enter, d / slope);

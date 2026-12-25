@@ -11,6 +11,7 @@ import { type GroundView, loadGroundView } from "./ground/view";
 import { createPlaqueMaterial } from "./materials/plaques";
 import { FarView } from "./far/view";
 import { PropsView } from "./props/view";
+import { PasseigJets } from "./passeig-jets";
 import { createWaterMaterial } from "./materials/water";
 import { Uploader } from "./upload";
 import { compileOffscreen } from "./render-output";
@@ -33,6 +34,7 @@ class CityStage implements World.Stage {
   private readonly uploader: Uploader;
   private readonly shown = new Map<CellId, Shown>();
   private readonly closures: ClosuresView;
+  private jets?: PasseigJets;
   private sinceLook = Infinity;
   private readonly time = { value: 0 };
   /** Drawn after the ground one sees through it, and before the railings in front of it. */
@@ -106,7 +108,8 @@ class CityStage implements World.Stage {
     for (const mesh of samples.children) (mesh as ChunkMesh).dispose();
   }
 
-  arrive(id: CellId, { ground, buildings, props, water, plaques }: World.Visuals) {
+  arrive(id: CellId, { ground, buildings, props, water, plaques, lights }: World.Visuals) {
+    const map = this.props.lighting.arrive(id, lights);
     advance(0.75, "Árboles y mobiliario");
     const { x, z } = cellCentre(id);
     const group = new Group();
@@ -121,6 +124,7 @@ class CityStage implements World.Stage {
     const finish = () => {
       if (--left > 0) return;
       this.props.add(id, props);
+      if (id === "0_0") this.jets = new PasseigJets(group, this.time, World.groundHeight, this.buildings.night);
       group.visible = true;
       this.far?.setDetailed(id, true);
       World.completeCell(id);
@@ -138,9 +142,17 @@ class CityStage implements World.Stage {
         }),
       );
     };
-    for (const [layer, chunked] of ground) add(chunked, this.ground.options[layer]);
-    for (const kind of ["facade", "solid", "detail", "rail"] as const)
-      add(buildings[kind], this.buildings.options[kind]);
+    for (const [layer, chunked] of ground) {
+      const options = this.ground.forCell(layer, map, this.buildings.night);
+      shown.cancel.push(() => options.material.dispose());
+      add(chunked, options);
+    }
+    if (buildings.facade) {
+      const options = this.buildings.facadeForCell(map);
+      shown.cancel.push(() => options.material.dispose());
+      add(buildings.facade, options);
+    }
+    for (const kind of ["solid", "detail", "rail"] as const) add(buildings[kind], this.buildings.options[kind]);
     add(water, this.water);
     add(plaques, this.plaques);
     finish();
@@ -154,6 +166,11 @@ class CityStage implements World.Stage {
     const shown = this.shown.get(id);
     if (!shown) return;
     this.shown.delete(id);
+    if (id === "0_0") {
+      this.jets?.dispose();
+      this.jets = undefined;
+    }
+    this.props.lighting.leave(id);
     for (const cancel of shown.cancel) cancel();
     for (const mesh of shown.group.children) (mesh as ChunkMesh).dispose();
     this.parent.remove(shown.group);
@@ -177,14 +194,17 @@ class CityStage implements World.Stage {
     const { timeOfDay, quality } = useGame.getState();
     this.time.value = time;
     this.buildings.update(timeOfDay, quality);
+    this.ground.spill.update(this.buildings.night.value);
     this.props.update(camera, time, timeOfDay, quality);
     this.closures.update(camera, time, timeOfDay);
+    this.jets?.update(camera, timeOfDay);
   }
 
   dispose() {
     for (const id of [...this.shown.keys()]) this.leave(id);
     this.ground.dispose();
     this.buildings.dispose();
+    this.props.lighting.dispose();
     this.props.dispose();
     this.closures.dispose();
     this.far?.dispose();

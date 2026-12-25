@@ -461,8 +461,24 @@ export class Simulation {
     }
   }
 
+  private crossingAt(zebras: Network["zebras"], x: number, z: number) {
+    // The last matching crossing takes precedence when footprints overlap.
+    for (let i = zebras.length - 1; i >= 0; i--) {
+      const c = zebras[i]!;
+      const dx = x - c.x;
+      const dz = z - c.z;
+      const along = c.length / 2 + 0.8;
+      const across = c.width / 2 + 0.4;
+      const reach = along + across;
+      if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue;
+      const sin = Math.sin(c.heading);
+      const cos = Math.cos(c.heading);
+      if (Math.abs(dx * sin + dz * cos) < along && Math.abs(dx * cos - dz * sin) < across) return i;
+    }
+    return -1;
+  }
+
   private observe(net: Network) {
-    const { zebras } = net;
     const { car, person, mode } = runtime;
     this.obstacles = 0;
     const q = car.quaternion;
@@ -482,14 +498,7 @@ export class Simulation {
         -Math.cos(person.heading) * person.speed,
         0.45,
       );
-      for (let i = 0; i < zebras.length; i++) {
-        const c = zebras[i]!;
-        const sin = Math.sin(c.heading);
-        const cos = Math.cos(c.heading);
-        const walked = Math.abs((x - c.x) * sin + (z - c.z) * cos);
-        const aside = Math.abs((x - c.x) * cos - (z - c.z) * sin);
-        if (walked < c.length / 2 + 0.8 && aside < c.width / 2 + 0.4) this.zebra = i;
-      }
+      this.zebra = this.crossingAt(net.zebras, x, z);
     }
     for (let i = 0; i < POOL; i++) {
       if (this.state[i] === Driving && this.swing[i] !== 0) this.addSwing(net, i);

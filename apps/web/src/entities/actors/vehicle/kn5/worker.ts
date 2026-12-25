@@ -1,8 +1,9 @@
 import { z } from "zod";
+
 import { assemble } from "./assemble";
-import { settings } from "./settings";
 import type { Reply } from "./model";
 import { parseKn5 } from "./parse";
+import { settings } from "./settings";
 
 const modelPath = z
   .string()

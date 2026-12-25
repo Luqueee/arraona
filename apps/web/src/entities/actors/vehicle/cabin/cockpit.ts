@@ -174,6 +174,7 @@ export function cabinTrim(cockpit: Cockpit, wheelZ: number, wheelY: number) {
   return trim;
 }
 
+/** Build the frame around the donor cabin windscreen. */
 function windscreenFrame(material: MeshStandardMaterial) {
   const arch = new CatmullRomCurve3([
     new Vector3(-0.59, 0.96, -0.265),

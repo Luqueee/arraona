@@ -5,7 +5,6 @@ import {
   chunkIndex,
   sampleTerrain,
   type BuildingPart,
-  type Ring,
   type StreetsFile,
   type Terrain,
 } from "@arraona/shared";
@@ -20,7 +19,7 @@ import { addStadium } from "./landmarks/stadium";
 import { addWaterTower } from "./landmarks/water-tower";
 import { passagePlan } from "@arraona/world";
 import { randomFrom, styleFor } from "./style";
-import { WallBuilder, type Building, type Sink, type Wall } from "./walls";
+import { WallBuilder, partIndex, partLights, type Building, type ShopLight, type Sink, type Wall } from "./walls";
 import {
   ATTACHED,
   FACE,
@@ -56,11 +55,7 @@ interface RoofShape {
   ridge: ((x: number, z: number) => number) | null;
 }
 
-function ringArea(r: Ring) {
-  let a = 0;
-  for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) a += r[j]! * r[i + 1]! - r[i]! * r[j + 1]!;
-  return Math.abs(a / 2);
-}
+import { ringArea, insideRing, ringDistance } from "./rings";
 
 /** Ring edges with nearly straight runs of the same kind joined, so one facade is dressed as one wall. */
 function edgesOf(part: BuildingPart): Edge[] {
@@ -276,27 +271,6 @@ function addEaves(out: SolidWriter, f: Frame, y: number, slope: number, color: n
   );
 }
 
-function insideRing(ring: Ring, x: number, z: number) {
-  let inside = false;
-  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
-    const zi = ring[i + 1]!;
-    const zj = ring[j + 1]!;
-    if (zi > z !== zj > z && x < ((ring[j]! - ring[i]!) * (z - zi)) / (zj - zi) + ring[i]!) inside = !inside;
-  }
-  return inside;
-}
-
-function ringDistance(ring: Ring, x: number, z: number) {
-  let best = Infinity;
-  for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
-    const dx = ring[i]! - ring[j]!;
-    const dz = ring[i + 1]! - ring[j + 1]!;
-    const t = Math.min(1, Math.max(0, ((x - ring[j]!) * dx + (z - ring[j + 1]!) * dz) / (dx * dx + dz * dz || 1)));
-    best = Math.min(best, Math.hypot(ring[j]! + dx * t - x, ring[j + 1]! + dz * t - z));
-  }
-  return best;
-}
-
 /** Random point at least `clearance` from every edge, or null. */
 function spotOn(part: BuildingPart, clearance: number, random: () => number): [number, number] | null {
   const { ring, holes } = part;
@@ -490,7 +464,8 @@ export function* describeBuildings(parts: BuildingPart[], terrain: Terrain): Gen
 /** Overlap between walls that meet, so rounding never shows a pixel between them. */
 const SEAM = 0.002;
 
-export function addPart(sink: Sink, part: BuildingPart, building: Building, terrain: Terrain, index: number) {
+type PartSource = number | { index: number; shopLights?: ShopLight[] };
+export function addPart(sink: Sink, part: BuildingPart, building: Building, terrain: Terrain, source: PartSource) {
   const { style } = building;
   const random = randomFrom(part.id);
   const area = ringArea(part.ring);
@@ -517,7 +492,7 @@ export function addPart(sink: Sink, part: BuildingPart, building: Building, terr
 
   let main = makeFrame(0, 0, 1, 0);
   let longest = 0;
-  const walls = new WallBuilder(sink, building, part, random);
+  const walls = new WallBuilder(sink, building, part, { random, shopLights: partLights(source) });
   const surface = roofSurface(part, !flat, style.kind === "factory");
   const slope = flat ? 0 : 0.3;
   const all = [...edges, ...holeEdges];
@@ -552,7 +527,7 @@ export function addPart(sink: Sink, part: BuildingPart, building: Building, terr
       groundMin,
       eaves: deck,
       profile,
-      seed: style.seed + index * 17 + i * 131,
+      seed: style.seed + partIndex(source) * 17 + i * 131,
       cornerStart: false,
       cornerEnd: false,
     };
@@ -659,17 +634,7 @@ function turnsOut(a: Edge, b: Edge) {
 /** How far balconies and cornices stand out from the walls, metres. */
 const RELIEF = 1.5;
 
-/**
- * The buildings of a cell, its fences and what is not road of its bridges: one set of buffers per material, in pieces of
- * one chunk each.
- */
-export function* buildBuildings(
-  parts: BuildingPart[],
-  terrain: Terrain,
-  { decks = [], fences = [] }: Pick<StreetsFile, "decks" | "fences"> = {},
-): Generator<null, Record<keyof Sink, Chunked | null>> {
-  const buildings = yield* describeBuildings(parts, terrain);
-  yield null;
+function buildingChunks(parts: BuildingPart[]) {
   const chunks: number[][] = Array.from({ length: CHUNKS * CHUNKS }, () => []);
   parts.forEach((part, i) => {
     let x = 0;
@@ -681,6 +646,22 @@ export function* buildBuildings(
     const n = part.ring.length / 2;
     chunks[chunkIndex(x / n, z / n)]!.push(i);
   });
+  return chunks;
+}
+
+/**
+ * The buildings of a cell, its fences and what is not road of its bridges: one set of buffers per material, in pieces of
+ * one chunk each.
+ */
+export function* buildBuildings(
+  parts: BuildingPart[],
+  terrain: Terrain,
+  { decks = [], fences = [] }: Pick<StreetsFile, "decks" | "fences"> = {},
+  shopLights?: ShopLight[],
+): Generator<null, Record<keyof Sink, Chunked | null>> {
+  const buildings = yield* describeBuildings(parts, terrain);
+  yield null;
+  const chunks = buildingChunks(parts);
   yield null;
 
   const sink = emptySink();
@@ -702,7 +683,7 @@ export function* buildBuildings(
     let count = 0;
     for (const i of members) {
       const part = parts[i]!;
-      addPart(sink, part, buildings.get(part.ref)!, terrain, i);
+      addPart(sink, part, buildings.get(part.ref)!, terrain, { index: i, shopLights });
       if (part.ref === "6012402DG2061B") addWaterTower(sink, part.y0);
       if (part.id === "5800701DG2050B.3") addPortico(sink, part.y1);
       if (++count % 32 === 0) yield null;

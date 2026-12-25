@@ -149,7 +149,7 @@ test("colour ranges join only forward neighbours after distance sorting", () => 
   }
 });
 
-test("fully visible shadow groups preserve holes, source order and partial distance cutoffs", () => {
+test("fully visible groups preserve hidden gaps in colour and shadow passes and shadow distance cutoffs", () => {
   const material = new MeshBasicMaterial();
   const indices = Array.from({ length: 12 }, (_, i) => i);
   const mesh = new ChunkMesh(
@@ -180,6 +180,10 @@ test("fully visible shadow groups preserve holes, source order and partial dista
   try {
     expect(shadow(100)).toEqual([[0, 36]]);
     mesh.hidden.add(2);
+    mesh.onBeforeRender(null as never, null as never, camera, null as never, null as never, null as never);
+    expect(draws._multiDrawCount).toBe(2);
+    expect(Array.from(draws._multiDrawStarts.slice(0, 2))).toEqual([0, 36]);
+    expect(Array.from(draws._multiDrawCounts.slice(0, 2))).toEqual([6, 27]);
     expect(shadow(100)).toEqual([
       [0, 6],
       [36, 27],

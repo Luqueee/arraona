@@ -1,8 +1,10 @@
 import { BoxGeometry, CylinderGeometry, LatheGeometry, Mesh, MeshStandardMaterial, Vector2 } from "three";
+
 import type { CarSize } from "@arraona/shared";
 
 // The baked sports wheel contains tread blocks and lettering but gaps between them.
 // Close the carcass just inside the detail, leaving the spokes and hub exposed.
+/** Approximate the tyre envelope from the vehicle dimensions. */
 export function wheelShell({ wheelRadius: r, wheelWidth }: CarSize, segments: number) {
   const half = wheelWidth / 2;
   const profile = [

@@ -1,7 +1,6 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { N8AOPostPass } from "n8ao";
 import {
-  BloomEffect,
   Effect,
   EffectComposer,
   EffectPass,
@@ -12,24 +11,35 @@ import {
   VignetteEffect,
 } from "postprocessing";
 import { useEffect, useMemo } from "react";
-import { DepthTexture, FloatType, HalfFloatType } from "three";
+import { type Camera, DepthTexture, FloatType, HalfFloatType, Uniform } from "three";
 import { session } from "../frame-capture";
-import { profile, record, useGame } from "@arraona/shared";
+import { onTrack, profile, record, useGame } from "@arraona/shared";
+import { urbanNight } from "./night";
+import { LampBloom } from "./lamp-bloom";
 import { QUALITY } from "./quality";
 import { rendersDirectly } from "../../world/render-output";
 
 /** AgX is deliberately flat. Contrast pivots on mid grey with a power curve, which cannot push shadows below zero. */
 class GradeEffect extends Effect {
-  constructor() {
+  constructor(private readonly night: Uniform<number>) {
     super(
       "GradeEffect",
       /* glsl */ `
+      uniform float cityNight;
       void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) {
-        vec3 c = 0.18 * pow(max(inputColor.rgb, 0.0) / 0.18, vec3(1.04));
+        // Relax the toe of the curve without lifting the bright lamp cores.
+        vec3 c = 0.18 * pow(max(inputColor.rgb, 0.0) / 0.18, vec3(1.04 - 0.085 * cityNight));
+        float shade = 1.0 - smoothstep(0.0, 0.12, max(c.r, max(c.g, c.b)));
+        c += vec3(0.0015, 0.0028, 0.0055) * cityNight * shade;
         c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.03);
         outputColor = vec4(max(c, 0.0), inputColor.a);
       }`,
+      { uniforms: new Map([["cityNight", night]]) },
     );
+  }
+
+  override update() {
+    this.night.value = onTrack ? 0 : urbanNight(useGame.getState().timeOfDay);
   }
 }
 
@@ -94,6 +104,17 @@ function DirectRender() {
   return null;
 }
 
+function colorPass(camera: Camera) {
+  const night = new Uniform(0);
+  return new EffectPass(
+    camera,
+    new LampBloom(night),
+    new ToneMappingEffect({ mode: ToneMappingMode.AGX }),
+    new GradeEffect(night),
+    new VignetteEffect({ offset: 0.32, darkness: 0.36 }),
+  );
+}
+
 function CompositeRender() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
@@ -113,20 +134,14 @@ function CompositeRender() {
       pass.configuration.distanceFalloff = 0.6;
       pass.configuration.intensity = 2.6;
       pass.configuration.halfRes = ao === "half";
+      // Keep all 16 occlusion samples; reduce only the two half-resolution blur kernels.
+      if (quality === "medium") pass.configuration.denoiseSamples = 4;
       // Otherwise it searches the whole scene and draws everything transparent a second time, every frame.
       pass.autoDetectTransparency = false;
       pass.configuration.transparencyAware = false;
     }
     configureTargets(result, pass);
-    result.addPass(
-      new EffectPass(
-        camera,
-        new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.4, luminanceSmoothing: 0.4, intensity: 0.35 }),
-        new ToneMappingEffect({ mode: ToneMappingMode.AGX }),
-        new GradeEffect(),
-        new VignetteEffect({ offset: 0.32, darkness: 0.36 }),
-      ),
-    );
+    result.addPass(colorPass(camera));
     if (msaa === 0) result.addPass(new EffectPass(camera, new SMAAEffect()));
     return result;
   }, [gl, scene, camera, quality]);

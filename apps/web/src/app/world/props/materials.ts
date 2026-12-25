@@ -7,7 +7,8 @@ import {
   type Material,
   type WebGLProgramParametersWithUniforms,
 } from "three";
-import { ATLAS, FABRIC_LAYER, LEAF_LAYER, PRINT_LAYER, SHRUB_LAYER, type Surfaces } from "./textures";
+import { ATLAS, LEAF_LAYER, PRINT_LAYER, type Surfaces } from "./textures";
+import { FURNITURE_CUTOUT, FURNITURE_FRAGMENT } from "./furniture-fragment";
 
 /** Shared by every prop material; Props writes the values once per frame. */
 export interface PropUniforms {
@@ -112,6 +113,7 @@ const TREE_VERTEX: readonly Patch[] = [
     /* glsl */ `#include <common>
 ${INSTANCE_VERTEX}
 attribute vec4 _data;
+varying float vLamp;
 varying vec3 vSurface;
 varying float vOcclusion;
 varying vec3 vEye;
@@ -123,6 +125,7 @@ ${SWAY}`,
 vec3 transformed = position + sway( position, _data.z / 255.0, _data.w / 255.0 );
 vSurface = vec3( uv, _data.x );
 vOcclusion = _data.y / 255.0;
+vLamp = iState.z * (1.0 - smoothstep(4.0, 16.0, transformed.y * length(instanceMatrix[1].xyz)));
 vFade = iState.x;
 vTint = iTint;
 vEye = ( modelViewMatrix * instanceMatrix * vec4( transformed, 1.0 ) ).xyz;`,
@@ -146,6 +149,8 @@ if ( leaf ) {
 }`;
 
 const TREE_PARS = /* glsl */ `#include <common>
+varying float vLamp;
+uniform float uNight;
 uniform sampler2DArray uColor;
 uniform sampler2DArray uNormal;
 varying vec3 vSurface;
@@ -154,7 +159,12 @@ varying vec3 vEye;
 ${FADE_FRAGMENT}`;
 
 export function createTreeMaterials(surfaces: Surfaces, shared: PropUniforms) {
-  const uniforms = { uTime: shared.uTime, uColor: { value: surfaces.color }, uNormal: { value: surfaces.normal } };
+  const uniforms = {
+    uNight: shared.uNight,
+    uTime: shared.uTime,
+    uColor: { value: surfaces.color },
+    uNormal: { value: surfaces.normal },
+  };
   const lit = patched(
     new MeshStandardMaterial({ side: DoubleSide, metalness: 0, alphaToCoverage: true }),
     "props-tree",
@@ -177,6 +187,14 @@ if ( leaf ) {
 }`,
       ],
       ["roughnessmap_fragment", "float roughnessFactor = leaf ? clamp( 0.7 - 0.12 * texel.g, 0.58, 0.7 ) : 0.92;"],
+      [
+        "lights_fragment_end",
+        `#include <lights_fragment_end>
+        // Lamps below the crown favor downward-facing leaves; occluded foliage stays shaded.
+        float lampFacing = 0.4 + 0.6 * saturate( dot( normal, - normalize( mat3( viewMatrix ) * vec3( 0.0, 1.0, 0.0 ) ) ) );
+        float lampDetail = leaf ? lampFacing * mix( 0.55, 1.0, vOcclusion ) : 0.65;
+        reflectedLight.indirectDiffuse += uNight * vLamp * vLamp * vLamp * lampDetail * vec3(0.9, 0.52, 0.24) * BRDF_Lambert(material.diffuseColor);`,
+      ],
       // Bent normals can face away from the viewer; a full Fresnel edge there would turn leaves grey.
       [
         "lights_physical_fragment",
@@ -350,12 +368,6 @@ varying vec3 vResponse;
 varying vec2 vGlow;
 ${FADE_FRAGMENT}`;
 
-const FURNITURE_CUTOUT = /* glsl */ `
-float layer = floor( vSurface.z + 0.5 );
-vec4 texel = texture( uColor, vec3( vSurface.xy, layer ) );
-bool shrub = layer == ${SHRUB_LAYER}.0;
-if ( shrub && texel.a < 0.42 ) discard;`;
-
 export function createFurnitureMaterials(surfaces: Surfaces, shared: PropUniforms) {
   const uniforms = {
     uTime: shared.uTime,
@@ -366,49 +378,7 @@ export function createFurnitureMaterials(surfaces: Surfaces, shared: PropUniform
   const lit = patched(new MeshStandardMaterial({ side: DoubleSide }), "props-furniture", uniforms, FURNITURE_VERTEX, [
     ["common", FURNITURE_PARS + FRAME_FRAGMENT],
     ["lights_physical_pars_fragment", TRANSMISSION_FRAGMENT],
-    [
-      "map_fragment",
-      /* glsl */ `
-crossFade();
-${FURNITURE_CUTOUT}
-vec3 paint = mix( pow( vPaint.rgb, vec3( 2.2 ) ), vTint, vPaint.a );
-diffuseColor.rgb = texel.rgb * paint;
-if ( shrub ) {
-  // Darker leaves inside the bush receive less transmitted light.
-  transmitted = diffuseColor.rgb * vec3( 0.52, 0.56, 0.26 ) * mix( 0.7, 1.0, texel.g );
-}
-if ( layer == ${FABRIC_LAYER}.0 ) transmitted = diffuseColor.rgb * vPaint.a * 0.8;`,
-    ],
-    // The detail texture darkens dirt and wear; those spots are also less smooth.
-    [
-      "roughnessmap_fragment",
-      "float roughnessFactor = clamp( vResponse.x + ( 0.75 - texel.g ) * 0.35, shrub ? 0.7 : 0.05, 1.0 );",
-    ],
-    ["metalnessmap_fragment", "float metalnessFactor = vResponse.y;"],
-    [
-      "normal_fragment_begin",
-      /* glsl */ `
-vec3 normal = normalize( vNormal );
-if ( ! shrub && ! gl_FrontFacing ) normal = - normal;
-vec3 relief = texture( uNormal, vec3( vSurface.xy, layer ) ).xyz * 2.0 - 1.0;
-normal = perturb( - vViewPosition, normal, vSurface.xy, relief );
-vec3 nonPerturbedNormal = normal;`,
-    ],
-    [
-      "emissivemap_fragment",
-      /* glsl */ `
-if ( vGlow.x > 0.5 ) {
-  // Exposure opens up after dark; undimmed, a red lamp would burn out to white.
-  float lamp = vGlow.y * mix( 1.0, 0.13, uNight );
-  if ( vGlow.x < 1.5 ) totalEmissiveRadiance += vec3( 1.0, 0.72, 0.42 ) * 9.0 * uNight;
-  else if ( vGlow.x < 2.5 ) totalEmissiveRadiance += vec3( 1.0, 0.03, 0.012 ) * 3.6 * lamp;
-  else if ( vGlow.x < 3.5 ) totalEmissiveRadiance += vec3( 1.0, 0.33, 0.015 ) * 3.6 * lamp;
-  else if ( vGlow.x < 4.5 ) totalEmissiveRadiance += vec3( 0.03, 0.9, 0.42 ) * 3.0 * lamp;
-  else if ( vGlow.x > 6.5 ) totalEmissiveRadiance += vec3( 0.03, 0.9, 0.42 ) * 2.4 * lamp;
-  else if ( vGlow.x > 5.5 ) totalEmissiveRadiance += vec3( 1.0, 0.04, 0.015 ) * 2.4 * lamp;
-  else if ( layer == ${PRINT_LAYER}.0 ) totalEmissiveRadiance += texel.rgb * 0.45 * uNight;
-}`,
-    ],
+    ...FURNITURE_FRAGMENT,
   ]);
   const depth = patched(
     new MeshDepthMaterial({ side: DoubleSide }),

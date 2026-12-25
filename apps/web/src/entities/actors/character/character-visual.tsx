@@ -2,11 +2,13 @@ import { useFrame, useLoader } from "@react-three/fiber";
 import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { type AnimationAction, type Bone, MathUtils, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { type CarState, type PersonState, useGame } from "@arraona/shared";
-import type { Bystander } from "@arraona/pedestrians";
-import { type CarFittings, usePlayerFittings } from "../vehicle/car-visual";
-import { Driving } from "./driving";
+
 import { type ClipName, Figure, setWeight, modelInUse } from "@arraona/engine";
+import type { Bystander } from "@arraona/pedestrians";
+import { type CarState, type PersonState, useGame } from "@arraona/shared";
+
+import { type CarFittings, usePlayerFittings } from "../vehicle/car/fittings";
+import { Driving } from "./driving";
 import { modelOf } from "./people";
 
 /** Below this the walk is mixed with the idle clip. */

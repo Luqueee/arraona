@@ -1,5 +1,6 @@
-import * as Engine from "@arraona/engine";
 import { type DataTexture, type Matrix4, MeshPhysicalMaterial, type MeshStandardMaterial, type Texture } from "three";
+
+import * as Engine from "@arraona/engine";
 
 /** Moving parts share the body draws. Each vertex stores a control index and a weight. */
 export const CONTROLS = ["gear_lever", "gear_boot", "pedal_clutch", "pedal_brake", "pedal_throttle"] as const;
@@ -35,6 +36,7 @@ reflectedLight.indirectSpecular *= open;
 #endif`;
 export const OUTSIDE = `mix( ${BOUNCE.toFixed(2)}, 1.0, vSky )`;
 
+/** Bind clear-coat flakes and moving panels to the painted body. */
 export function createPaint(
   flakes: DataTexture,
   moves: { value: Matrix4[] },
@@ -60,6 +62,7 @@ export function createPaint(
   return paint;
 }
 
+/** Apply the panel transforms and damage shading in the paint shader. */
 function shadePanels(shader: Shader) {
   shader.vertexShader = shader.vertexShader
     .replace("#include <beginnormal_vertex>", CONTROL_NORMAL)

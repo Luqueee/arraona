@@ -6,6 +6,7 @@ import {
   Frustum,
   type Material,
   Matrix4,
+  type Plane,
   Sphere,
   Vector3,
 } from "three";
@@ -44,13 +45,35 @@ const toSun = new Vector3();
 const swept = new Box3();
 const order: number[] = [];
 const away: number[] = [];
+const clipping = frustum.planes.slice();
+
+/** Test the support corner. Swapping min and max tests the opposite corner for containment. */
+function behind(plane: Plane, min: Vector3, max: Vector3) {
+  const { x, y, z } = plane.normal;
+  return x * (x < 0 ? min.x : max.x) + y * (y < 0 ? min.y : max.y) + z * (z < 0 ? min.z : max.z) + plane.constant < 0;
+}
+
+/** Return -1 for a rejected group. Only planes cutting the group can reject individual pieces. */
+function clippingPlanes({ min, max }: Box3) {
+  let count = 0;
+  for (const plane of frustum.planes) {
+    if (behind(plane, min, max)) return -1;
+    if (behind(plane, max, min)) clipping[count++] = plane;
+  }
+  return count;
+}
+
+function outside({ min, max }: Box3, count: number) {
+  for (let i = 0; i < count; i++) {
+    if (behind(clipping[i]!, min, max)) return true;
+  }
+  return false;
+}
 
 /** Test the corner furthest outside each plane, not just the one nearest the interior. */
 function containsBox(volume: Frustum, { min, max }: Box3): boolean {
   for (const plane of volume.planes) {
-    const { x, y, z } = plane.normal;
-    if (x * (x < 0 ? max.x : min.x) + y * (y < 0 ? max.y : min.y) + z * (z < 0 ? max.z : min.z) + plane.constant < 0)
-      return false;
+    if (behind(plane, max, min)) return false;
   }
   return true;
 }
@@ -112,16 +135,16 @@ export class ChunkMesh extends BatchedMesh {
     order.length = 0;
     // The union encloses every piece, so an entirely offscreen mesh needs no per-piece tests.
     const bounds = this.boundingBox!;
-    if (
-      !frustum.intersectsBox(bounds) ||
-      (this.drawnSq !== Infinity && bounds.clampPoint(eye, closest).distanceToSquared(eye) >= this.drawnSq)
-    ) {
-      this.draw();
-      return;
-    }
+    const count = clippingPlanes(bounds);
+    if (count >= 0 && (this.drawnSq === Infinity || bounds.clampPoint(eye, closest).distanceToSquared(eye) < this.drawnSq))
+      this.collectVisible(this.boxes.length === 1 ? 0 : count);
+    this.draw();
+  }
+
+  private collectVisible(planeCount: number) {
     for (let i = 0; i < this.boxes.length; i++) {
       const box = this.boxes[i]!;
-      if (!frustum.intersectsBox(box) || (this.hidden.size && this.hidden.has(i))) continue;
+      if ((this.hidden.size && this.hidden.has(i)) || outside(box, planeCount)) continue;
       const distance = box.clampPoint(eye, closest).distanceToSquared(eye);
       if (distance >= this.drawnSq) continue;
       away[i] = distance;
@@ -133,7 +156,6 @@ export class ChunkMesh extends BatchedMesh {
       }
       order[k] = i;
     }
-    this.draw();
   }
 
   override onBeforeShadow(...[, , camera, shadowCamera]: Parameters<BatchedMesh["onBeforeShadow"]>) {

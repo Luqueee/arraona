@@ -11,15 +11,18 @@ import {
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { type CellId, type Quality, runtime } from "@arraona/shared";
+import { type CellId, type Quality, onTrack, runtime } from "@arraona/shared";
 import { FURNITURE } from "./furniture";
 import { createBits, disposeBits } from "@arraona/engine";
 import { hideCell, setStreetView, showCell } from "../../engine/stage";
+import { urbanNight } from "../../engine/env/night";
 import { PIECES, type StreetView, worldClock } from "@arraona/simulation";
 import { plateSheet } from "../../signs/plate-art";
 import { trafficSignals } from "../../engine/traffic/traffic";
 import { updateLamps } from "./signals";
 import * as World from "~/shared/world";
+import { GroundLighting } from "../ground/lighting";
+import { lightTrees } from "./tree-lighting";
 import { PropField, type Level } from "./field";
 import { LooseCopies } from "./loose";
 import {
@@ -125,6 +128,7 @@ function twinLamp(source: BufferGeometry) {
 
 /** Every tree and piece of street furniture of the loaded cells. */
 export class PropsView implements StreetView {
+  readonly lighting = new GroundLighting();
   private readonly signals = new Map<CellId, World.Instances>();
   private readonly cells = new Map<CellId, World.CellProps>();
   /** The panes of the shelters of each cell, which break by themselves. */
@@ -263,6 +267,7 @@ export class PropsView implements StreetView {
     const signals = props.get("signal");
     if (signals) this.signals.set(id, signals);
     this.cells.set(id, props);
+    this.lighting.changed.add(id);
     showCell(id);
   }
 
@@ -277,6 +282,7 @@ export class PropsView implements StreetView {
   }
 
   hide(cell: CellId, prop: number, hidden: boolean) {
+    this.lighting.setDark(cell, prop, hidden);
     const props = this.cells.get(cell);
     if (!props) return;
     for (const [name, instances] of props) this.conceal(name, instances, prop, hidden);
@@ -295,6 +301,7 @@ export class PropsView implements StreetView {
   }
 
   setDark(cell: CellId, prop: number, dark: boolean) {
+    this.lighting.setDark(cell, prop, dark);
     const props = this.cells.get(cell);
     if (!props) return;
     for (const [name, instances] of props) {
@@ -380,14 +387,16 @@ export class PropsView implements StreetView {
   /** Sorts the copies in view by level of detail. Call it once the camera has moved for good. */
   update(camera: Camera, time: number, timeOfDay: number, quality: Quality) {
     this.uniforms.uTime.value = time;
-    this.uniforms.uNight.value =
-      1 - MathUtils.smoothstep(timeOfDay, 6.75, 7.25) * (1 - MathUtils.smoothstep(timeOfDay, 19.75, 20.25));
+    this.uniforms.uNight.value = onTrack
+      ? 1 - MathUtils.smoothstep(timeOfDay, 6.75, 7.25) * (1 - MathUtils.smoothstep(timeOfDay, 19.75, 20.25))
+      : urbanNight(timeOfDay);
     if (this.signals.size && updateLamps(this.signals, trafficSignals(), worldClock())) {
       this.field.invalidate("signal", "visibility");
     }
     camera.updateMatrixWorld();
     // From the air every tree is far away and shows its top, which cards are poor at.
     const lift = runtime.mode === "fly" ? 1 + Math.max(0, runtime.drone.height) / FULL_LIFT : 1;
+    if (this.lighting.changed.size) lightTrees(this.lighting, this.cells, this.field);
     this.field.update(camera, DISTANCE_SCALE[quality], lift);
   }
 }

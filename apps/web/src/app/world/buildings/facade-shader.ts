@@ -59,9 +59,8 @@ vec3 fAlbedo;
 vec3 fNormal;
 float fRough;
 float fMetal;
-float fAo;
+float fAo, fGlass, fLampSeed;
 vec3 fEmit;
-float fGlass;
 // Where the ray ended, relative to the opening, and how deep behind the wall face.
 vec3 fHit;
 // 1 inside an opening, 0 on the wall face.
@@ -215,8 +214,8 @@ void shadeSlats( float y, float period, vec3 color, float metal ) {
 
 // Room, curtain and lamp light behind a pane. s is the view slope, z the depth of the glass.
 void shadeInterior( vec2 p, vec2 s, float z, float seed, float roomFloor, float roomTop, float depth, bool shop ) {
-	float lampOn = shop ? step( hash11( seed * 7.3 + 1.7 ), 0.62 ) : step( hash11( seed * 7.3 + 1.7 ), 0.34 );
-	float warmth = hash11( seed * 3.1 + 9.2 );
+	float lampOn = shop ? 1.0 - step( 3.0, mod( floor( vMisc.w * 0.5 ), 5.0 ) ) : step( hash11( fLampSeed * 7.3 + 1.7 ), 0.34 );
+	float warmth = hash11( fLampSeed * 3.1 + 9.2 );
 	vec3 lamp = mix( vec3( 1.0, 0.56, 0.24 ), vec3( 1.0, 0.78, 0.52 ), warmth );
 	float hw = 0.5 * vCell.z;
 	fNormal = vec3( 0.0, 0.0, 1.0 );
@@ -233,7 +232,7 @@ void shadeInterior( vec2 p, vec2 s, float z, float seed, float roomFloor, float 
 			vec3 cloth = mix( vec3( 0.72, 0.69, 0.62 ), vec3( 0.55, 0.42, 0.3 ), step( 0.8, warmth ) );
 			fAlbedo = cloth * ( 0.42 + 0.3 * folds );
 			fAo *= 0.62;
-			fEmit = lamp * cloth * ( 0.07 + 0.07 * folds ) * lampOn * uNight;
+			fEmit = lamp * cloth * ( 0.14 + 0.14 * folds ) * lampOn * uNight;
 			fHit = vec3( c, z + 0.14 );
 			if ( cover > 0.99 ) return;
 		} else cover = 0.0;
@@ -278,12 +277,12 @@ void shadeInterior( vec2 p, vec2 s, float z, float seed, float roomFloor, float 
 	fAlbedo = paint * fall * ( shop ? 0.55 : 0.32 );
 	fAo *= shop ? 0.5 : 0.36;
 	float glow = shop ? 0.55 + 0.45 * smoothstep( 0.0, 1.0, ( h.y - roomFloor ) / ( roomTop - roomFloor ) ) : 0.45 + 0.55 * exp( -length( h - vec3( 0.0, roomTop, z + 1.6 ) ) * 0.55 );
-	float strength = shop ? mix( 0.10, 0.12, uNight ) : 0.17 * uNight;
+	float strength = shop ? mix( 0.10, 0.32, uNight ) : 0.34 * uNight;
 	fEmit = lamp * paint * glow * lampOn * strength;
 	if ( shop && s.y > 0.0 && t == ty ) {
 		// Ceiling light strips.
 		float tube = stripe( fract( h.x / 1.3 ) * 1.3, 0.65, 0.09, fPixel.x * 2.0 ) * step( z + 0.4, h.z );
-		fEmit += vec3( 1.0, 0.93, 0.82 ) * tube * lampOn * mix( 0.55, 0.3, uNight );
+		fEmit += vec3( 1.0, 0.93, 0.82 ) * tube * lampOn * 0.55;
 	}
 	fHit = h;
 }
@@ -565,9 +564,9 @@ void shadeOpeningFar( vec2 p, vec2 s, float cellSeed ) {
 	fAlbedo = mix( shop ? vec3( 0.09, 0.08, 0.065 ) : vec3( 0.045, 0.043, 0.04 ), vec3( 0.36, 0.345, 0.31 ), curtain );
 	float edge = min( hw - abs( q.x ), min( q.y, archTop( q.x ) - q.y ) );
 	float sash = max( clamp( ( 0.06 - edge ) / max( fPixel.x, fPixel.y ) + 0.5, 0.0, 1.0 ), type < 4 || type == 8 ? stripe( q.x, 0.0, 0.05, fPixel.x ) : 0.12 );
-	float lampOn = step( hash11( cellSeed * 7.3 + 1.7 ), shop ? 0.62 : 0.34 );
-	vec3 lamp = mix( vec3( 1.0, 0.56, 0.24 ), vec3( 1.0, 0.78, 0.52 ), hash11( cellSeed * 3.1 + 9.2 ) );
-	fEmit = lamp * lampOn * ( shop ? 0.045 : 0.05 * uNight ) * ( 1.0 - sash );
+	float lampOn = shop ? 1.0 - step( 3.0, mod( floor( vMisc.w * 0.5 ), 5.0 ) ) : step( hash11( fLampSeed * 7.3 + 1.7 ), 0.34 );
+	vec3 lamp = mix( vec3( 1.0, 0.56, 0.24 ), vec3( 1.0, 0.78, 0.52 ), hash11( fLampSeed * 3.1 + 9.2 ) );
+	fEmit = lamp * lampOn * ( shop ? mix( 0.045, 0.18, uNight ) : 0.14 * uNight ) * ( 1.0 - sash );
 	fAlbedo = mix( fAlbedo, vFrame.rgb, sash );
 	fGlass = 1.0 - sash;
 	fRough = mix( 0.08, 0.5, sash );
@@ -611,9 +610,7 @@ void evaluateFacade() {
 	vec2 m = vec2( dot( vFacadePosition, T ), vFacadePosition.y );
 
 	fEmit = vec3( 0.0 );
-	fMetal = 0.0;
-	fGlass = 0.0;
-	fInside = 0.0;
+	fMetal = fGlass = fInside = 0.0;
 	fHit = vec3( p, 0.0 );
 	fEntry = p;
 
@@ -623,6 +620,7 @@ void evaluateFacade() {
 	float far = pierced ? smoothstep( 0.12, 0.4, max( fPixel.x / vCell.z, fPixel.y / vCell.w ) ) : 1.0;
 	if ( crisp > 0.999 && far <= 0.0 ) {
 		// Entirely inside an opening: the wall behind it is never seen.
+		fLampSeed = hash31( vec3( floor( cell.x * 0.5 ), cell.y, vMisc.w * 0.37 ) ) * 91.0 + 1.0;
 		shadeOpeningAt( p, slope, cell, cellSeed );
 		return;
 	}
@@ -652,6 +650,9 @@ void evaluateFacade() {
 	float coverage = mix( crisp, area, smoothstep( 0.45, 1.3, max( fPixel.x / vCell.x, fPixel.y / vCell.y ) ) );
 	if ( coverage <= 0.001 ) return;
 
+	// Wall-only fragments do not need a household lighting seed.
+	fLampSeed = hash31( vec3( floor( cell.x * 0.5 ), cell.y, vMisc.w * 0.37 ) ) * 91.0 + 1.0;
+
 	vec3 a = fAlbedo, n = fNormal;
 	float r = fRough, ao = fAo;
 	if ( far < 1.0 && crisp > 0.0 ) shadeOpeningAt( p, slope, cell, cellSeed );
@@ -659,13 +660,13 @@ void evaluateFacade() {
 	if ( far > 0.0 ) {
 		bool closed = vOpen.w == 5.0 || vOpen.w == 7.0;
 		vec3 average = closed ? vFrame.rgb * 0.7 : mix( vec3( 0.075, 0.075, 0.075 ), vShutter.a > 0.5 ? vShutter.rgb : vFrame.rgb, vShutter.a > 0.5 ? 0.3 + 0.35 * vFrame.a : 0.16 );
-		float lit = vOpen.w == 4.0 ? 0.62 * ( 1.0 - vFrame.a ) : closed || vOpen.w == 6.0 ? 0.0 : 0.3 * ( 1.0 - 0.6 * vFrame.a );
+		float lit = vOpen.w == 4.0 ? ( 1.0 - step( 3.0, mod( floor( vMisc.w * 0.5 ), 5.0 ) ) ) * ( 1.0 - vFrame.a ) : closed || vOpen.w == 6.0 ? 0.0 : step( hash11( fLampSeed * 7.3 + 1.7 ), 0.34 ) * ( 1.0 - 0.6 * vFrame.a );
 		fAlbedo = mix( fAlbedo, average, far );
 		fNormal = mix( fNormal, vec3( 0.0, 0.0, 1.0 ), far );
 		fRough = mix( fRough, 0.5, far );
 		fGlass *= 1.0 - far;
 		fAo = mix( fAo, 0.7, far );
-		fEmit = mix( fEmit, vec3( 1.0, 0.62, 0.32 ) * 0.07 * lit * uNight, far );
+		fEmit = mix( fEmit, vec3( 1.0, 0.62, 0.32 ) * 0.16 * lit * uNight, far );
 		fHit.z *= 1.0 - far;
 	}
 	fAlbedo = mix( a, fAlbedo, coverage );
@@ -709,7 +710,7 @@ if ( fGlass > 0.0 ) {
 	hole = mix( 0.33, hole, smoothstep( 0.3, 0.7, away ) );
 	vec3 facade = iblIrradiance * RECIPROCAL_PI * mix( vec3( 0.75, 0.66, 0.52 ), vec3( 0.6, 0.5, 0.42 ), house ) * ( 1.0 - 0.75 * hole );
 	float roofline = vFacadePosition.y - vPanelUv.y + vMisc.x + 8.0 + 5.0 * house;
-	radiance = mix( radiance, facade, fGlass * smoothstep( roofline + 0.4, roofline - 0.4, opposite.y ) );
+	radiance = mix( radiance, facade, fGlass * ( 1.0 - fRough * uNight ) * smoothstep( roofline + 0.4, roofline - 0.4, opposite.y ) );
 }
 #endif
 iblIrradiance *= fAo;

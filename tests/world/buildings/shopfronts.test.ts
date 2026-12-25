@@ -27,10 +27,11 @@ function build([id, x, z, bx, bz]: Site, offset = 0, height = 12) {
       { k: "party", lo: height },
     ],
   };
-  const generator = buildBuildings([part], terrain);
+  const shopLights: { x: number; z: number; nx: number; nz: number; width: number }[] = [];
+  const generator = buildBuildings([part], terrain, {}, shopLights);
   let result = generator.next();
   while (!result.done) result = generator.next();
-  return result.value;
+  return { ...result.value, shopLights };
 }
 function attribute(chunk: Chunked, name: string) {
   const found = chunk.attributes.find((entry) => entry.name === name);
@@ -76,6 +77,50 @@ function details(chunk: Chunked) {
   }
   return { signs, cloth };
 }
+
+test("shop light sources match lit, uncovered display geometry", () => {
+  let checked = 0;
+  for (const site of [rambla, corner, square]) {
+    const { facade, shopLights } = build(site);
+    if (!facade) throw new Error("Missing facade geometry");
+    const position = attribute(facade, "position");
+    const opening = attribute(facade, "aOpen");
+    const cell = attribute(facade, "aCell");
+    const misc = attribute(facade, "aMisc");
+    const frame = attribute(facade, "aFrame");
+    const expected: { x: number; z: number; nx: number; nz: number; width: number }[] = [];
+    for (let v = 0; v < position.length / 3; v += 4) {
+      const k = v * 4;
+      if (opening[k + 3] !== 4) continue;
+      const lit = frame[k + 3] === 0 && Math.floor(misc[k + 3]! / 2) % 5 < 3;
+      if (!lit) continue;
+      const i = v * 3;
+      const ax = position[i]!,
+        az = position[i + 2]!;
+      const bx = position[i + 3]!,
+        bz = position[i + 5]!;
+      const length = Math.hypot(bx - ax, bz - az);
+      expected.push({
+        x: (ax + bx) / 2,
+        z: (az + bz) / 2,
+        nx: -(bz - az) / length,
+        nz: (bx - ax) / length,
+        width: cell[k + 2]! / 1000,
+      });
+    }
+    expect(shopLights).toHaveLength(expected.length);
+    for (const [i, source] of shopLights.entries()) {
+      const pane = expected[i]!;
+      expect(source.x).toBeCloseTo(pane.x, 3);
+      expect(source.z).toBeCloseTo(pane.z, 3);
+      expect(source.nx).toBeCloseTo(pane.nx, 3);
+      expect(source.nz).toBeCloseTo(pane.nz, 3);
+      expect(source.width).toBeCloseTo(pane.width, 3);
+      checked++;
+    }
+  }
+  expect(checked).toBeGreaterThan(0);
+});
 
 test("two displays flank the Rambla entrance, separate from the right-hand portal", () => {
   const model = build(rambla);

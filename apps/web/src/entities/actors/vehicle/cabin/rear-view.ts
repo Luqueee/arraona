@@ -14,12 +14,14 @@ import {
   WebGLRenderTarget,
   type WebGLRenderer,
 } from "three";
+
 import type { CarSize, CarState } from "@arraona/shared";
 
 // One wide rear view. A single authored mesh can contain both door mirrors.
 const ASPECT = 3;
 const side = (x: number) => (x < -0.4 ? 0 : x > 0.4 ? 2 : 1);
 
+/** Map mirror surfaces onto the rear camera texture. */
 export function mapMirrors(geometry: BufferGeometry, slot: number) {
   const position = geometry.getAttribute("position");
   const part = geometry.getAttribute("aPart");
@@ -68,6 +70,7 @@ class ParkingMonitor {
 
   private readonly curvature = { value: 0 };
 
+  /** Size the parking overlay from the vehicle footprint. */
   constructor({ width, length, wheelbase }: CarSize, height: number) {
     const material = new ShaderMaterial({
       depthTest: false,
@@ -118,6 +121,7 @@ class ParkingMonitor {
     this.screen.frustumCulled = false;
   }
 
+  /** Draw the reversing overlay at the viewport size and curvature in inverse metres. */
   draw(gl: WebGLRenderer, width: number, height: number, curvature: number) {
     this.curvature.value = curvature;
     const w = Math.min(300, width * 0.46, height * 0.32);
@@ -131,6 +135,7 @@ class ParkingMonitor {
     }
   }
 
+  /** Release the monitor render target and overlay resources. */
   dispose() {
     this.target.dispose();
     this.screen.geometry.dispose();
@@ -148,6 +153,7 @@ export class RearView {
   private target?: WebGLRenderTarget;
   private elapsed = 0;
 
+  /** Allocate the rear camera and its render target for this vehicle. */
   constructor(
     private readonly car: Object3D,
     private readonly size: CarSize,
@@ -155,6 +161,7 @@ export class RearView {
     private readonly mirrors: boolean,
   ) {}
 
+  /** Draw the parking monitor when reversing, using wheel steering for the guide. */
   display(gl: WebGLRenderer, width: number, height: number, wheels: CarState["wheels"]) {
     if (!this.reverse.value || !this.monitor) return;
     // Recover centreline curvature from the two Ackermann steering angles.
@@ -164,6 +171,7 @@ export class RearView {
     this.monitor.draw(gl, width, height, curvature);
   }
 
+  /** Switch the rear camera between mirror and reversing views. */
   setReverse(reversing: boolean) {
     if (this.reverse.value === reversing) return;
     this.reverse.value = reversing;
@@ -175,6 +183,7 @@ export class RearView {
     } else this.camera.clearViewOffset();
   }
 
+  /** Refresh the rear feed at up to 24 Hz; dt is measured in seconds. */
   update(gl: WebGLRenderer, scene: Scene, position: Vector3, dt: number) {
     const { car, eye, camera } = this;
     const reversing = this.reverse.value;
@@ -194,11 +203,14 @@ export class RearView {
     camera.rotateX(-0.07);
     const previous = gl.getRenderTarget();
     const shadows = gl.shadowMap.autoUpdate;
+    const shadowsNeedUpdate = gl.shadowMap.needsUpdate;
     const visible = car.visible;
     try {
       car.visible = false;
       this.image.value = null;
+      // Leave pending shadow updates for the main render, where the car is visible.
       gl.shadowMap.autoUpdate = false;
+      gl.shadowMap.needsUpdate = false;
       gl.setRenderTarget(target);
       if (!gl.autoClear) gl.clear();
       gl.render(scene, camera);
@@ -206,10 +218,12 @@ export class RearView {
     } finally {
       gl.setRenderTarget(previous);
       gl.shadowMap.autoUpdate = shadows;
+      gl.shadowMap.needsUpdate = shadowsNeedUpdate;
       car.visible = visible;
     }
   }
 
+  /** Release render targets and reset the exposed rear-view state. */
   dispose() {
     this.target?.dispose();
     this.monitor?.dispose();

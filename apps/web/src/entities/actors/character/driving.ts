@@ -1,7 +1,9 @@
 import { type Bone, MathUtils, type Object3D, Quaternion, Vector3 } from "three";
-import { type CarState, runtime } from "@arraona/shared";
-import { type CarFittings, gearKnobPose, type Pedal, pedalPose } from "../vehicle/car-visual";
+
 import * as Engine from "@arraona/engine";
+import { type CarState, runtime } from "@arraona/shared";
+
+import { type CarFittings, gearKnobPose, type Pedal, pedalPose } from "../vehicle/car/fittings";
 
 /** How far a hand travels with the rim before it lets go and reaches back, radians: over the top, and down to the lap. */
 const REACH_UP = 1.75;

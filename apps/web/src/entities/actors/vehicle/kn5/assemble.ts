@@ -1,4 +1,5 @@
 import { Matrix4, Vector3 } from "three";
+
 import { ATLAS_SIZE, PADDING, makeAtlas } from "./atlas";
 import type { Finish, Part, Point, Vehicle } from "./model";
 import type { Kn5File, Kn5Material, Kn5Node } from "./parse";

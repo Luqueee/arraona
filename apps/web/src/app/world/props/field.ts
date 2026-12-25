@@ -13,8 +13,21 @@ import {
 } from "three";
 import { CHUNK_SIZE, type Instances } from "~/shared/world";
 
+import { flush, mark, type InstanceUploads } from "./instance-uploads";
+
 const STATE = 3;
 const TINT = 3;
+/** Signed clearance of the centre from the nearest frustum plane. */
+function clearance(frustum: Frustum, centre: Vector3, limit: number) {
+  let nearest = Infinity;
+  for (let i = 0; i < 6; i++) {
+    const distance = frustum.planes[i]!.distanceToPoint(centre);
+    if (distance < -limit) return distance;
+    nearest = Math.min(nearest, distance);
+  }
+  return nearest;
+}
+
 /** Share of a level's reach over which it dissolves into the next one. */
 const BAND = 0.1;
 
@@ -30,18 +43,14 @@ interface LayerMaterials {
   depth: Material | null;
 }
 
-interface Batch {
-  mesh: InstancedMesh;
+interface Batch extends InstanceUploads {
   level: Level;
   materials: LayerMaterials;
   matrices: Float32Array;
   state: Float32Array;
   tints: Float32Array;
-  attributes: InstancedBufferAttribute[];
   slots: Uint32Array;
-  dirty: number[];
   capacity: number;
-  count: number;
   shadow: boolean;
 }
 
@@ -184,7 +193,9 @@ export class PropField {
     this.lift = lift;
     this.frustum.setFromProjectionMatrix(this.projection, camera.coordinateSystem, camera.reversedDepth);
     this.eye.setFromMatrixPosition(camera.matrixWorld);
-    for (const species of this.species.values()) this.fill(species);
+    for (const species of this.species.values()) {
+      if (species.sources.size || species.pending !== "clean") this.fill(species);
+    }
     if (this.pending.size) this.pending.clear();
   }
 
@@ -211,8 +222,10 @@ export class PropField {
         sphere.radius = chunks[c + 3]!;
         const range = scaledReach + sphere.radius;
         if (sphere.center.distanceToSquared(eye) > range * range) continue;
-        if (shadowReach > 0) sphere.radius += 20;
-        if (!frustum.intersectsSphere(sphere)) continue;
+        const limit = sphere.radius + (shadowReach > 0 ? 20 : 0);
+        const margin = clearance(frustum, sphere.center, limit);
+        if (margin < -limit) continue;
+        const inside = margin >= sphere.radius;
         for (let i = chunks[c + 4]!; i < chunks[c + 5]!; i++) {
           const at = i * 16;
           const height = source.height[i]!;
@@ -223,7 +236,7 @@ export class PropField {
           const squared = sphere.center.distanceToSquared(eye);
           if (squared > reachSquared) continue;
           sphere.radius = source.radius[i]!;
-          const seen = frustum.intersectsSphere(sphere);
+          const seen = inside || frustum.intersectsSphere(sphere);
           const distance = Math.sqrt(squared) / scale;
           if (!seen) {
             // Only a shadow batch can use an offscreen instance.
@@ -247,8 +260,8 @@ export class PropField {
               batch.slots[n] = ordinal;
               for (let m = 0; m < 16; m++) batch.matrices[n * 16 + m] = source.matrices[at + m]!;
               for (let m = 0; m < TINT; m++) batch.tints[n * TINT + m] = source.tints[i * TINT + m]!;
-              this.mark(batch, 0, n);
-              this.mark(batch, 2, n);
+              mark(batch, 0, n);
+              mark(batch, 2, n);
             }
             const stateAt = n * STATE;
             const roundedFade = Math.fround(fade);
@@ -262,32 +275,14 @@ export class PropField {
               batch.state[stateAt] = roundedFade;
               batch.state[stateAt + 1] = phase;
               batch.state[stateAt + 2] = variant;
-              this.mark(batch, 1, n);
+              mark(batch, 1, n);
             }
           }
         }
       }
       base += source.count;
     }
-    for (const batch of batches) {
-      batch.mesh.count = batch.count;
-      batch.mesh.visible = batch.count > 0;
-      for (let i = 0; i < batch.attributes.length; i++) {
-        const first = batch.dirty[i * 2]!;
-        const last = batch.dirty[i * 2 + 1]!;
-        if (last < first) continue;
-        const attribute = batch.attributes[i]!;
-        // Three clears ranges after upload; retain earlier updates until then.
-        attribute.addUpdateRange(first * attribute.itemSize, (last - first + 1) * attribute.itemSize);
-        attribute.needsUpdate = true;
-      }
-    }
-  }
-
-  private mark(batch: Batch, attribute: number, slot: number): void {
-    const at = attribute * 2;
-    batch.dirty[at] = Math.min(batch.dirty[at]!, slot);
-    batch.dirty[at + 1] = Math.max(batch.dirty[at + 1]!, slot);
+    flush(batches);
   }
 
   dispose(): void {

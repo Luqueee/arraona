@@ -1,5 +1,14 @@
 /// <reference lib="webworker" />
-import { type CellId, type Deck, type Water, type WorldData, cellCentre, readTerrain } from "@arraona/shared";
+import {
+  type CellId,
+  type Deck,
+  type Water,
+  type WorldData,
+  cellCentre,
+  readTerrain,
+  sampleTerrain,
+} from "@arraona/shared";
+import { buildLightMap, type LightMap, type ShopLight } from "./light-map";
 import { type CellPhysics, prepareCellPhysics } from "@arraona/simulation";
 import { type TrafficSource, trafficSource } from "@arraona/traffic";
 import {
@@ -23,6 +32,7 @@ import { type Far, buildFar } from "./far/build";
 import { type PropModels, loadPropModels } from "./props/models";
 import { type CellProps, placeProps } from "./props/placement";
 import { placeStreetFurniture } from "./props/street-furniture";
+import { addLightVisibility } from "./light-visibility";
 
 /** Work for this thread: one cell at a time, or the far view. */
 export type Order =
@@ -34,6 +44,7 @@ export type Order =
 export interface Visuals {
   ground: Map<Layer, Chunked>;
   buildings: Record<keyof Sink, Chunked | null>;
+  lights: LightMap;
   props: CellProps;
   water: Chunked | null;
   plaques: Chunked | null;
@@ -162,12 +173,14 @@ async function build(id: CellId, joined: Joined, signal: AbortSignal) {
   });
 
   const layers = await run(id, buildLayers(world, ground, x, -z));
-  const buildings = await run(id, buildBuildings(world.buildings.parts, world.terrain, world.streets));
+  addLightVisibility(layers, bridges, (px, pz) => sampleTerrain(world.terrain, px, pz));
+  const shopLights: ShopLight[] = [];
+  const buildings = await run(id, buildBuildings(world.buildings.parts, world.terrain, world.streets, shopLights));
   const water = buildWater(world.streets.water ?? [], world.terrain, x, -z);
   const plaques = buildPlaques(world.props.plaques, groundHeight);
-  report({ type: "visuals", id, visuals: { ground: layers, buildings, props, water, plaques } });
+  const lights = buildLightMap(id, world.props, shopLights);
+  report({ type: "visuals", id, visuals: { ground: layers, buildings, lights, props, water, plaques } });
 }
-
 onmessage = async ({ data }: MessageEvent<Order>) => {
   if (data.type === "far") {
     // Without it the city simply ends in the haze.

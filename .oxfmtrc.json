@@ -4,6 +4,18 @@
   "tabWidth": 2,
   "semi": true,
   "singleQuote": false,
+  "overrides": [
+    {
+      "files": ["apps/web/src/entities/actors/**/*.{ts,tsx}"],
+      "options": {
+        "sortImports": {
+          "internalPattern": ["@arraona/", "~/"],
+          "newlinesBetween": true,
+          "sortSideEffects": false
+        }
+      }
+    }
+  ],
   "ignorePatterns": [
     "public/**",
     "data/**",

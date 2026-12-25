@@ -1,6 +1,8 @@
-import { DataTexture, RepeatWrapping, RGBAFormat, LinearFilter, LinearMipmapLinearFilter } from "three";
 import { MeshStandardMaterial, NoColorSpace } from "three";
+
 import * as Engine from "@arraona/engine";
+
+import { OPTICAL_CORE } from "../optics";
 
 const PALETTE_VERTEX_COMMON = `#include <common>
 attribute vec4 aSignal;
@@ -13,7 +15,8 @@ uniform float uNight;
 varying vec3 vSignal;
 varying vec3 vSpot;
 ${Engine.NOISE}
-${Engine.HURT_FRAGMENT}`;
+${Engine.HURT_FRAGMENT}
+${OPTICAL_CORE}`;
 
 const PALETTE_COLOR = `// Every face samples one of the eight swatches baked by traffic-real.py.
 float swatch = floor( vMapUv.x * 8.0 );
@@ -28,8 +31,9 @@ if ( vHurt.z > 0.01 ) {
 diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.125, 0.12 ), bareMetal() * paint );`;
 
 const PALETTE_EMISSION = `
-totalEmissiveRadiance = vec3( 1.0, 0.9, 0.76 ) * float( swatch == 5.0 ) * uNight * 4.5
-  + vec3( 1.0, 0.03, 0.01 ) * float( swatch == 3.0 ) * ( uNight * 0.7 + vSignal.x * 2.4 )
+float core = uNight > 0.0 && ( swatch == 5.0 || swatch == 3.0 ) ? opticalCore( normal, vViewPosition ) : 0.0;
+totalEmissiveRadiance = vec3( 1.0, 0.9, 0.76 ) * float( swatch == 5.0 ) * uNight * ( 4.5 + 30.0 * core )
+  + vec3( 1.0, 0.03, 0.01 ) * float( swatch == 3.0 ) * ( uNight * 0.7 + vSignal.x * 2.4 + uNight * core * ( 11.3 + vSignal.x * 12.0 ) )
   + vec3( 1.0, 0.34, 0.02 ) * float( swatch == 4.0 ) * vSignal.y * 3.0;
 totalEmissiveRadiance *= 1.0 - vHurt.z;`;
 
@@ -50,13 +54,6 @@ vSignal = vec3( aSignal.x, position.x < 0.0 ? aSignal.y : aSignal.z, position.z 
 vSpot = position;
 ${Engine.HURT_VERTEX.begin}`;
 
-const BODY_FRAGMENT_COMMON = `#include <common>
-uniform float uNight;
-varying vec3 vSignal;
-varying vec3 vSpot;
-${Engine.NOISE}
-${Engine.HURT_FRAGMENT}`;
-
 const BODY_COLOR = `vec4 kind = texture2D( roughnessMap, vRoughnessMapUv );
 // Black trim shares its mask with the paint, whose texels are all but white.
 float bare = bareMetal() * smoothstep( 0.3, 0.6, diffuseColor.r );
@@ -76,8 +73,11 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.125, 0.12 ), bare * ( 1.
 const BODY_EMISSION = `// The masks are lossy and bleed into each other, hence the thresholds and the split by end.
 vec3 lamp = texture2D( emissiveMap, vEmissiveMapUv ).rgb;
 float front = step( vSignal.z, 0.0 );
-totalEmissiveRadiance = vec3( 1.0, 0.9, 0.76 ) * smoothstep( 0.45, 0.9, lamp.r ) * front * uNight * 4.5
-  + vec3( 1.0, 0.03, 0.01 ) * ( 1.0 - front ) * ( smoothstep( 0.25, 0.45, lamp.g ) * uNight * 0.7 + smoothstep( 0.65, 0.92, lamp.g ) * vSignal.x * 2.4 )
+float core = uNight > 0.0 && max(lamp.r, lamp.g) > 0.25 ? opticalCore( normal, vViewPosition ) : 0.0;
+float tail = smoothstep( 0.25, 0.45, lamp.g );
+float brake = smoothstep( 0.65, 0.92, lamp.g ) * vSignal.x;
+totalEmissiveRadiance = vec3( 1.0, 0.9, 0.76 ) * smoothstep( 0.45, 0.9, lamp.r ) * front * uNight * ( 4.5 + 30.0 * core )
+  + vec3( 1.0, 0.03, 0.01 ) * ( 1.0 - front ) * ( tail * uNight * 0.7 + brake * 2.4 + uNight * core * ( tail * 11.3 + brake * 12.0 ) )
   + vec3( 1.0, 0.34, 0.02 ) * smoothstep( 0.45, 0.85, lamp.b ) * vSignal.y * 3.0;
 totalEmissiveRadiance *= 1.0 - vHurt.z;`;
 
@@ -128,7 +128,7 @@ export function dressBody(source: MeshStandardMaterial, plate: number[] | undefi
       .replace("#include <common>", BODY_VERTEX_COMMON)
       .replace("#include <uv_vertex>", BODY_UV);
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", BODY_FRAGMENT_COMMON)
+      .replace("#include <common>", FLEET_FRAGMENT_COMMON)
       .replace("#include <color_fragment>", BODY_COLOR)
       .replace(
         "#include <roughnessmap_fragment>",
@@ -139,39 +139,4 @@ export function dressBody(source: MeshStandardMaterial, plate: number[] | undefi
   };
   material.customProgramCacheKey = () => "car-fleet";
   return material;
-}
-
-/** Share pixels across cars, but keep independent GPU texture lifetimes. */
-let flakePixels: Uint8Array | undefined;
-
-function makeFlakes(size: number) {
-  const data = new Uint8Array(size * size * 4);
-  let seed = 1;
-  const random = () => {
-    seed = (seed * 48271) % 2147483647;
-    return seed / 2147483647;
-  };
-  for (let i = 0; i < data.length; i += 4) {
-    data[i] = 128 + (random() - 0.5) * 150;
-    data[i + 1] = 128 + (random() - 0.5) * 150;
-    data[i + 2] = 235;
-    data[i + 3] = 255;
-  }
-  return data;
-}
-
-/** Normal map of tiny randomly tilted flakes, seen under the clear coat. */
-export function flakeTexture() {
-  const size = 256;
-  flakePixels ??= makeFlakes(size);
-  const texture = new DataTexture(flakePixels, size, size, RGBAFormat);
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  // The body's UVs are in metres: one tile covers 14 cm.
-  texture.repeat.set(7, 7);
-  texture.magFilter = LinearFilter;
-  texture.minFilter = LinearMipmapLinearFilter;
-  texture.generateMipmaps = true;
-  texture.anisotropy = 8;
-  texture.needsUpdate = true;
-  return texture;
 }

@@ -8,7 +8,6 @@ import {
   Float32BufferAttribute,
   type Group,
   InstancedMesh,
-  MathUtils,
   type Matrix4,
   MeshStandardMaterial,
   Object3D,
@@ -17,6 +16,7 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { CellId } from "@arraona/shared";
 import { cells, groundHeight, type LoadedCell } from "~/shared/world";
+import { urbanNight } from "../../engine/env/night";
 import { type Closure, closuresOf } from "./closures";
 
 /** Metres of street that one barrier closes. */
@@ -191,8 +191,7 @@ export class ClosuresView {
   }
 
   update(camera: Camera, time: number, timeOfDay: number) {
-    const { smoothstep } = MathUtils;
-    const night = 1 - smoothstep(timeOfDay, 6.75, 7.25) * (1 - smoothstep(timeOfDay, 19.75, 20.25));
+    const night = urbanNight(timeOfDay);
     this.glass.emissiveIntensity = night * (0.7 + 0.35 * Math.sin(time * 5));
     const { x, z } = camera.position;
     if (Math.hypot(x - this.x, z - this.z) < STEP) return;

@@ -1,4 +1,14 @@
-import { DataTexture, RepeatWrapping, SRGBColorSpace, Texture, Vector4, type WebGLRenderer } from "three";
+import {
+  DataTexture,
+  type IUniform,
+  RepeatWrapping,
+  SRGBColorSpace,
+  Texture,
+  Vector4,
+  type WebGLRenderer,
+} from "three";
+import { litGround } from "./irradiance";
+import { TailSpill } from "./tail-spill";
 import { symbolSheet } from "../../signs/symbol-art";
 import type { ChunkOptions } from "../chunk-mesh";
 import { nextFrame } from "@arraona/world";
@@ -24,8 +34,10 @@ async function loadTexture(name: keyof typeof TEXTURES, signal: AbortSignal): Pr
 }
 
 export interface GroundView {
+  spill: TailSpill;
   /** How each layer is drawn. */
   options: Record<Layer, ChunkOptions>;
+  forCell(layer: Layer, map: DataTexture, night: IUniform<number>): ChunkOptions;
   /** Seen on the layer called apron. The far view fills it in. */
   photo: Photo;
   dispose(): void;
@@ -47,14 +59,17 @@ export async function loadGroundView(gl: WebGLRenderer, signal: AbortSignal): Pr
   soil.colorSpace = SRGBColorSpace;
   soil.needsUpdate = true;
   const photo: Photo = { map: { value: soil }, frame: { value: new Vector4(-1e6, -1e6, 2e6, 2e6) } };
-  const options = Object.fromEntries(
-    LAYERS.map((layer): [Layer, ChunkOptions] => [
-      layer,
-      { material: createMaterial(layer, set, photo), order: layer === "marking" ? 1 : layer === "cover" ? 2 : 0 },
-    ]),
-  ) as Record<Layer, ChunkOptions>;
+  const spill = new TailSpill();
+  function forCell(layer: Layer, map?: DataTexture, night?: IUniform<number>): ChunkOptions {
+    const material = createMaterial(layer, set, photo);
+    litGround(material, layer === "asphalt", { spill, map, night });
+    return { material, order: layer === "marking" ? 1 : layer === "cover" ? 2 : 0 };
+  }
+  const options = Object.fromEntries(LAYERS.map((layer) => [layer, forCell(layer)])) as Record<Layer, ChunkOptions>;
   return {
     options,
+    spill,
+    forCell,
     photo,
     dispose() {
       for (const { material } of Object.values(options)) material.dispose();

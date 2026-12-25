@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as CityMap from "~/entities/map";
 import { inMenu } from "~/entities/input";
 import { live, useNav } from "~/shared/navigation";
+import { drawGuidance } from "./minimap-guidance";
 import { runtime, useGame, whereabouts } from "@arraona/shared";
 import { useCells } from "~/shared/world";
 import { useSprint } from "~/shared/network";
@@ -33,8 +34,6 @@ const TURN_AHEAD = 13;
 const TURN_AHEAD_LEAST = 130;
 const TURN_UP = 7;
 const ZOOM_TURN = 0.115;
-/** From here on the way between the street and the door is dotted, metres. */
-const GAP_SHOWN = 6;
 
 /** Wide enough for the next turn to be seen, and closer the nearer it is. */
 function guidedZoom(zoom: number): number {
@@ -80,15 +79,7 @@ function drawMinimap(
   const level = CityMap.levelFor((zoom < ZOOM_NAMES ? ZOOM_NAMES : ZOOM_FOOT) * remPx * dpr);
   CityMap.drawTiles(ctx, theme, level, px - seen, pz - seen, px + seen, pz + seen);
   if (route) CityMap.strokeRoute(ctx, route, scale, 6.5 * mark);
-  const { plan, destination, status } = useNav.getState();
-  if (plan && destination) {
-    const { line } = plan;
-    const end = line.length - 2;
-    if (plan.after > GAP_SHOWN)
-      CityMap.strokeGap(ctx, line[end]!, line[end + 1]!, destination.pin.x, destination.pin.z, scale, 5 * mark);
-    if (live.approaching) CityMap.strokeGap(ctx, px, pz, line[0]!, line[1]!, scale, 5 * mark);
-    if (status === "driving") CityMap.strokePlan(ctx, plan, scale, 8.5 * mark, live.along, live.point, 2 * reach);
-  }
+  const destination = drawGuidance(ctx, scale, mark, reach);
 
   if (names && zoom >= ZOOM_NAMES) CityMap.drawNames(ctx, names, px, pz, heading, scale, cx, cy, reach);
 
@@ -98,7 +89,7 @@ function drawMinimap(
   // North, sliding along the rim.
   const half = 9 * mark;
   const inset = half + 5 * mark;
-  const reachX = (sin > 0 ? width - cx : cx) - inset;
+  const reachX = cx - inset;
   const reachY = (cos > 0 ? cy : height - cy) - inset;
   const t = Math.min(reachX / Math.max(1e-6, Math.abs(sin)), reachY / Math.max(1e-6, Math.abs(cos)));
   ctx.setTransform(1, 0, 0, 1, cx + sin * t, cy - cos * t);
@@ -111,30 +102,34 @@ function drawMinimap(
   ctx.textBaseline = "middle";
   ctx.fillText("N", 0, mark);
 
-  function drawPinned(shape: Path2D, x: number, z: number, angle: number, size: number, fill: string) {
-    const inset = 9 * size + 4 * mark;
-    const tall = shape === marks.pin ? 23 * size : inset;
-    const left = clamp(cx + ((x - px) * cos - (z - pz) * sin) * scale, inset, width - inset);
-    const top = clamp(cy + ((x - px) * sin + (z - pz) * cos) * scale, tall, height - inset);
-    CityMap.drawMark(ctx, shape, left, top, angle, size, fill, "#fff");
-  }
+  if (route || destination || mode !== "car") {
+    const drawPinned = (shape: Path2D, x: number, z: number, angle: number, size: number, fill: string) => {
+      const inset = 9 * size + 4 * mark;
+      const tall = shape === marks.pin ? 23 * size : inset;
+      const left = clamp(cx + ((x - px) * cos - (z - pz) * sin) * scale, inset, width - inset);
+      const top = clamp(cy + ((x - px) * sin + (z - pz) * cos) * scale, tall, height - inset);
+      CityMap.drawMark(ctx, shape, left, top, angle, size, fill, "#fff");
+    };
 
-  if (route) {
-    const { checkpoints } = route.event;
-    const { next } = runtime.run;
-    const checkpoint = checkpoints[next];
-    if (checkpoint) drawPinned(marks.button, checkpoint.x, checkpoint.z, 0, mark * 1.1, ROUTE);
+    if (route) {
+      const { checkpoints } = route.event;
+      const { next } = runtime.run;
+      const checkpoint = checkpoints[next];
+      if (checkpoint) drawPinned(marks.button, checkpoint.x, checkpoint.z, 0, mark * 1.1, ROUTE);
+    }
+    if (destination) drawPinned(marks.pin, destination.pin.x, destination.pin.z, 0, mark, PIN);
+    if (mode !== "car") {
+      drawPinned(
+        marks.car,
+        runtime.car.position[0],
+        runtime.car.position[2],
+        heading - CityMap.carHeading(),
+        mark * 1.15,
+        PARKED,
+      );
+    }
   }
-  if (destination) drawPinned(marks.pin, destination.pin.x, destination.pin.z, 0, mark, PIN);
   if (mode !== "car") {
-    drawPinned(
-      marks.car,
-      runtime.car.position[0],
-      runtime.car.position[2],
-      heading - CityMap.carHeading(),
-      mark * 1.15,
-      PARKED,
-    );
     if (mode === "fly") CityMap.drawPlayer(ctx, marks.drone, cx, cy, 0, mark);
     else CityMap.drawPlayer(ctx, marks.arrow, cx, cy, heading - runtime.person.heading, mark);
   } else CityMap.drawPlayer(ctx, marks.arrow, cx, cy, heading - CityMap.carHeading(), mark * 1.25);

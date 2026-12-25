@@ -2225,7 +2225,9 @@ def terrace_chair(m, lod):
     for sign in (-1, 1):
         x = sign * 0.225
         if lod:
-            m.pipe([(x, 0, -0.26), (x, 0.64, -0.19), (x, 0.645, 0.125), (x, 0, 0.26)], 0.018, ALUMINIUM, sides)
+            # Keep a horizontal tangent between the bends so the tube frame cannot flip across the armrest.
+            m.pipe([(x, 0, -0.26), (x, 0.64, -0.19), (x, 0.645, -0.03),
+                    (x, 0.645, 0.125), (x, 0, 0.26)], 0.018, ALUMINIUM, sides)
         else:
             for dx in (0, -sign * 0.023):
                 a = x + dx
@@ -2473,6 +2475,8 @@ def write_furniture(file, models):
             m = Model()
             build(m, lod)
             pos, nrm, uv, tint, kind, surf, idx = m.arrays()
+            if not np.all(np.linalg.norm(nrm, axis=1) > 0.99):
+                raise ValueError(f"Invalid vertex normal in {name}_lod{lod}")
             u8 = lambda a: np.clip(np.round(a), 0, 255).astype(np.uint8)
             nodes.append((f"{name}_lod{lod}", {}, idx, [
                 ("POSITION", pos.astype(np.float32), False), ("NORMAL", pack_normals(nrm), True), ("TEXCOORD_0", uv.astype(np.float32), False),

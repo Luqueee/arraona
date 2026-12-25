@@ -3,6 +3,8 @@ import { bayCount, compactEntrance, fullHeightGlazing, mappedShops, singleAccess
 import { SIGN_BACKGROUND, AWNING, BLIND, SHOP_FRAME } from "./palette";
 import { canopy, fascia } from "./shop-relief";
 import { surveyedFront, dressFront } from "./shopfronts";
+import { collectShopLight, type ShopLight } from "./shop-lights";
+export { partIndex, partLights, type ShopLight } from "./shop-lights";
 import type { Kind, Style } from "./style";
 import {
   ATTACHED,
@@ -127,8 +129,13 @@ export class WallBuilder {
     private readonly sink: Sink,
     private readonly building: Building,
     private readonly part: BuildingPart,
-    private readonly random: () => number,
-  ) {}
+    options: { random: () => number; shopLights?: ShopLight[] },
+  ) {
+    this.random = options.random;
+    this.shopLights = options.shopLights;
+  }
+  private readonly random: () => number;
+  private readonly shopLights?: ShopLight[];
 
   private wall!: Wall;
   private wallColor = 0;
@@ -160,6 +167,7 @@ export class WallBuilder {
     panel.plinth = this.plinthTop - y0;
     panel.seed = (seed + Math.round(u0 * 37) + Math.round((y0 + 100) * 11)) & 0xffff;
     this.markPlinth();
+    collectShopLight(this.shopLights, frame, { start: u0, end: u1, seed: panel.seed }, hole);
     this.sink.facade.quad(frame, u0, u1, y0, y1, y1, y0, panel);
   }
 

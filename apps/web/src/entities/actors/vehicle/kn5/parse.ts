@@ -33,14 +33,17 @@ class Reader {
   private readonly view: DataView;
   private readonly decoder = new TextDecoder("utf-8", { fatal: true });
 
+  /** Read directly from the source buffer without copying the model. */
   constructor(private readonly buffer: ArrayBuffer) {
     this.view = new DataView(buffer);
   }
 
+  /** Bytes still available for the next field or collection. */
   get remaining(): number {
     return this.buffer.byteLength - this.offset;
   }
 
+  /** Reserve a bounded byte range and return its starting offset. */
   take(size: number): number {
     if (!Number.isSafeInteger(size) || size < 0 || size > this.remaining) {
       throw new Error("Invalid or truncated KN5 file");
@@ -50,30 +53,37 @@ class Reader {
     return start;
   }
 
+  /** Read one unsigned flag or tag byte. */
   u8(): number {
     return this.view.getUint8(this.take(1));
   }
+  /** Read a little-endian 16-bit index. */
   u16(): number {
     return this.view.getUint16(this.take(2), true);
   }
+  /** Read a little-endian unsigned field. */
   u32(): number {
     return this.view.getUint32(this.take(4), true);
   }
+  /** Reject non-finite floats before they reach geometry or transforms. */
   f32(): number {
     const value = this.view.getFloat32(this.take(4), true);
     if (!Number.isFinite(value)) throw new Error("Invalid KN5 float");
     return value;
   }
+  /** Bound the collection size by the minimum encoded size of each entry. */
   count(minimumBytes: number): number {
     const count = this.u32();
     if (count > Math.floor(this.remaining / minimumBytes)) throw new Error("Invalid KN5 count");
     return count;
   }
+  /** Decode a length-prefixed UTF-8 string, rejecting malformed sequences. */
   text(): string {
     const length = this.u32();
     if (length >= 65536) throw new Error("Invalid KN5 string length");
     return this.decoder.decode(new Uint8Array(this.buffer, this.take(length), length));
   }
+  /** Return a view into the original buffer for an embedded payload. */
   bytes(length: number): Uint8Array<ArrayBuffer> {
     return new Uint8Array(this.buffer, this.take(length), length);
   }
