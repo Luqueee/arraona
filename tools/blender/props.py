@@ -20,6 +20,7 @@ import os
 import struct
 import subprocess
 import sys
+import zipfile
 
 import bmesh
 import bpy
@@ -102,6 +103,19 @@ def polyhaven(name):
             subprocess.check_call(["curl", "-sfL", "-o", path, files[key]["1k"]["jpg"]["url"]])
         out.append(path)
     return load_image(out[0], SIZE, SIZE)[..., :3], load_image(out[1], NORMAL_SIZE, NORMAL_SIZE)[..., :3]
+
+
+def ambientcg(name):
+    """Path prefix of the 1K maps of an ambientCG asset (CC0), downloading them once."""
+    folder = os.path.join(CACHE, name)
+    prefix = os.path.join(folder, f"{name}_1K-JPG")
+    if not os.path.exists(f"{prefix}_Color.jpg"):
+        os.makedirs(folder, exist_ok=True)
+        archive = f"{prefix}.zip"
+        subprocess.check_call(["curl", "-sfL", "-o", archive, f"https://ambientcg.com/get?file={name}_1K-JPG.zip"])
+        with zipfile.ZipFile(archive) as contents:
+            contents.extractall(folder)
+    return prefix
 
 
 def tile_noise(rng, size, freq, beta=1.6, stretch=(1, 1)):
@@ -487,19 +501,95 @@ def paint_plane_leaves(rng):
     return sp.flat.bake(ao=0.25)
 
 
+class ScanSprays:
+    """Sprays made of scanned leaves (a 3x3 sheet), stamped back to front into the four cells of a layer."""
+
+    SHEET = 768
+    CANVAS = SIZE * 2
+
+    def __init__(self, rng, name, width, gain):
+        prefix = ambientcg(name)
+        self.rng = rng
+        self.width = width
+        self.color = np.clip(load_image(f"{prefix}_Color.jpg", self.SHEET, self.SHEET)[..., :3] * np.array(gain), 0, 1)
+        self.alpha = load_image(f"{prefix}_Opacity.jpg", self.SHEET, self.SHEET)[..., 0]
+        self.normal = load_image(f"{prefix}_NormalGL.jpg", self.SHEET, self.SHEET)[..., :3] * 2 - 1
+        self.strokes = []
+
+    def pixel(self, cell, x, y):
+        unit_px = self.CANVAS / 2
+        return np.array([(cell % 2 + x) * unit_px, (cell // 2 + y) * unit_px])
+
+    def stem(self, cell, points, r0, r1, color):
+        pts = [(self.pixel(cell, p[0], p[1]), p[2]) for p in points]
+        for i, ((a, z), (b, _z)) in enumerate(zip(pts, pts[1:])):
+            r = (r0 + (r1 - r0) * i / max(1, len(pts) - 2)) * self.CANVAS / 2
+            self.strokes.append((z, "stem", a, b, max(1.5, r), np.array(srgb(color))))
+
+    def leaf(self, index, cell, pos, angle, scale):
+        length = scale * self.CANVAS / 2 * 1.08
+        tone = max(0.62, self.rng.normal(1, 0.13))
+        lean = self.rng.normal(0, 0.35, 2)
+        self.strokes.append((pos[2], "leaf", self.pixel(cell, pos[0], pos[1]), angle, length, (index, tone, lean)))
+
+    def bake(self):
+        size = self.CANVAS
+        color, alpha = np.zeros((size, size, 3)), np.zeros((size, size))
+        normal = np.tile((0.0, 0.0, 1.0), (size, size, 1))
+        for stroke in sorted(self.strokes, key=lambda s: s[0]):
+            z, kind, a = stroke[0], stroke[1], stroke[2]
+            reach = stroke[4] * 1.2
+            end = stroke[3] if kind == "stem" else a
+            x0, y0 = np.maximum(np.floor(np.minimum(a, end) - reach), 0).astype(int)
+            x1, y1 = np.minimum(np.ceil(np.maximum(a, end) + reach), size).astype(int)
+            if x1 <= x0 or y1 <= y0:
+                continue
+            gx, gy = np.meshgrid(np.arange(x0, x1) + 0.5 - a[0], np.arange(y0, y1) + 0.5 - a[1])
+            area = np.s_[y0:y1, x0:x1]
+            if kind == "stem":
+                d = end - a
+                t = np.clip((gx * d[0] + gy * d[1]) / max(d @ d, 1e-6), 0, 1)
+                hit = np.hypot(gx - t * d[0], gy - t * d[1]) <= stroke[4]
+                color[area][hit] = stroke[5]
+                alpha[area][hit] = 1
+                continue
+            angle, length, (index, tone, lean) = stroke[3], stroke[4], stroke[5]
+            axis, side = np.array([math.cos(angle), math.sin(angle)]), np.array([math.sin(angle), -math.cos(angle)])
+            # Position inside the scanned tile: stalk near its bottom edge, tip near its top.
+            u = 0.5 + (gx * side[0] + gy * side[1]) / (length * self.width)
+            v = 0.975 - (gx * axis[0] + gy * axis[1]) / length * 0.955
+            inside = (u >= 0) & (u < 1) & (v >= 0) & (v < 1)
+            tile = self.SHEET // 3
+            sx = (index % 3 * tile + np.clip(u, 0, 0.999) * tile).astype(int)
+            sy = (index // 3 * tile + np.clip(v, 0, 0.999) * tile).astype(int)
+            hit = inside & (self.alpha[sy, sx] > 0.5)
+            shade = tone * (1 + 0.5 * np.clip(z, -0.25, 0.25))
+            color[area][hit] = np.clip(self.color[sy[hit], sx[hit]] * shade, 0, 1)
+            alpha[area][hit] = 1
+            local = self.normal[sy[hit], sx[hit]]
+            world = np.stack([local[:, 0] * side[0] + local[:, 1] * axis[0] + lean[0], local[:, 0] * side[1] + local[:, 1] * axis[1] + lean[1], local[:, 2]], 1)
+            normal[area][hit] = unit(world)
+        # Rows were filled with y pointing up; images keep row 0 at the top.
+        color, alpha, normal = color[::-1], alpha[::-1], normal[::-1]
+        color, alpha = halve(color), halve(alpha)
+        color = color / np.maximum(alpha[..., None], 1e-6)
+        normal = unit(halve(halve(normal))) * 0.5 + 0.5
+        return bleed(color, alpha), alpha, normal
+
+
 def paint_hackberry_leaves(rng):
-    sp = Sprays(rng, "#4c6731", "#61793f")
+    """Celtis australis: small narrow leaves, from the ambientCG LeafSet024 scan."""
+    sp = ScanSprays(rng, "LeafSet024", 0.66, (0.90, 0.96, 0.78))
 
     def blade():
-        w = rng.uniform(0.20, 0.25)
-        return leaf_blade(ovate_outline(w, 13, 0.55, rng), rng.uniform(0.1, 0.5), rng.uniform(0, 0.3), pinnate_veins(w, 4), sp.color, sp.vein, rng)
+        return int(rng.integers(9))
 
     for cell, bend in ((0, 0.7), (1, -0.7)):
         for a, l, n in ((0.0, 0.86, 16), (0.65, 0.55, 10), (-0.65, 0.55, 10)):
             leafy_twig(sp, rng, cell, blade, 0.5, 0.015 + abs(a) * 0.2, math.pi / 2 + a - bend * 0.3, l, bend, n, 0.23, "#5c5236", 0.06, 0.85)
     for cell in (2, 3):
         clump(sp, rng, cell, blade, 190, 0.115)
-    return sp.flat.bake(ao=0.2)
+    return sp.bake()
 
 
 def paint_generic_leaves(rng):
@@ -768,6 +858,13 @@ def bark(name, saturation=1.0, gain=(1, 1, 1), gamma=1.0):
     return grade(color, saturation, gain, gamma), FULL, normal
 
 
+def scanned_bark(name, saturation, gain):
+    prefix = ambientcg(name)
+    color = load_image(f"{prefix}_Color.jpg", SIZE, SIZE)[..., :3]
+    normal = load_image(f"{prefix}_NormalGL.jpg", NORMAL_SIZE, NORMAL_SIZE)[..., :3]
+    return grade(color, saturation, gain), FULL, normal
+
+
 def flat_detail(height, contrast, strength):
     """Neutral material: a multiplier around 0.86 for the vertex tint, plus relief."""
     v = np.clip(0.86 + (height - 0.5) * contrast, 0, 1)
@@ -812,7 +909,7 @@ def write_strips(name, layers):
 def build_tree_textures():
     trees = [
         bark("japanese_sycamore", 0.95, (1.10, 1.06, 0.98), 0.95),
-        bark("japanese_hackberry_bark", 0.38, (1.18, 1.16, 1.16)),
+        scanned_bark("Bark007", 0.45, (1.05, 1.0, 0.92)),
         bark("pine_bark", 0.85, (1.05, 1.0, 1.0)),
         bark("palm_tree_bark", 0.9, (0.80, 0.74, 0.66)),
         bark("japanese_cedar_bark", 0.6, (1.35, 1.35, 1.4)),
@@ -1290,7 +1387,7 @@ def broadleaf(seed, height, fork, crown, trunk_r, species):
     return branches, leaves, species
 
 
-HACKBERRY = dict(bark=BARK_HACKBERRY, leaf=LEAF_HACKBERRY, tile=(1.5, 1.5), size=(0.54, 1.05, 1.95), lumps=0.07, hang=-0.45)
+HACKBERRY = dict(bark=BARK_HACKBERRY, leaf=LEAF_HACKBERRY, tile=(1.1, 1.1), size=(0.54, 1.05, 1.95), lumps=0.03, hang=-0.45)
 GENERIC = dict(bark=BARK_HACKBERRY, leaf=LEAF_GENERIC, tile=(1.3, 1.3), size=(0.56, 1.02, 1.95), lumps=0.05, hang=-0.2)
 
 
@@ -1454,9 +1551,9 @@ def tree_models():
         london_plane(107, 3.4, 3, 0.9, 4.4),
     ]
     hackberries = [
-        broadleaf(201, 9.0, 2.7, (3.3, 3.25), 0.19, HACKBERRY),
-        broadleaf(202, 8.2, 2.5, (3.5, 2.9), 0.21, HACKBERRY),
-        broadleaf(203, 10.0, 2.9, (3.1, 3.7), 0.20, HACKBERRY),
+        broadleaf(201, 9.0, 2.7, (3.3, 3.25), 0.135, HACKBERRY),
+        broadleaf(202, 8.2, 2.5, (3.5, 2.9), 0.15, HACKBERRY),
+        broadleaf(203, 10.0, 2.9, (3.1, 3.7), 0.14, HACKBERRY),
     ]
     # Narrow young street trees keep a clear stem above the pavement.
     sapling = dict(GENERIC, buds=210, size=(0.32, 0.63, 1.14), density=0.38)
