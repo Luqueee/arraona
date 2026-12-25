@@ -90,10 +90,7 @@ function pipelineFor(device: GPUDevice) {
   return pipeline;
 }
 
-export function ambientObscurance(renderer: WebGPURenderer, depth: TextureNode, camera: Camera) {
-  const backend = renderer.backend as unknown as TextureBackend;
-  const { device } = backend;
-  const pipeline = pipelineFor(device);
+function createTarget() {
   const target = new RenderTarget(1, 1, {
     type: HalfFloatType,
     format: RGFormat,
@@ -102,6 +99,24 @@ export function ambientObscurance(renderer: WebGPURenderer, depth: TextureNode, 
     depthBuffer: false,
   });
   target.texture.name = "AmbientObscurance";
+  return target;
+}
+
+function createBindings(device: GPUDevice, pipeline: GPURenderPipeline, input: GPUTexture, params: GPUBuffer) {
+  return device.createBindGroup({
+    layout: pipeline.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: input.createView() },
+      { binding: 1, resource: { buffer: params } },
+    ],
+  });
+}
+
+function createObscurancePass(renderer: WebGPURenderer, depth: TextureNode, camera: Camera) {
+  const backend = renderer.backend as unknown as TextureBackend;
+  const { device } = backend;
+  const pipeline = pipelineFor(device);
+  const target = createTarget();
   // passTexture accepts an RTT dependency at runtime, but its types only list PassNode.
   const result = passTexture(depth as unknown as PassNode, target.texture);
   const pitch = new Float32Array(1);
@@ -123,13 +138,7 @@ export function ambientObscurance(renderer: WebGPURenderer, depth: TextureNode, 
         size: 4,
         usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
       });
-      bindings = device.createBindGroup({
-        layout: pipeline.getBindGroupLayout(0),
-        entries: [
-          { binding: 0, resource: input.createView() },
-          { binding: 1, resource: { buffer: params } },
-        ],
-      });
+      bindings = createBindings(device, pipeline, input, params);
     }
     const value = Math.fround(2 / (input.height * camera.projectionMatrix.elements[5]));
     if (pitch[0] !== value) {
@@ -146,10 +155,15 @@ export function ambientObscurance(renderer: WebGPURenderer, depth: TextureNode, 
     return undefined;
   };
   return {
-    factor: denoise(result, uv()) as Node<"float">,
-    dispose() {
+    result,
+    dispose: () => {
       params?.destroy();
       target.dispose();
     },
   };
+}
+
+export function ambientObscurance(renderer: WebGPURenderer, depth: TextureNode, camera: Camera) {
+  const pass = createObscurancePass(renderer, depth, camera);
+  return { factor: denoise(pass.result, uv()) as Node<"float">, dispose: pass.dispose };
 }

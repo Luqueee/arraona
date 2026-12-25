@@ -51,36 +51,7 @@ export class SkidMarks {
     geometry.setIndex(new BufferAttribute(indices, 1));
     this.marks.fill(-1e6);
 
-    const material = runtime.webgpu
-      ? this.nodeMaterial()
-      : new ShaderMaterial({
-          uniforms: { time: this.time },
-          vertexShader: /* glsl */ `
-        attribute vec3 mark;
-        uniform float time;
-        varying float strength;
-        varying float across;
-        void main() {
-          float age = (time - mark.x) / ${LIFETIME.toFixed(1)};
-          strength = mark.y * (1.0 - smoothstep(0.55, 1.0, age));
-          across = mark.z;
-          gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
-        }`,
-          fragmentShader: /* glsl */ `
-        varying float strength;
-        varying float across;
-        void main() {
-          // Two darker shoulders, as the edges of the tread carry the load.
-          float edge = 1.0 - smoothstep(0.82, 1.0, abs(across));
-          float shoulders = 0.72 + 0.28 * smoothstep(0.25, 0.7, abs(across));
-          gl_FragColor = vec4(vec3(0.004), strength * edge * shoulders);
-        }`,
-          transparent: true,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -4,
-          polygonOffsetUnits: -4,
-        });
+    const material = runtime.webgpu ? this.nodeMaterial() : this.shaderMaterial();
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
@@ -94,6 +65,37 @@ export class SkidMarks {
       right: [0, 0, 0],
       strength: 0,
     }));
+  }
+
+  private shaderMaterial() {
+    return new ShaderMaterial({
+      uniforms: { time: this.time },
+      vertexShader: /* glsl */ `
+        attribute vec3 mark;
+        uniform float time;
+        varying float strength;
+        varying float across;
+        void main() {
+          float age = (time - mark.x) / ${LIFETIME.toFixed(1)};
+          strength = mark.y * (1.0 - smoothstep(0.55, 1.0, age));
+          across = mark.z;
+          gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: /* glsl */ `
+        varying float strength;
+        varying float across;
+        void main() {
+          // Two darker shoulders, as the edges of the tread carry the load.
+          float edge = 1.0 - smoothstep(0.82, 1.0, abs(across));
+          float shoulders = 0.72 + 0.28 * smoothstep(0.25, 0.7, abs(across));
+          gl_FragColor = vec4(vec3(0.004), strength * edge * shoulders);
+        }`,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    });
   }
 
   private nodeMaterial() {
@@ -130,11 +132,15 @@ export class SkidMarks {
   }
 
   private lay(time: number, trail: Trail, wheel: Wheel) {
-    const { patch, surface } = wheel;
-    const halfWidth = wheel.width * TREAD;
-    const dark = surface.loose ? 0.3 : 0.62;
+    const dark = wheel.surface.loose ? 0.3 : 0.62;
     const strength = wheel.contact ? Math.min(1, Math.max(0, wheel.scrub - THRESHOLD) * 1.9) * dark : 0;
     if (strength === 0 && !trail.laying) return;
+    this.layActive(time, trail, wheel, strength);
+  }
+
+  private layActive(time: number, trail: Trail, wheel: Wheel, strength: number) {
+    const { patch } = wheel;
+    const halfWidth = wheel.width * TREAD;
     const dx = patch.x - trail.x;
     const dy = patch.y - trail.y;
     const dz = patch.z - trail.z;
@@ -164,11 +170,7 @@ export class SkidMarks {
     setPoint(trail.right, patch.x + sx, patch.y + LIFT, patch.z + sz);
     this.positions.set(trail.left, base + 6);
     this.positions.set(trail.right, base + 9);
-    for (let v = 0; v < 4; v++) {
-      this.marks[base + 3 * v] = time;
-      this.marks[base + 3 * v + 1] = v < 2 ? trail.strength : strength;
-      this.marks[base + 3 * v + 2] = v % 2 === 0 ? -1 : 1;
-    }
+    this.writeMarks(base, time, trail.strength, strength);
     this.positionAttribute.addUpdateRange(base, 12);
     this.markAttribute.addUpdateRange(base, 12);
     this.positionAttribute.needsUpdate = this.markAttribute.needsUpdate = true;
@@ -181,6 +183,14 @@ export class SkidMarks {
     trail.z += dz;
     trail.strength = strength;
     trail.laying = strength > 0;
+  }
+
+  private writeMarks(base: number, time: number, previous: number, strength: number) {
+    for (let v = 0; v < 4; v++) {
+      this.marks[base + 3 * v] = time;
+      this.marks[base + 3 * v + 1] = v < 2 ? previous : strength;
+      this.marks[base + 3 * v + 2] = v % 2 === 0 ? -1 : 1;
+    }
   }
 }
 

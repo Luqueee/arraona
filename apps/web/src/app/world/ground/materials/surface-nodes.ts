@@ -25,8 +25,17 @@ import type { GroundLayer as Layer } from "@arraona/engine";
 
 import type { Photo, TextureSet } from "./textures";
 
-/** Experimental node equivalent of the ground material. Coordinates remain in cell space for UVs and world space for noise. */
-export function createGroundNodeMaterial(
+function surfaceScale(layer: Layer) {
+  if (layer === "asphalt" || layer === "marking") return 4;
+  if (["panot", "soil", "grass"].includes(layer)) return 2;
+  if (layer === "stone" || layer.startsWith("park")) return 2.4;
+  if (layer === "cobble") return 2.02;
+  if (layer === "concrete") return 3;
+  if (layer === "apron") return 6;
+  return 1;
+}
+
+function baseNodes(
   layer: Layer,
   textures: TextureSet,
   photo: Photo,
@@ -42,44 +51,39 @@ export function createGroundNodeMaterial(
   const wide = texture(textures.noise, plan.div(173)).rgb;
   const mid = texture(textures.noise, plan.yx.div(47).add(0.31)).rgb;
   const fine = clamp(texture(textures.noise, plan.div(6.7).add(0.63)).rgb.mul(0.75).sub(0.25), 0, 1);
-  const scale =
-    layer === "asphalt" || layer === "marking"
-      ? 4
-      : layer === "panot" || layer === "soil" || layer === "grass"
-        ? 2
-        : layer === "stone" || layer.startsWith("park")
-          ? 2.4
-          : layer === "cobble"
-            ? 2.02
-            : layer === "concrete"
-              ? 3
-              : layer === "apron"
-                ? 6
-                : 1;
+  const scale = surfaceScale(layer);
   const surfaceUv = layer === "marking" ? plan.div(scale) : ground.div(scale);
   const albedo = texture(textures[family], surfaceUv);
   const packed = texture(textures[normalName], surfaceUv);
-  let color = albedo.rgb.mul(mix(0.84, 1.16, mid.r)).mul(mix(0.9, 1.1, wide.g));
-  let alpha = albedo.a.mul(0).add(1);
-  let roughness = packed.b;
-  let slope = packed.rg.mul(2).sub(1);
+  const color = albedo.rgb.mul(mix(0.84, 1.16, mid.r)).mul(mix(0.9, 1.1, wide.g));
+  const alpha = albedo.a.mul(0).add(1);
+  const roughness = packed.b;
+  const slope = packed.rg.mul(2).sub(1);
+  return { layer, textures, photo, ground, plan, data, wide, mid, fine, albedo, color, alpha, roughness, slope };
+}
 
-  const joint = (coordinate: typeof ground.x, width: number) => {
-    const w = fwidth(coordinate);
-    const d = abs(fract(coordinate.add(0.5)).sub(0.5));
-    return smoothstep(width, w.mul(1.2).add(width), d)
-      .oneMinus()
-      .mul(
-        clamp(
-          w
-            .max(0.00001)
-            .reciprocal()
-            .mul(width * 2.5),
-          0,
-          1,
-        ),
-      );
-  };
+type SurfaceNodes = ReturnType<typeof baseNodes>;
+
+function joint(coordinate: typeof positionWorld.x, width: number) {
+  const w = fwidth(coordinate);
+  const d = abs(fract(coordinate.add(0.5)).sub(0.5));
+  return smoothstep(width, w.mul(1.2).add(width), d)
+    .oneMinus()
+    .mul(
+      clamp(
+        w
+          .max(0.00001)
+          .reciprocal()
+          .mul(width * 2.5),
+        0,
+        1,
+      ),
+    );
+}
+
+function applyPaving(nodes: SurfaceNodes) {
+  const { layer, data, wide, mid, fine, textures, ground, plan } = nodes;
+  let { color, roughness, slope } = nodes;
   if (layer === "asphalt") {
     const lane = abs(fract(data.x).sub(0.5));
     const wheel = smoothstep(0.05, 0.15, abs(lane.sub(0.225)))
@@ -120,7 +124,14 @@ export function createGroundNodeMaterial(
       .mul(seams.mul(-0.5).add(1));
     color = passeig.select(paving, color);
     roughness = passeig.select(seams.mul(0.1).add(0.84), roughness);
-  } else if (layer === "concrete") {
+  }
+  return { ...nodes, color, roughness, slope };
+}
+
+function applyTerrain(nodes: SurfaceNodes) {
+  const { layer, ground, fine, wide, mid } = nodes;
+  let { color, roughness } = nodes;
+  if (layer === "concrete") {
     const seams = max(joint(ground.x.div(3), 0.0012), joint(ground.y.div(3), 0.0012));
     color = color.mul(seams.mul(-0.6).add(1));
     roughness = clamp(roughness.mul(0.3).add(0.62), 0, 1);
@@ -134,7 +145,14 @@ export function createGroundNodeMaterial(
     roughness = clamp(roughness.mul(0.25).add(0.72).add(dry.mul(0.045)), 0, 1);
   } else if (layer === "kerb") {
     color = color.mul(joint(ground.x, 0.004).mul(-0.7).add(1));
-  } else if (layer === "apron") {
+  }
+  return { ...nodes, color, roughness };
+}
+
+function applyDecals(nodes: SurfaceNodes) {
+  const { layer, photo, plan, textures, data, ground, albedo, mid } = nodes;
+  let { color, alpha, roughness, slope } = nodes;
+  if (layer === "apron") {
     const frame = uniform(photo.frame.value).onRenderUpdate(() => photo.frame.value);
     const seen = plan.sub(frame.xy).div(frame.zw);
     const photograph = texture(photo.map.value, vec2(seen.x, seen.y.oneMinus()))
@@ -169,7 +187,14 @@ export function createGroundNodeMaterial(
   } else if (layer === "cover") {
     alpha = albedo.a;
     color = color.mul(mix(0.8, 1.15, mid.r));
-  } else if (layer === "parkBlue") {
+  }
+  return { ...nodes, color, alpha, roughness, slope };
+}
+
+function applyPark(nodes: SurfaceNodes) {
+  const { layer, ground, fine } = nodes;
+  let { color, roughness, slope } = nodes;
+  if (layer === "parkBlue") {
     color = vec3(0.035, 0.105, 0.3).mul(mix(0.85, 1.12, fine.r));
     roughness = roughness.mul(0).add(0.76);
     slope = slope.mul(0.15);
@@ -185,6 +210,22 @@ export function createGroundNodeMaterial(
     color = mix(vec3(0.43, 0.34, 0.23).mul(mix(0.82, 1.18, fine.r)), vec3(0.27, 0.24, 0.19), seams.mul(0.65));
     roughness = roughness.mul(0).add(0.94);
   }
+  return { ...nodes, color, roughness, slope };
+}
+
+/** Experimental node equivalent of the ground material. Coordinates remain in cell space for UVs and world space for noise. */
+export function createGroundNodeMaterial(
+  layer: Layer,
+  textures: TextureSet,
+  photo: Photo,
+  family: keyof Pick<
+    TextureSet,
+    "asphalt_c" | "panot_c" | "stone_c" | "cobble_c" | "concrete_c" | "soil_c" | "grass_c" | "kerb_c" | "covers_c"
+  >,
+) {
+  const initial = baseNodes(layer, textures, photo, family);
+  const nodes = applyPark(applyDecals(applyTerrain(applyPaving(initial))));
+  const { color, alpha, roughness, slope } = nodes;
   const z = max(slope.dot(slope).oneMinus(), 0.05).sqrt();
   const decal = layer === "marking" || layer === "cover";
   const material = new MeshStandardNodeMaterial({

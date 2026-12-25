@@ -57,6 +57,47 @@ interface ComparisonReport {
   runs: { complete: boolean; p95: number | null }[];
 }
 
+function invalidOptionalConditions(conditions: Record<string, unknown>) {
+  return (
+    ["route", "routeVersion", "graphicsApi", "drawingBuffer"].some(
+      (key) => conditions[key] !== undefined && typeof conditions[key] !== "string",
+    ) ||
+    (conditions.seed !== undefined &&
+      (typeof conditions.seed !== "number" || !Number.isSafeInteger(conditions.seed))) ||
+    (conditions.mode !== "profile" && conditions.mode !== "external")
+  );
+}
+
+function validateConditions(conditions: Record<string, unknown>) {
+  const strings = ["scene", "device", "browser", "backend", "quality", "viewport", "car", "camera", "mode"];
+  const numbers = ["dpr", "timeOfDay", "count", "warmup"];
+  if (
+    strings.some((key) => typeof conditions[key] !== "string") ||
+    numbers.some((key) => typeof conditions[key] !== "number" || !Number.isFinite(conditions[key])) ||
+    (conditions.world !== null && typeof conditions.world !== "string") ||
+    invalidOptionalConditions(conditions)
+  )
+    throw new Error("Invalid benchmark conditions");
+}
+
+function comparisonRun(run: unknown, conditions: Record<string, unknown>): { complete: boolean; p95: number | null } {
+  if (!run || typeof run !== "object") throw new Error("Invalid benchmark run");
+  const entry = run as Record<string, unknown>;
+  if (entry.mode !== undefined && entry.mode !== conditions.mode)
+    throw new Error("Benchmark run mode does not match conditions");
+  if (!entry.capture || typeof entry.capture !== "object") throw new Error("Invalid benchmark capture");
+  const capture = entry.capture as Record<string, unknown>;
+  return comparisonCapture(capture);
+}
+
+function comparisonCapture(capture: Record<string, unknown>): { complete: boolean; p95: number | null } {
+  if (typeof capture.complete !== "boolean" || !capture.intervals || typeof capture.intervals !== "object")
+    throw new Error("Invalid benchmark capture");
+  const p95 = (capture.intervals as Record<string, unknown>).p95;
+  if (p95 !== null && (typeof p95 !== "number" || !Number.isFinite(p95))) throw new Error("Invalid benchmark p95");
+  return { complete: capture.complete, p95 };
+}
+
 /** Validate the fields comparison uses, including reports written before runs had a mode. */
 function comparisonReport(value: unknown): ComparisonReport {
   if (!value || typeof value !== "object") throw new Error("Invalid benchmark report");
@@ -69,33 +110,8 @@ function comparisonReport(value: unknown): ComparisonReport {
   )
     throw new Error("Invalid benchmark report");
   const conditions = report.conditions as Record<string, unknown>;
-  const strings = ["scene", "device", "browser", "backend", "quality", "viewport", "car", "camera", "mode"];
-  const numbers = ["dpr", "timeOfDay", "count", "warmup"];
-  if (
-    strings.some((key) => typeof conditions[key] !== "string") ||
-    numbers.some((key) => typeof conditions[key] !== "number" || !Number.isFinite(conditions[key])) ||
-    (conditions.world !== null && typeof conditions.world !== "string") ||
-    ["route", "routeVersion", "graphicsApi", "drawingBuffer"].some(
-      (key) => conditions[key] !== undefined && typeof conditions[key] !== "string",
-    ) ||
-    (conditions.seed !== undefined &&
-      (typeof conditions.seed !== "number" || !Number.isSafeInteger(conditions.seed))) ||
-    (conditions.mode !== "profile" && conditions.mode !== "external")
-  )
-    throw new Error("Invalid benchmark conditions");
-  const runs = report.runs.map((run): { complete: boolean; p95: number | null } => {
-    if (!run || typeof run !== "object") throw new Error("Invalid benchmark run");
-    const entry = run as Record<string, unknown>;
-    if (entry.mode !== undefined && entry.mode !== conditions.mode)
-      throw new Error("Benchmark run mode does not match conditions");
-    if (!entry.capture || typeof entry.capture !== "object") throw new Error("Invalid benchmark capture");
-    const capture = entry.capture as Record<string, unknown>;
-    if (typeof capture.complete !== "boolean" || !capture.intervals || typeof capture.intervals !== "object")
-      throw new Error("Invalid benchmark capture");
-    const p95 = (capture.intervals as Record<string, unknown>).p95;
-    if (p95 !== null && (typeof p95 !== "number" || !Number.isFinite(p95))) throw new Error("Invalid benchmark p95");
-    return { complete: capture.complete, p95 };
-  });
+  validateConditions(conditions);
+  const runs = report.runs.map((run) => comparisonRun(run, conditions));
   return { conditions: conditions as unknown as Conditions, runs };
 }
 

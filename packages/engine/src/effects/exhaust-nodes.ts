@@ -37,14 +37,18 @@ function noise3(point: Node<"vec3">) {
   return lower.mix(upper, blend.z);
 }
 
-/** WebGPU equivalent of the exhaust's instanced geometry and volumetric light. */
-export function exhaustNodes(eyeValue: Vector3, values: { time: number; flame: number; glow: number }) {
+function exhaustUniforms(eyeValue: Vector3, values: { time: number; flame: number; glow: number }) {
   const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending });
   material.toneMapped = false;
   const eye = uniform(eyeValue);
   const time = uniform(0).onRenderUpdate(() => values.time);
   const flame = uniform(1).onRenderUpdate(() => values.flame);
   const glow = uniform(1).onRenderUpdate(() => values.glow);
+  return { material, eye, time, flame, glow };
+}
+
+function exhaustSetup(eyeValue: Vector3, values: { time: number; flame: number; glow: number }) {
+  const { material, eye, time, flame, glow } = exhaustUniforms(eyeValue, values);
   const origin = attribute("origin", "vec4");
   const aim = attribute("aim", "vec4");
   const trait = attribute("trait", "vec4");
@@ -70,6 +74,32 @@ export function exhaustNodes(eyeValue: Vector3, values: { time: number; flame: n
     start.z.sub(positionGeometry.y.mul(2).mul(trait.y)),
   );
   const bumperPosition = start.add(vec3(positionGeometry.xy.mul(trait.y).mul(2), 0));
+  return {
+    material,
+    eye,
+    flame,
+    glow,
+    origin,
+    aim,
+    trait,
+    age,
+    jet,
+    ground,
+    bumper,
+    axis,
+    side,
+    above,
+    grown,
+    start,
+    jetPosition,
+    groundPosition,
+    bumperPosition,
+  };
+}
+
+function exhaustPosition(context: ReturnType<typeof exhaustSetup>) {
+  const { material, eye, aim, trait, age, jet, ground, bumper, start, jetPosition, groundPosition, bumperPosition } =
+    context;
   const seconds = age.mul(aim.w);
   const velocity = aim.xyz.add(vec3(0, seconds.mul(-9.8), 0));
   const centre = start.add(aim.xyz.mul(seconds)).add(vec3(0, seconds.mul(seconds).mul(-4.9), 0));
@@ -91,6 +121,11 @@ export function exhaustNodes(eyeValue: Vector3, values: { time: number; flame: n
     .or(age.greaterThanEqual(1))
     .select(vec4(2, 2, 2, 1), projected);
 
+  return { ...context, position };
+}
+
+function exhaustRay(context: ReturnType<typeof exhaustPosition>) {
+  const { eye, jet, position, side, above, axis, trait, grown, start } = context;
   const at = varying(jet.select(position, vec3(positionGeometry.xy.mul(2), 0)));
   const ray = at.sub(eye).normalize();
   const u = side.div(trait.y);
@@ -114,6 +149,11 @@ export function exhaustNodes(eyeValue: Vector3, values: { time: number; flame: n
   const far = high.x.min(high.y).min(high.z);
   const stride = far.sub(near).max(0).div(12);
   const jitter = viewportCoordinate.dot(vec2(0.06711056, 0.00583715)).fract().mul(52.9829189).fract();
+  return { ...context, at, ray, a, d, near, stride, jitter };
+}
+
+function exhaustVolume(context: ReturnType<typeof exhaustRay>) {
+  const { near, stride, jitter, a, d, age, trait, eye, ray, flame } = context;
   const volume = Fn(() => {
     const light = vec3(0).toVar();
     Loop(12, ({ i }) => {
@@ -146,6 +186,14 @@ export function exhaustNodes(eyeValue: Vector3, values: { time: number; flame: n
     });
     return light.mul(stride).mul(11).mul(flame).mul(trait.z.mul(0.75).add(0.45)).mul(float(1).sub(age).max(0).pow(1.3));
   })();
+  return volume;
+}
+
+/** WebGPU equivalent of the exhaust's instanced geometry and volumetric light. */
+export function exhaustNodes(eyeValue: Vector3, values: { time: number; flame: number; glow: number }) {
+  const context = exhaustRay(exhaustPosition(exhaustSetup(eyeValue, values)));
+  const { material, age, eye, start, ground, trait, at, glow, flame, jet, bumper } = context;
+  const volume = exhaustVolume(context);
   const fade = float(1).sub(age);
   const facing = eye.sub(start).normalize().z;
   const strength = ground.select(trait.z, trait.z.mul(facing.mul(facing)));

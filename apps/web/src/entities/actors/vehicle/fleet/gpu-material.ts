@@ -47,28 +47,9 @@ class FleetNodeMaterial extends MeshStandardNodeMaterial {
 
 /** Node material for the same per-instance paint, plates and lamps as the WebGL fleet. */
 export function dressGpuBody(source: MeshStandardMaterial, plate: number[] | undefined, uniforms: FleetUniforms) {
-  const material = new FleetNodeMaterial({
-    color: source.color,
-    map: source.map,
-    normalMap: source.normalMap,
-    normalScale: source.normalScale,
-    roughness: source.roughness,
-    roughnessMap: source.roughnessMap,
-    metalness: source.metalness,
-    metalnessMap: source.metalnessMap,
-    emissiveMap: source.emissiveMap,
-    side: source.side,
-    transparent: source.transparent,
-    opacity: source.opacity,
-    alphaTest: source.alphaTest,
-    depthWrite: source.depthWrite,
-    depthTest: source.depthTest,
-  });
-  const signal = attribute("aSignal", "vec4");
-  const hurt = attribute("aHurt", "vec4");
-  const spot = attribute("position", "vec3");
-  const sideSignal = select(spot.x.lessThan(0), signal.y, signal.z);
-  const night = uniform(uniforms.uNight.value).onRenderUpdate(() => uniforms.uNight.value);
+  const material = fleetMaterial(source);
+  const inputs = fleetInputs(uniforms);
+  const { signal, hurt, spot, swatch } = inputs;
   let mapUv: Node<"vec2"> = uv();
   if (plate) {
     const isPlate = mapUv.x.greaterThan(plate[0]! - 0.0002).and(
@@ -80,7 +61,6 @@ export function dressGpuBody(source: MeshStandardMaterial, plate: number[] | und
     mapUv = mapUv.add(select(isPlate, offset, vec2(0)));
   }
   const base = (source.map ? texture(source.map, mapUv) : vec4(1)).mul(vec4(uniform(source.color), source.opacity));
-  const swatch = floor(uv().x.mul(8));
   const kind = source.roughnessMap ? texture(source.roughnessMap, uv()) : vec4(1);
   const paint = plate ? kind.r : float(swatch.equal(1));
   const damage = fleetDamage(spot, hurt.xyz) as Node<"vec4">;
@@ -102,6 +82,53 @@ export function dressGpuBody(source: MeshStandardMaterial, plate: number[] | und
   if (plate && source.roughnessMap) material.roughnessNode = mix(mix(kind.g, 0.55, bare), 1, hole);
   material.normalNode = fleetCrease(spot, hurt.y, materialNormal) as Node<"vec3">;
 
+  const emission = fleetEmission(source, plate, inputs);
+  material.emissive.setRGB(1, 1, 1);
+  material.emissiveNode = emission.mul(float(1).sub(min(hurt.z, 1)));
+  return material;
+}
+
+function fleetMaterial(source: MeshStandardMaterial) {
+  return new FleetNodeMaterial({
+    color: source.color,
+    map: source.map,
+    normalMap: source.normalMap,
+    normalScale: source.normalScale,
+    roughness: source.roughness,
+    roughnessMap: source.roughnessMap,
+    metalness: source.metalness,
+    metalnessMap: source.metalnessMap,
+    emissiveMap: source.emissiveMap,
+    side: source.side,
+    transparent: source.transparent,
+    opacity: source.opacity,
+    alphaTest: source.alphaTest,
+    depthWrite: source.depthWrite,
+    depthTest: source.depthTest,
+  });
+}
+
+function fleetInputs(uniforms: FleetUniforms) {
+  const signal = attribute("aSignal", "vec4");
+  const hurt = attribute("aHurt", "vec4");
+  const spot = attribute("position", "vec3");
+  const sideSignal = select(spot.x.lessThan(0), signal.y, signal.z);
+  const night = uniform(uniforms.uNight.value).onRenderUpdate(() => uniforms.uNight.value);
+  const swatch = floor(uv().x.mul(8));
+  return { signal, hurt, spot, sideSignal, night, swatch };
+}
+
+function fleetEmission(
+  source: MeshStandardMaterial,
+  plate: number[] | undefined,
+  inputs: ReturnType<typeof fleetInputs>,
+) {
+  const nodes = emissionInputs(inputs);
+  return plate ? plateEmission(source, nodes) : plainEmission(nodes);
+}
+
+function emissionInputs(inputs: ReturnType<typeof fleetInputs>) {
+  const { signal, spot, sideSignal, night, swatch } = inputs;
   const cell = abs(fract(spot.xy.mul(vec2(7, 10)).add(0.5)).sub(0.5));
   const core = float(1)
     .sub(smoothstep(0.12, 0.54, length(cell)))
@@ -109,55 +136,57 @@ export function dressGpuBody(source: MeshStandardMaterial, plate: number[] | und
   const frontColor = vec3(1, 0.9, 0.76);
   const rearColor = vec3(1, 0.03, 0.01);
   const amberColor = vec3(1, 0.34, 0.02);
-  let emission;
-  if (plate) {
-    const lamp = (source.emissiveMap ? texture(source.emissiveMap, uv()) : vec4(0)).rgb;
-    const front = step(spot.z, 0);
-    const tail = smoothstep(0.25, 0.45, lamp.g);
-    const brake = smoothstep(0.65, 0.92, lamp.g).mul(signal.x);
-    emission = frontColor
-      .mul(smoothstep(0.45, 0.9, lamp.r))
-      .mul(front)
-      .mul(night)
-      .mul(float(4.5).add(core.mul(30)))
-      .add(
-        rearColor.mul(float(1).sub(front)).mul(
-          tail
-            .mul(night)
-            .mul(0.7)
-            .add(brake.mul(2.4))
-            .add(night.mul(core).mul(tail.mul(11.3).add(brake.mul(12)))),
-        ),
-      )
-      .add(
-        amberColor
-          .mul(smoothstep(0.45, 0.85, lamp.b))
-          .mul(sideSignal)
-          .mul(3),
-      );
-  } else {
-    const head = float(swatch.equal(5));
-    const tail = float(swatch.equal(3));
-    emission = frontColor
-      .mul(head)
-      .mul(night)
-      .mul(float(4.5).add(core.mul(30)))
-      .add(
-        rearColor.mul(tail).mul(
-          night
-            .mul(0.7)
-            .add(signal.x.mul(2.4))
-            .add(night.mul(core).mul(float(11.3).add(signal.x.mul(12)))),
-        ),
-      )
-      .add(
-        amberColor
-          .mul(float(swatch.equal(4)))
-          .mul(sideSignal)
-          .mul(3),
-      );
-  }
-  material.emissive.setRGB(1, 1, 1);
-  material.emissiveNode = emission.mul(float(1).sub(min(hurt.z, 1)));
-  return material;
+  return { signal, spot, sideSignal, night, swatch, core, frontColor, rearColor, amberColor };
+}
+
+function plateEmission(source: MeshStandardMaterial, nodes: ReturnType<typeof emissionInputs>) {
+  const { signal, spot, sideSignal, night, core, frontColor, rearColor, amberColor } = nodes;
+  const lamp = (source.emissiveMap ? texture(source.emissiveMap, uv()) : vec4(0)).rgb;
+  const front = step(spot.z, 0);
+  const tail = smoothstep(0.25, 0.45, lamp.g);
+  const brake = smoothstep(0.65, 0.92, lamp.g).mul(signal.x);
+  return frontColor
+    .mul(smoothstep(0.45, 0.9, lamp.r))
+    .mul(front)
+    .mul(night)
+    .mul(float(4.5).add(core.mul(30)))
+    .add(
+      rearColor.mul(float(1).sub(front)).mul(
+        tail
+          .mul(night)
+          .mul(0.7)
+          .add(brake.mul(2.4))
+          .add(night.mul(core).mul(tail.mul(11.3).add(brake.mul(12)))),
+      ),
+    )
+    .add(
+      amberColor
+        .mul(smoothstep(0.45, 0.85, lamp.b))
+        .mul(sideSignal)
+        .mul(3),
+    );
+}
+
+function plainEmission(nodes: ReturnType<typeof emissionInputs>) {
+  const { signal, sideSignal, night, swatch, core, frontColor, rearColor, amberColor } = nodes;
+  const head = float(swatch.equal(5));
+  const tail = float(swatch.equal(3));
+  return frontColor
+    .mul(head)
+    .mul(night)
+    .mul(float(4.5).add(core.mul(30)))
+    .add(
+      rearColor.mul(tail).mul(
+        night
+          .mul(0.7)
+          .add(signal.x.mul(2.4))
+          .add(night.mul(core).mul(float(11.3).add(signal.x.mul(12)))),
+      ),
+    )
+    .add(
+      amberColor
+        .mul(float(swatch.equal(4)))
+        .mul(sideSignal)
+        .mul(3),
+    );
 }

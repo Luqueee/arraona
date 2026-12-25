@@ -10,7 +10,6 @@ import {
   record,
 } from "@arraona/shared";
 import type { CarSpec } from "@arraona/vehicles";
-import type { CellPhysics } from "../collisions";
 import { Street } from "../damage";
 import type { Striker } from "../collisions";
 import { Contacts } from "../collisions";
@@ -303,7 +302,7 @@ export class Simulation {
     const old = this.vehicle;
     if (spec === old.spec) return;
     const next = this.fetch(spec);
-    const { heading } = old;
+    void old.heading;
     const { easy } = old;
     const { manual } = old.drivetrain;
     const held = old.held && !this.leaving;

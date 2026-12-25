@@ -63,8 +63,7 @@ export function solidPalette(
   palette: PaletteNodes,
   page: CanvasTexture,
   decals: Texture[],
-  normalMap: Texture | null,
-  rear?: RearView,
+  ...[normalMap, rear]: [normalMap: Texture | null, rear?: RearView]
 ) {
   const material = new MeshStandardNodeMaterial({ normalMap });
   const { part, hurt, tint, finish, glow } = common(palette, material, normalMap !== null);
@@ -78,6 +77,30 @@ export function solidPalette(
   color = select(finish.z.equal(0), mix(color, vec3(0.16), bare.mul(0.8)), color);
   material.colorNode = color;
   material.metalnessNode = finish.x;
+  applySolidEmission(palette, material, { part, hurt, finish, glow, color, pageColor });
+  applyRearView(material, finish, rear);
+  return material;
+}
+
+function applySolidEmission(
+  palette: PaletteNodes,
+  material: MeshStandardNodeMaterial,
+  {
+    part,
+    hurt,
+    finish,
+    glow,
+    color,
+    pageColor,
+  }: {
+    part: ReturnType<typeof common>["part"];
+    hurt: ReturnType<typeof common>["hurt"];
+    finish: ReturnType<typeof common>["finish"];
+    glow: ReturnType<typeof common>["glow"];
+    color: ReturnType<typeof common>["tint"]["rgb"];
+    pageColor: ReturnType<typeof common>["tint"]["rgb"];
+  },
+) {
   const optics = uniform(0).onRenderUpdate(() => palette.optics.value);
   const coreCell = abs(positionLocal.xy.mul(vec2(7, 10)).add(0.5).fract().sub(0.5));
   const facing = clamp(normalView.dot(positionViewDirection), 0, 1);
@@ -96,6 +119,13 @@ export function solidPalette(
     .mul(float(1).sub(hurt.z))
     .mul(optical)
     .add(select(finish.z.greaterThan(0), color.mul(backlight), vec3(0)));
+}
+
+function applyRearView(
+  material: MeshStandardNodeMaterial,
+  finish: ReturnType<typeof common>["finish"],
+  rear?: RearView,
+) {
   if (rear) {
     const seated = uniform(false).onRenderUpdate(() => rear.seated.value);
     const reverse = uniform(false).onRenderUpdate(() => rear.reverse.value);
@@ -109,7 +139,6 @@ export function solidPalette(
       output.a,
     );
   }
-  return material;
 }
 
 export function panePalette(palette: PaletteNodes, names: string[], rear?: RearView) {

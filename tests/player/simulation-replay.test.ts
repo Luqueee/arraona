@@ -45,11 +45,8 @@ for (const scene of ["track", "city"] as const) {
   });
 }
 
-test("late and out-of-order cell worker replies cannot restore a cancelled city cell", () => {
-  const previousWorker = globalThis.Worker;
-  const previousKnown = useCells.getState().known;
-  const workers: FakeWorker[] = [];
-  class FakeWorker {
+function replayWorker(workers: ReplayWorker[]) {
+  return class FakeWorker {
     messages: { type: string; id?: string; request: number }[] = [];
     onmessage: ((event: { data: unknown }) => void) | null = null;
     onerror: ((event: { message: string }) => void) | null = null;
@@ -64,8 +61,18 @@ test("late and out-of-order cell worker replies cannot restore a cancelled city 
       const request = this.messages.find((m) => m.type === "build" && m.id === data.id)!.request;
       this.onmessage?.({ data: { ...data, request, effective: "ts" } });
     }
-  }
-  globalThis.Worker = FakeWorker as unknown as typeof Worker;
+  };
+}
+type ReplayWorker = {
+  messages: { type: string; id?: string; request: number }[];
+  receive(data: { type: string; id: string; visuals?: object }): void;
+};
+
+test("late and out-of-order cell worker replies cannot restore a cancelled city cell", () => {
+  const previousWorker = globalThis.Worker;
+  const previousKnown = useCells.getState().known;
+  const workers: ReplayWorker[] = [];
+  globalThis.Worker = replayWorker(workers) as unknown as typeof Worker;
   const arrived: string[] = [];
   const detach = setStage({
     arrive: (id) => arrived.push(id),

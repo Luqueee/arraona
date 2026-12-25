@@ -102,24 +102,7 @@ export class Uploader {
     const cache = this.cache!;
     const buffers = new Set<GpuBuffer>();
     function* upload() {
-      // Pack facade colours within the frame budget, not in the worker message handler.
-      if (attributes.length > 8) {
-        const colors = attributes.filter((a) => a.array instanceof Uint8Array && a.size === 4 && a.normalized);
-        if (colors.length > 1) {
-          const count = colors[0]!.array.length / 4;
-          const packed = new Uint32Array(colors.length * count);
-          const buffer = new InterleavedBuffer(new Uint8Array(packed.buffer), 4 * colors.length);
-          for (const [slot, attr] of colors.entries()) {
-            const words = new Uint32Array(attr.array.buffer, attr.array.byteOffset, count);
-            for (let first = 0; first < count; first += SLICE / 4) {
-              const end = Math.min(count, first + SLICE / 4);
-              for (let i = first; i < end; i++) packed[i * colors.length + slot] = words[i]!;
-              yield 0;
-            }
-            geometry.setAttribute(attr.name, new InterleavedBufferAttribute(buffer, 4, slot * 4, true));
-          }
-        }
-      }
+      yield* packColors(geometry, attributes);
       for (const { name, array, size, normalized } of attributes) {
         if (!geometry.hasAttribute(name)) geometry.setAttribute(name, new BufferAttribute(array, size, normalized));
       }
@@ -147,6 +130,17 @@ export class Uploader {
     };
   }
 
+  private runPending(bytes: number, until: number) {
+    let sent = 0;
+    // Stop at slice boundaries even inside one large facade.
+    while (this.pending.length && sent < bytes && performance.now() < until) {
+      const job = this.pending[0]!;
+      const step = job.next();
+      if (!step.done) sent += step.value;
+      else if (this.pending[0] === job) this.pending.shift();
+    }
+  }
+
   /** Works for about `milliseconds`, and sends at most `bytes`: the GPU process needs its time too. */
   run(milliseconds: number, bytes: number) {
     const { gl, jobs } = this;
@@ -154,13 +148,7 @@ export class Uploader {
     const until = performance.now() + milliseconds;
     let sent = 0;
     if (!gl) {
-      // Stop at slice boundaries even inside one large facade.
-      while (this.pending.length && sent < bytes && performance.now() < until) {
-        const job = this.pending[0]!;
-        const step = job.next();
-        if (!step.done) sent += step.value;
-        else if (this.pending[0] === job) this.pending.shift();
-      }
+      this.runPending(bytes, until);
       return;
     }
     let bound: WebGLBuffer | undefined;
@@ -184,19 +172,43 @@ export class Uploader {
   }
 }
 
+function* packColors(geometry: BufferGeometry, attributes: Chunked["attributes"]) {
+  // Pack facade colours within the frame budget, not in the worker message handler.
+  if (attributes.length <= 8) return;
+  const colors = attributes.filter((a) => a.array instanceof Uint8Array && a.size === 4 && a.normalized);
+  if (colors.length <= 1) return;
+  const count = colors[0]!.array.length / 4;
+  const packed = new Uint32Array(colors.length * count);
+  const buffer = new InterleavedBuffer(new Uint8Array(packed.buffer), 4 * colors.length);
+  for (const [slot, attr] of colors.entries()) {
+    const words = new Uint32Array(attr.array.buffer, attr.array.byteOffset, count);
+    for (let first = 0; first < count; first += SLICE / 4) {
+      const end = Math.min(count, first + SLICE / 4);
+      for (let i = first; i < end; i++) packed[i * colors.length + slot] = words[i]!;
+      yield 0;
+    }
+    geometry.setAttribute(attr.name, new InterleavedBufferAttribute(buffer, 4, slot * 4, true));
+  }
+}
+
+function needsDirectUpload(attribute: GpuBuffer, widen: boolean) {
+  const source = attribute.array;
+  const stride = attribute instanceof InterleavedBuffer ? attribute.stride : attribute.itemSize;
+  const aligned = (stride * source.BYTES_PER_ELEMENT) % 4 === 0;
+  const packed = attribute instanceof InterleavedBuffer || attribute.normalized || source.BYTES_PER_ELEMENT === 4;
+  return source.byteLength <= SLICE || (!widen && (!aligned || !packed));
+}
+
 /** Register the native buffer in Three's cache before the first write, so cancellation
  * and normal geometry disposal have the same owner even halfway through an upload. */
 function* stageBuffer(cache: AttributeCache, attribute: GpuBuffer, type: AttributeType) {
   const source = attribute.array;
-  const stride = attribute instanceof InterleavedBuffer ? attribute.stride : attribute.itemSize;
   const widen =
     attribute instanceof BufferAttribute &&
     !attribute.normalized &&
     source instanceof Uint16Array &&
     type === AttributeType.VERTEX;
-  const aligned = (stride * source.BYTES_PER_ELEMENT) % 4 === 0;
-  const packed = attribute instanceof InterleavedBuffer || attribute.normalized || source.BYTES_PER_ELEMENT === 4;
-  if (source.byteLength <= SLICE || (!widen && (!aligned || !packed))) {
+  if (needsDirectUpload(attribute, widen)) {
     cache.update(attribute, type);
     yield attribute.array.byteLength;
     return;

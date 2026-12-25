@@ -24,8 +24,7 @@ import { MeshStandardNodeMaterial } from "three/webgpu";
 import { ATLAS, LEAF_LAYER, PRINT_LAYER, SHRUB_LAYER, type Surfaces } from "../textures";
 import type { PropUniforms } from "./shared";
 
-/** Node materials for instanced tree, billboard and furniture surface arrays. */
-export function createWebGPUPropMaterials(trees: Surfaces, cards: Surfaces, furniture: Surfaces, shared: PropUniforms) {
+function commonNodes(shared: PropUniforms) {
   const state = attribute("iState", "vec3");
   const tint = attribute("iTint", "vec3");
   const night = uniform(0).onRenderUpdate(() => shared.uNight.value);
@@ -37,6 +36,12 @@ export function createWebGPUPropMaterials(trees: Surfaces, cards: Surfaces, furn
     noise.greaterThanEqual(state.x.negate()),
   );
   const fade = select(visible, float(1), float(0));
+  return { state, tint, night, time, fade };
+}
+
+type CommonNodes = ReturnType<typeof commonNodes>;
+
+function treeMaterial(trees: Surfaces, { state, tint, time, fade }: CommonNodes) {
   const treeData = attribute("_data", "vec4");
   const treeLayer = floor(treeData.x.add(0.5));
   const leaf = treeLayer.greaterThanEqual(LEAF_LAYER);
@@ -62,7 +67,10 @@ export function createWebGPUPropMaterials(trees: Surfaces, cards: Surfaces, furn
     .mul(mix(float(1), treeData.y.div(255), select(leaf, float(0.85), float(0.5))));
   tree.opacityNode = select(leaf, treeColor.a, float(1)).mul(fade);
   tree.normalNode = normalMap(treeNormal.rgb);
+  return tree;
+}
 
+function cardMaterial(cards: Surfaces, { state, tint, fade }: CommonNodes) {
   const plane = floor(uv().x.mul(0.5).add(0.01));
   const cardCell = state.z.add(plane.mod(2));
   const origin = vec2(cardCell.mod(ATLAS.columns), floor(cardCell.div(ATLAS.columns)));
@@ -73,7 +81,10 @@ export function createWebGPUPropMaterials(trees: Surfaces, cards: Surfaces, furn
   billboard.colorNode = cardColor.rgb.mul(tint);
   billboard.opacityNode = cardColor.a.mul(fade);
   billboard.normalNode = normalMap(cardNormal.rgb);
+  return billboard;
+}
 
+function furnitureMaterial(furniture: Surfaces, { state, tint, night, fade }: CommonNodes) {
   const kind = attribute("_kind", "vec4");
   const paint = attribute("_tint", "vec4");
   const response = attribute("_surf", "vec4");
@@ -121,6 +132,15 @@ export function createWebGPUPropMaterials(trees: Surfaces, cards: Surfaces, furn
     select(kind.y.lessThan(1.5), street, select(abs(kind.y.sub(5)).lessThan(0.5), poster, active)),
     vec3(0),
   );
+  return item;
+}
+
+/** Node materials for instanced tree, billboard and furniture surface arrays. */
+export function createWebGPUPropMaterials(trees: Surfaces, cards: Surfaces, furniture: Surfaces, shared: PropUniforms) {
+  const nodes = commonNodes(shared);
+  const tree = treeMaterial(trees, nodes);
+  const billboard = cardMaterial(cards, nodes);
+  const item = furnitureMaterial(furniture, nodes);
   return {
     tree: { lit: tree, depth: tree.clone() },
     cards: { lit: billboard, depth: billboard.clone() },

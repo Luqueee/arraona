@@ -9,43 +9,9 @@ import {
 import type { BenchmarkReport } from "../tools/performance/benchmark-report";
 
 function series(): UltraSeries[] {
-  return ULTRA_SCENARIOS.map((scenario) => {
+  return ULTRA_SCENARIOS.map((scenario): UltraSeries => {
     const intervals = Array(600).fill(16);
-    const capture = {
-      complete: true,
-      reason: null,
-      intervals: { samples: 600, p50: 16, p95: 16, p99: 16 },
-      overBudgetRatio: 0,
-    };
-    const report: BenchmarkReport = {
-      revision: "test",
-      conditions: {
-        scene: scenario === "track" ? "track" : "city",
-        world: scenario === "track" ? null : "world",
-        device: "Apple M5",
-        browser: "Chrome 1",
-        backend: "adapter",
-        graphicsApi: "webgpu",
-        quality: "ultra",
-        viewport: "1440x900",
-        drawingBuffer: "2880x1800",
-        dpr: 2,
-        car: "vallesa",
-        timeOfDay: scenario === "city-night" ? 22 : 14,
-        camera: "normal",
-        mode: "external",
-        count: 600,
-        warmup: 120,
-        route: scenario === "track" ? "track" : "city",
-        routeVersion: "1",
-        seed: 1,
-      },
-      runs: Array.from({ length: 3 }, () => ({
-        mode: "external",
-        pose: null,
-        capture: { ...capture },
-      })),
-    };
+    const report = makeReport(scenario);
     return {
       scenario,
       report,
@@ -59,6 +25,44 @@ function series(): UltraSeries[] {
       })),
     };
   });
+}
+
+function makeReport(scenario: (typeof ULTRA_SCENARIOS)[number]): BenchmarkReport {
+  const capture = {
+    complete: true,
+    reason: null,
+    intervals: { samples: 600, p50: 16, p95: 16, p99: 16 },
+    overBudgetRatio: 0,
+  };
+  return {
+    revision: "test",
+    conditions: {
+      scene: scenario === "track" ? "track" : "city",
+      world: scenario === "track" ? null : "world",
+      device: "Apple M5",
+      browser: "Chrome 1",
+      backend: "adapter",
+      graphicsApi: "webgpu",
+      quality: "ultra",
+      viewport: "1440x900",
+      drawingBuffer: "2880x1800",
+      dpr: 2,
+      car: "vallesa",
+      timeOfDay: scenario === "city-night" ? 22 : 14,
+      camera: "normal",
+      mode: "external",
+      count: 600,
+      warmup: 120,
+      route: scenario === "track" ? "track" : "city",
+      routeVersion: "1",
+      seed: 1,
+    },
+    runs: Array.from({ length: 3 }, () => ({
+      mode: "external",
+      pose: null,
+      capture: { ...capture },
+    })),
+  };
 }
 
 describe("Ultra frame budget", () => {
@@ -96,6 +100,9 @@ describe("Ultra frame budget", () => {
     values[2]!.report.conditions.routeVersion = "2";
     expect(evaluateUltra(values, true, true).accepted).toBe(false);
   });
+});
+
+describe("Ultra frame budget", () => {
   test("rejects incomplete samples, missing parity and changed native resolution", () => {
     const values = series();
     values[1]!.runs[0]!.intervals.pop();
@@ -111,17 +118,41 @@ describe("Ultra frame budget", () => {
     expect(evaluateUltra(values, true, true).accepted).toBe(false);
     const candidate = series();
     candidate[1]!.runs[0]!.geometryBackend = null;
-    expect(evaluatePromotion(series(), candidate, "track", true, true, true).problems).toContain(
-      "city-day: effective geometry backend is unknown, mixed or changed during the series",
-    );
+    expect(
+      evaluatePromotion({
+        base: series(),
+        candidate,
+        target: "track",
+        visualParity: true,
+        simulationParity: true,
+        interleaved: true,
+      }).problems,
+    ).toContain("city-day: effective geometry backend is unknown, mixed or changed during the series");
     const track = series();
     for (const run of track[0]!.runs) run.geometryBackend = null;
-    expect(evaluatePromotion(track, track, "track", true, true, true).problems).not.toContain(
-      "track: effective geometry backend is unknown, mixed or changed during the series",
-    );
+    expect(
+      evaluatePromotion({
+        base: track,
+        candidate: track,
+        target: "track",
+        visualParity: true,
+        simulationParity: true,
+        interleaved: true,
+      }).problems,
+    ).not.toContain("track: effective geometry backend is unknown, mixed or changed during the series");
   });
+});
+
+describe("Ultra frame budget", () => {
   test("retains the stable backend without measurable comparable improvement", () => {
-    const result = evaluatePromotion(series(), series(), "track", true, true, true);
+    const result = evaluatePromotion({
+      base: series(),
+      candidate: series(),
+      target: "track",
+      visualParity: true,
+      simulationParity: true,
+      interleaved: true,
+    });
     expect(result.promote).toBe(false);
     expect(result.stableBackendRetained).toBe(true);
   });

@@ -7,12 +7,7 @@ export interface GeometryGroups {
   boxes: Float32Array;
 }
 
-/** Validates the complete batch before returning any geometry. */
-export function groupGeometry(
-  positions: Float32Array,
-  indices: Uint32Array,
-  trianglesPerGroup = TRIANGLES_PER_GROUP,
-): GeometryGroups {
+function validateGeometry(positions: Float32Array, indices: Uint32Array, trianglesPerGroup: number): void {
   if (
     positions.length % 3 ||
     indices.length % 3 ||
@@ -23,6 +18,15 @@ export function groupGeometry(
     throw new Error("Invalid geometry length or group size");
   for (const value of positions) if (!Number.isFinite(value)) throw new Error("Non-finite geometry position");
   for (const index of indices) if (index >= positions.length / 3) throw new Error("Geometry index out of range");
+}
+
+/** Validates the complete batch before returning any geometry. */
+export function groupGeometry(
+  positions: Float32Array,
+  indices: Uint32Array,
+  trianglesPerGroup = TRIANGLES_PER_GROUP,
+): GeometryGroups {
+  validateGeometry(positions, indices, trianglesPerGroup);
   const size = trianglesPerGroup * 3;
   const count = Math.ceil(indices.length / size);
   const ranges = new Uint32Array(count * 2);

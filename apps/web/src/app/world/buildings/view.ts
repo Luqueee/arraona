@@ -4,7 +4,8 @@ import { QUALITY, shadowReach } from "../../engine/env/quality";
 import { urbanNight } from "../../engine/env/night";
 import { type ChunkOptions, chunkSettings } from "../chunk-mesh";
 import { DETAIL_FADE, createMaterials } from "./materials";
-import { loadBuildingTextures } from "./textures";
+import type { createWebGPUBuildingMaterials as CreateWebGPUBuildingMaterials } from "./materials/webgpu";
+import { loadBuildingTextures, type BuildingTextures } from "./textures";
 import type { Sink } from "@arraona/engine";
 
 /** Ironwork and small parts only cast shadows this close, in metres. */
@@ -58,26 +59,37 @@ export async function loadBuildingsView(gl: WebGLRenderer, signal: AbortSignal):
   if ((gl as WebGLRenderer & { isWebGPURenderer?: boolean }).isWebGPURenderer) {
     // Node materials are loaded only for the WebGPU backend.
     const { createWebGPUBuildingMaterials } = await import("./materials/webgpu");
-    const night: IUniform<number> = { value: 0 };
-    const materials = createWebGPUBuildingMaterials(textures, night);
-    const { facade, solid, detail, rail, depth, railDepth } = materials;
-    const small = { drawn: DETAIL_FADE[1], casts: SMALL_SHADOWS };
-    return {
-      options: {
-        facade: { material: facade, depth },
-        solid: { material: solid, depth },
-        detail: { ...small, material: detail, depth, order: 1 },
-        rail: { ...small, material: rail, depth: railDepth, order: 2 },
-      },
-      facadeForCell: (map) => ({ material: materials.facadeForCell(map), depth }),
-      night,
-      update(timeOfDay, quality) {
-        chunkSettings.shadowDistance = shadowReach(quality);
-        night.value = urbanNight(timeOfDay);
-      },
-      dispose: materials.dispose,
-    };
+    return createWebGPUBuildings(textures, createWebGPUBuildingMaterials);
   }
+  return createWebGLBuildings(textures);
+}
+
+function createWebGPUBuildings(
+  textures: BuildingTextures,
+  createWebGPUBuildingMaterials: typeof CreateWebGPUBuildingMaterials,
+): BuildingsView {
+  const night: IUniform<number> = { value: 0 };
+  const materials = createWebGPUBuildingMaterials(textures, night);
+  const { facade, solid, detail, rail, depth, railDepth } = materials;
+  const small = { drawn: DETAIL_FADE[1], casts: SMALL_SHADOWS };
+  return {
+    options: {
+      facade: { material: facade, depth },
+      solid: { material: solid, depth },
+      detail: { ...small, material: detail, depth, order: 1 },
+      rail: { ...small, material: rail, depth: railDepth, order: 2 },
+    },
+    facadeForCell: (map) => ({ material: materials.facadeForCell(map), depth }),
+    night,
+    update(timeOfDay, quality) {
+      chunkSettings.shadowDistance = shadowReach(quality);
+      night.value = urbanNight(timeOfDay);
+    },
+    dispose: materials.dispose,
+  };
+}
+
+function createWebGLBuildings(textures: BuildingTextures): BuildingsView {
   const materials = createMaterials(textures);
   const { facade, solid, detail, rail, depth, railDepth } = materials;
   const compile = facade.onBeforeCompile;

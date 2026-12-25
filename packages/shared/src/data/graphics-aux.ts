@@ -50,25 +50,52 @@ export function graphicsHierarchy(boxes: Float32Array): GraphicsNode[] {
   return nodes;
 }
 
+function validGraphicsNode(node: GraphicsNode | undefined): node is GraphicsNode {
+  if (
+    !node ||
+    !Array.isArray(node.bounds) ||
+    node.bounds.length !== 6 ||
+    !node.bounds.every(Number.isFinite) ||
+    !Array.isArray(node.children) ||
+    !Array.isArray(node.pieces)
+  )
+    return false;
+  for (let axis = 0; axis < 3; axis++) if (node.bounds[axis]! > node.bounds[axis + 3]!) return false;
+  return true;
+}
+
+function validPiece(
+  piece: number,
+  boxes: Float32Array,
+  pieces: Set<number>,
+  contains: (bounds: ArrayLike<number>, offset: number) => boolean,
+): boolean {
+  if (
+    !Number.isInteger(piece) ||
+    piece < 0 ||
+    piece >= boxes.length / 6 ||
+    pieces.has(piece) ||
+    !contains(boxes, piece * 6)
+  )
+    return false;
+  pieces.add(piece);
+  return true;
+}
+
+function validNodeIndex(index: number, nodes: GraphicsNode[], visited: Set<number>): boolean {
+  return Number.isInteger(index) && index >= 0 && index < nodes.length && !visited.has(index);
+}
+
 /** Reject malformed trees, missing pieces and bounds that could incorrectly cull geometry. */
 export function validGraphicsHierarchy(nodes: GraphicsNode[], boxes: Float32Array): boolean {
   if (!Array.isArray(nodes) || !nodes.length || boxes.length % 6) return false;
   const visited = new Set<number>();
   const pieces = new Set<number>();
   const visit = (index: number): boolean => {
-    if (!Number.isInteger(index) || index < 0 || index >= nodes.length || visited.has(index)) return false;
+    if (!validNodeIndex(index, nodes, visited)) return false;
     visited.add(index);
     const node = nodes[index];
-    if (
-      !node ||
-      !Array.isArray(node.bounds) ||
-      node.bounds.length !== 6 ||
-      !node.bounds.every(Number.isFinite) ||
-      !Array.isArray(node.children) ||
-      !Array.isArray(node.pieces)
-    )
-      return false;
-    for (let axis = 0; axis < 3; axis++) if (node.bounds[axis]! > node.bounds[axis + 3]!) return false;
+    if (!validGraphicsNode(node)) return false;
     const contains = (bounds: ArrayLike<number>, offset: number) => {
       for (let axis = 0; axis < 3; axis++)
         if (node.bounds[axis]! > bounds[offset + axis]! || node.bounds[axis + 3]! < bounds[offset + axis + 3]!)
@@ -76,15 +103,7 @@ export function validGraphicsHierarchy(nodes: GraphicsNode[], boxes: Float32Arra
       return true;
     };
     for (const piece of node.pieces) {
-      if (
-        !Number.isInteger(piece) ||
-        piece < 0 ||
-        piece >= boxes.length / 6 ||
-        pieces.has(piece) ||
-        !contains(boxes, piece * 6)
-      )
-        return false;
-      pieces.add(piece);
+      if (!validPiece(piece, boxes, pieces, contains)) return false;
     }
     for (const child of node.children) {
       if (!visit(child) || !contains(nodes[child]!.bounds, 0)) return false;

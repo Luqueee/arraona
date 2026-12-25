@@ -35,7 +35,9 @@ describe("shadow pass profiling", () => {
     expect(report.cache).toBe("unavailable");
     expect(capture.stop()).toBe(report);
   });
+});
 
+describe("shadow pass profiling", () => {
   test("does not nest GPU queries when another profiler is active", () => {
     const extension = { TIME_ELAPSED_EXT: 1, GPU_DISJOINT_EXT: 2 };
     const gl = {

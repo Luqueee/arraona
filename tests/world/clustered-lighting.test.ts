@@ -52,7 +52,9 @@ describe("overflow-safe clustered lighting", () => {
     expect(new Set([...node.clusteredLights, ...node.getBuiltinLights()])).toEqual(new Set(lights));
     uninstall();
   });
+});
 
+describe("overflow-safe clustered lighting", () => {
   test("updates both paths when lights disappear, move across capacity, or return", () => {
     const { node, uninstall } = installedNode();
     const lights = pointLights(66);

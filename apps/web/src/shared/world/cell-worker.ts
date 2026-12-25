@@ -1,13 +1,5 @@
 /// <reference lib="webworker" />
-import {
-  type CellId,
-  type Deck,
-  type Water,
-  type WorldData,
-  cellCentre,
-  readTerrain,
-  sampleTerrain,
-} from "@arraona/shared";
+import { type CellId, type Deck, type Water, type WorldData, cellCentre, sampleTerrain } from "@arraona/shared";
 import { buildLightMap, type LightMap, type ShopLight } from "./light-map";
 import { type CellPhysics, prepareCellPhysics } from "@arraona/simulation";
 import { type TrafficSource, trafficSource } from "@arraona/traffic";
@@ -34,9 +26,9 @@ import {
 import { type Far, buildFar } from "./far/build";
 import { type PropModels, loadPropModels } from "./props/models";
 import { type CellProps, placeProps } from "./props/placement";
-import { placeStreetFurniture } from "./props/street-furniture";
 import { addLightVisibility } from "./light-visibility";
 import { geometryProcessor } from "./worker-geometry";
+import { loadCell, buffersIn } from "./worker-io";
 
 /** Work for this thread: one cell at a time, or the far view. */
 export type Order =
@@ -122,39 +114,7 @@ async function run<Result>(id: CellId, steps: Generator<unknown, Result, void>):
   }
 }
 
-/** The buffers of a message, which move to the other thread instead of being copied. */
-function buffersIn(value: unknown, found = new Set<ArrayBuffer>()): Set<ArrayBuffer> {
-  if (ArrayBuffer.isView(value)) found.add(value.buffer as ArrayBuffer);
-  else if (Array.isArray(value)) for (const item of value) buffersIn(item, found);
-  else if (value instanceof Map) for (const item of value.values()) buffersIn(item, found);
-  else if (value && typeof value === "object") for (const item of Object.values(value)) buffersIn(item, found);
-  return found;
-}
-
 const report = (message: Report) => postMessage(message, { transfer: [...buffersIn(message)] });
-
-async function load(id: CellId, signal: AbortSignal): Promise<WorldData> {
-  const file = async (name: string) => {
-    const path = `/world/cells/${id}/${name}`;
-    const response = await fetch(path, { signal });
-    if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`);
-    return response;
-  };
-  const json = async (name: string) => (await file(name)).json();
-  const [terrain, streets, buildings, props] = await Promise.all([
-    file("terrain.bin").then((response) => response.arrayBuffer()),
-    json("streets.json"),
-    json("buildings.json"),
-    json("props.json"),
-  ]);
-  placeStreetFurniture(id, props);
-  return {
-    terrain: readTerrain(terrain),
-    streets,
-    buildings,
-    props,
-  } as WorldData;
-}
 
 function propModels(): Promise<PropModels> {
   models ??= loadPropModels().catch((cause: unknown) => {
@@ -176,14 +136,11 @@ async function far(known: readonly CellId[]) {
 }
 
 async function build(
-  id: CellId,
-  request: number,
-  joined: Joined,
+  { id, request, joined, geometry: variant }: Extract<Order, { type: "build" }>,
   signal: AbortSignal,
-  variant?: GeometryVariant | "ts",
 ) {
   const placing = propModels();
-  const world = await load(id, signal);
+  const world = await loadCell(id, signal);
   const { x, z } = cellCentre(id);
   const ground = await run(id, buildGround(world.terrain, world.streets, joined));
   const heights = heightsOf(ground);
@@ -218,6 +175,32 @@ async function build(
     traffic,
   });
 
+  await buildVisuals({ id, request, variant, world, ground, x, z, bridges, groundHeight, props });
+}
+
+async function buildVisuals({
+  id,
+  request,
+  variant,
+  world,
+  ground,
+  x,
+  z,
+  bridges,
+  groundHeight,
+  props,
+}: {
+  id: CellId;
+  request: number;
+  variant: GeometryVariant | "ts" | undefined;
+  world: WorldData;
+  ground: Parameters<typeof buildLayers>[1];
+  x: number;
+  z: number;
+  bridges: DeckHeights[];
+  groundHeight: (x: number, z: number) => number;
+  props: CellProps;
+}) {
   const layers = await run(id, buildLayers(world, ground, x, -z));
   addLightVisibility(layers, bridges, (px, pz) => sampleTerrain(world.terrain, px, pz));
   const shopLights: ShopLight[] = [];
@@ -260,7 +243,7 @@ onmessage = async ({ data }: MessageEvent<Order>) => {
   const controller = new AbortController();
   loading = { id, request, controller };
   try {
-    await build(id, request, data.joined, controller.signal, data.geometry);
+    await build(data, controller.signal);
   } catch (cause) {
     if (cause instanceof Stopped || cancelled.has(id)) report({ type: "stopped", id, request });
     else

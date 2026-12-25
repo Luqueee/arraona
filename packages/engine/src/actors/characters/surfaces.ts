@@ -112,37 +112,56 @@ function build(gltf: GLTF): Shared {
     }
   });
 
-  const physical = (from: MeshStandardMaterial, skin = false) =>
-    runtime.webgpu
-      ? gpuPhysical(from, skin)
-      : new MeshPhysicalMaterial({
-          normalScale: from.normalScale.clone(),
-          map: from.map,
-          normalMap: from.normalMap,
-          roughnessMap: from.roughnessMap,
-          aoMap: from.aoMap,
-          roughness: from.roughness,
-          metalness: 0,
-          side: from.side,
-        });
+  const make = surfaceFactories(load);
+  const materials = new Map<Material, Material>();
+  const byMesh = new Map<string, Surface>();
+  for (const [mesh, from] of source) {
+    const factory = make[from.name];
+    if (!factory) throw new Error(`person: unknown material "${from.name}"`);
+    let material = materials.get(from);
+    if (!material) {
+      // The loaded model outlives these materials and may be dressed again, so it stays as it came.
+      material = factory(from.clone());
+      materials.set(from, material);
+    }
+    byMesh.set(mesh, { material, shadow: !SHADOWLESS.has(from.name), head: HEAD_MESHES.has(mesh) });
+  }
+  return { users: 0, byMesh, textures };
+}
 
-  const skin = (from: MeshStandardMaterial) => {
-    const material = physical(from, true);
-    material.specularIntensity = 0.8;
-    if (!runtime.webgpu) material.onBeforeCompile = scatter;
-    // Casting only with back faces lets low sun through between the lips.
-    material.shadowSide = DoubleSide;
-    return material;
-  };
+function physical(from: MeshStandardMaterial, skin = false) {
+  return runtime.webgpu
+    ? gpuPhysical(from, skin)
+    : new MeshPhysicalMaterial({
+        normalScale: from.normalScale.clone(),
+        map: from.map,
+        normalMap: from.normalMap,
+        roughnessMap: from.roughnessMap,
+        aoMap: from.aoMap,
+        roughness: from.roughness,
+        metalness: 0,
+        side: from.side,
+      });
+}
 
+function skin(from: MeshStandardMaterial) {
+  const material = physical(from, true);
+  material.specularIntensity = 0.8;
+  if (!runtime.webgpu) material.onBeforeCompile = scatter;
+  // Casting only with back faces lets low sun through between the lips.
+  material.shadowSide = DoubleSide;
+  return material;
+}
+
+function overlay(from: MeshStandardMaterial) {
+  from.transparent = true;
+  from.depthWrite = false;
+  from.roughness = 0.6;
+  return from;
+}
+
+function surfaceFactories(load: (file: string, tiled: boolean) => Texture) {
   const plain = (from: MeshStandardMaterial) => from;
-  const overlay = (from: MeshStandardMaterial) => {
-    from.transparent = true;
-    from.depthWrite = false;
-    from.roughness = 0.6;
-    return from;
-  };
-
   const make: Record<string, (from: MeshStandardMaterial) => Material> = {
     skin,
     hands: skin,
@@ -187,20 +206,7 @@ function build(gltf: GLTF): Shared {
     scarf: plain,
   };
 
-  const materials = new Map<Material, Material>();
-  const byMesh = new Map<string, Surface>();
-  for (const [mesh, from] of source) {
-    const factory = make[from.name];
-    if (!factory) throw new Error(`person: unknown material "${from.name}"`);
-    let material = materials.get(from);
-    if (!material) {
-      // The loaded model outlives these materials and may be dressed again, so it stays as it came.
-      material = factory(from.clone());
-      materials.set(from, material);
-    }
-    byMesh.set(mesh, { material, shadow: !SHADOWLESS.has(from.name), head: HEAD_MESHES.has(mesh) });
-  }
-  return { users: 0, byMesh, textures };
+  return make;
 }
 
 const HEAD_MESHES = new Set(["skin", "eyes", "hair", "beard", "scarf", "fringe"]);

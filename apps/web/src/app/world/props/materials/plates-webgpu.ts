@@ -23,8 +23,7 @@ import { PLATE_CLEARANCE, PLATE_GAP } from "@arraona/engine";
 import type { PlateSheet } from "../../../signs/plate-art";
 import type { PropUniforms } from "./shared";
 
-/** Size, arrange and paint the three traffic plates from their instance codes. */
-export function createWebGPUPlateMaterials(sheet: PlateSheet, shared: PropUniforms) {
+function plateGeometry(sheet: PlateSheet) {
   const state = attribute("iState", "vec3");
   const numbers = floor(attribute("iTint", "vec3").add(0.5));
   const part = attribute("aPart", "vec2");
@@ -71,6 +70,12 @@ export function createWebGPUPlateMaterials(sheet: PlateSheet, shared: PropUnifor
     select(size.z.lessThan(1.5), circle, select(size.z.greaterThan(3.5), octagon, triangle)),
   );
   const front = part.y.greaterThan(0.5).and(arm.not());
+  return { state, arm, side, armPosition, platePosition, paper, beyond, front };
+}
+
+/** Size, arrange and paint the three traffic plates from their instance codes. */
+export function createWebGPUPlateMaterials(sheet: PlateSheet, shared: PropUniforms) {
+  const { state, arm, side, armPosition, platePosition, paper, beyond, front } = plateGeometry(sheet);
   const night = uniform(0).onRenderUpdate(() => shared.uNight.value);
   const noise = fract(fract(screenCoordinate.xy.dot(vec2(0.06711056, 0.00583715))).mul(52.9829189));
   const visible = select(

@@ -29,8 +29,7 @@ import { CELL } from "@arraona/shared";
 
 import type { BuildingTextures } from "../textures";
 
-/** Materials for building attributes and texture arrays on the WebGPU renderer. */
-export function createWebGPUBuildingMaterials(textures: BuildingTextures, night: IUniform<number>) {
+function facadeInputs(textures: BuildingTextures, night: IUniform<number>) {
   const nightNode = uniform(0).onRenderUpdate(() => night.value);
   const wall = attribute("aWall", "vec4");
   const trim = attribute("aTrim", "vec4");
@@ -51,6 +50,11 @@ export function createWebGPUBuildingMaterials(textures: BuildingTextures, night:
   for (let i = 1; i < scales.length; i++) scale = select(layer.equal(i), float(scales[i]!), scale);
   const wallSample = texture(textures.color, wallUv.div(scale)).depth(layer);
   const wallNormal = texture(textures.normal, wallUv.div(scale)).depth(layer);
+  return { nightNode, wall, trim, frame, shutter, misc, cell, opening, panel, layer, wallSample, wallNormal, scales };
+}
+
+function facadeMaterial(inputs: ReturnType<typeof facadeInputs>) {
+  const { nightNode, wall, trim, frame, shutter, misc, cell, opening, panel, layer, wallSample, wallNormal } = inputs;
   const p = vec2(panel.x.mod(cell.x).sub(cell.x.mul(0.5)), panel.y.mod(cell.y).sub(opening.x.mul(0.001)));
   const halfWidth = cell.z.mul(0.5);
   const arch = cell.w.sub(
@@ -92,7 +96,10 @@ export function createWebGPUBuildingMaterials(textures: BuildingTextures, night:
     .mul(select(edge.or(mullion).or(lamp.not()), float(0), float(1)))
     .mul(0.14);
   facade.emissiveNode = windows;
+  return { facade, albedo, windows };
+}
 
+function solidMaterials(textures: BuildingTextures, scales: number[]) {
   const solidColor = attribute("aColor", "vec4");
   const solidLayer = floor(solidColor.a.mul(255).add(0.5));
   let solidScale: Node<"float"> = float(scales[0]!);
@@ -133,6 +140,15 @@ export function createWebGPUBuildingMaterials(textures: BuildingTextures, night:
   });
   rail.colorNode = solidColor.rgb.pow(2.2);
   rail.opacityNode = coverage.mul(step(uv().y, railSize.y));
+  return { solid, detail, rail };
+}
+
+/** Materials for building attributes and texture arrays on the WebGPU renderer. */
+export function createWebGPUBuildingMaterials(textures: BuildingTextures, night: IUniform<number>) {
+  const inputs = facadeInputs(textures, night);
+  const { nightNode, panel, misc } = inputs;
+  const { facade, albedo, windows } = facadeMaterial(inputs);
+  const { solid, detail, rail } = solidMaterials(textures, inputs.scales);
   const depth = new MeshDepthMaterial({ side: DoubleSide });
   const railDepth = new MeshDepthMaterial({ side: DoubleSide });
   return {

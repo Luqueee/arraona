@@ -1,27 +1,14 @@
-import {
-  CELL,
-  type CellId,
-  type CellsFile,
-  type EventsFile,
-  HALF,
-  cellCentre,
-  cellId,
-  profile,
-  record,
-} from "@arraona/shared";
+import { type CellId, type CellsFile, type EventsFile, profile, record } from "@arraona/shared";
 import type { Order, Report, Visuals } from "./cell-worker";
 import type { Far } from "./far/build";
 import { addCell, cells, heldCells, removeCell, resetVisibility, setFarTerrain, useCells } from "./cells";
-import type { Joined } from "@arraona/engine";
+import { MOST, resetWanted, wantedCells } from "./stream-wanted";
+import { closeFarWorker, loadFar } from "./stream-far";
+import { distanceTo, joinedOf } from "./stream-cells";
+export { distanceTo } from "./stream-cells";
 
-/** Cells closer than this to the player, or to where the car will be soon, are loaded, metres. */
-const NEAR = 350;
 /** Cells farther than this are let go. Well beyond NEAR, so that turning around at a border costs nothing. */
 const FAR = 700;
-/** How far ahead the car is expected to go on as it does, seconds. It covers the time a cell takes to build. */
-const AHEAD = 9;
-/** Loaded at once, those that a request holds aside. One of them takes up to 200 MB. */
-const MOST = 5;
 /** The player waits for a missing cell when its edge is this close, metres. */
 const WAITING = 90;
 const RETRY = 5000;
@@ -54,17 +41,8 @@ export let geometryEffective: Extract<Report, { type: "visuals" }>["effective"] 
 const failedUntil = new Map<CellId, number>();
 let stage: Stage | null = null;
 let far: Far | null = null;
-let farWorker: Worker | null = null;
-let knownCells: readonly CellId[] | null = null;
-let centres: { id: CellId; x: number; z: number }[] = [];
 let nextRequest = 0;
 let mapGeneration = 0;
-
-/** Distance from a point to a cell, 0 inside. */
-export function distanceTo(id: CellId, x: number, z: number): number {
-  const centre = cellCentre(id);
-  return Math.hypot(Math.max(0, Math.abs(x - centre.x) - HALF), Math.max(0, Math.abs(z - centre.z) - HALF));
-}
 
 const starts = new WeakMap<Thread, number>();
 const rebuild = new Set<CellId>();
@@ -84,7 +62,11 @@ export async function openMap(signal: AbortSignal): Promise<void> {
     known: (index as CellsFile).cells.map(({ id }) => id),
     events: (events as EventsFile).events,
   });
-  loadFar();
+  loadFar(useCells.getState().known, (loaded) => {
+    far = loaded;
+    setFarTerrain(far.terrain);
+    stage?.setFar(far);
+  });
 }
 
 /** From now on cells are shown on this stage. Returns what ends it. */
@@ -107,43 +89,19 @@ export function setStage(next: Stage): () => void {
  * per second.
  */
 export function follow(x: number, z: number, vx: number, vz: number): void {
-  const { known } = useCells.getState();
-  if (known !== knownCells) {
-    knownCells = known;
-    centres = known.map((id) => ({ id, ...cellCentre(id) }));
-  }
-  const urgency = new Map<CellId, number>();
-  const speed = Math.hypot(vx, vz);
-  const horizon = speed === 0 ? 0 : AHEAD;
-  const endX = x + vx * horizon;
-  const endZ = z + vz * horizon;
-  const minX = Math.min(x, endX),
-    maxX = Math.max(x, endX);
-  const minZ = Math.min(z, endZ),
-    maxZ = Math.max(z, endZ);
-  for (const centre of centres) {
-    // Reject cells outside the entire swept rectangle before sampling the trajectory.
-    if (
-      centre.x - maxX > HALF + NEAR ||
-      minX - centre.x > HALF + NEAR ||
-      centre.z - maxZ > HALF + NEAR ||
-      minZ - centre.z > HALF + NEAR
-    )
-      continue;
-    for (let t = 0; t <= horizon; t += 1.5) {
-      const distance = Math.hypot(
-        Math.max(0, Math.abs(x + vx * t - centre.x) - HALF),
-        Math.max(0, Math.abs(z + vz * t - centre.z) - HALF),
-      );
-      if (distance > NEAR) continue;
-      // Metres to go, near things first even for a car that heads elsewhere.
-      urgency.set(centre.id, distance + speed * t);
-      break;
-    }
-  }
-  const wanted = [...urgency.keys()].sort((a, b) => urgency.get(a)! - urgency.get(b)!).slice(0, MOST);
+  const wanted = wantedCells(x, z, vx, vz);
   for (const id of heldCells()) if (!wanted.includes(id)) wanted.unshift(id);
 
+  releaseSpare(wanted, x, z);
+  cancelDistant(wanted, x, z);
+  schedule(wanted);
+
+  const held = new Set(heldCells());
+  const loading = wanted.filter((id) => !cells.loaded.has(id) && (held.has(id) || distanceTo(id, x, z) < WAITING));
+  if (loading.join() !== useCells.getState().loading.join()) useCells.setState({ loading });
+}
+
+function releaseSpare(wanted: CellId[], x: number, z: number) {
   // Farthest first: near a corner of the map's grid more cells would stay than fit in memory.
   const spare = [...cells.loaded.keys()].filter((id) => !wanted.includes(id));
   spare.sort((a, b) => distanceTo(b, x, z) - distanceTo(a, x, z));
@@ -154,27 +112,20 @@ export function follow(x: number, z: number, vx: number, vz: number): void {
     if (!pending.delete(id)) stage?.leave(id);
     removeCell(id);
   }
+}
+
+function cancelDistant(wanted: CellId[], x: number, z: number) {
   for (const thread of threads) {
     const id = thread.building;
     if (!id || thread.cancelled || wanted.includes(id) || distanceTo(id, x, z) <= FAR) continue;
     thread.cancelled = true;
     send(thread, { type: "cancel", id, request: thread.request });
   }
-  schedule(wanted);
-
-  const held = new Set(heldCells());
-  const loading = wanted.filter((id) => !cells.loaded.has(id) && (held.has(id) || distanceTo(id, x, z) < WAITING));
-  if (loading.join() !== useCells.getState().loading.join()) useCells.setState({ loading });
 }
 
 function schedule(wanted: CellId[]) {
   for (const id of wanted) {
-    if (
-      (cells.loaded.has(id) && !rebuild.has(id)) ||
-      threads.some((t) => t.building === id) ||
-      (failedUntil.get(id) ?? 0) > performance.now()
-    )
-      continue;
+    if (!shouldSchedule(id)) continue;
     const thread = threads.find((t) => !t.building) ?? (threads.length < THREADS ? spawn() : undefined);
     if (!thread) break;
     thread.building = id;
@@ -191,6 +142,14 @@ function schedule(wanted: CellId[]) {
   }
 }
 
+function shouldSchedule(id: CellId): boolean {
+  return !(
+    (cells.loaded.has(id) && !rebuild.has(id)) ||
+    threads.some((t) => t.building === id) ||
+    (failedUntil.get(id) ?? 0) > performance.now()
+  );
+}
+
 /** Lets go of everything, for when the game goes away. */
 export function closeMap(): void {
   geometryEffective = null;
@@ -201,17 +160,12 @@ export function closeMap(): void {
     worker.terminate();
   }
   threads.length = 0;
-  if (farWorker) {
-    farWorker.onmessage = null;
-    farWorker.terminate();
-    farWorker = null;
-  }
+  closeFarWorker();
   far = null;
-  knownCells = null;
-  centres = [];
+  resetWanted();
   setFarTerrain(null);
   failedUntil.clear();
-  for (const id of [...cells.loaded.keys()]) {
+  for (const id of Array.from(cells.loaded.keys())) {
     rebuild.delete(id);
     if (!pending.delete(id)) stage?.leave(id);
     removeCell(id);
@@ -252,31 +206,6 @@ function spawn(): Thread {
   return thread;
 }
 
-/** The far view has a thread of its own, which ends with it. */
-function loadFar() {
-  if (farWorker) {
-    farWorker.onmessage = null;
-    farWorker.terminate();
-  }
-  const worker = new Worker(new URL("./cell-worker.ts", import.meta.url), {
-    type: "module",
-  });
-  farWorker = worker;
-  worker.onmessage = ({ data }: MessageEvent<Report>) => {
-    if (farWorker !== worker || data.type !== "far") return;
-    farWorker = null;
-    worker.onmessage = null;
-    worker.terminate();
-    far = data.far;
-    setFarTerrain(far.terrain);
-    stage?.setFar(far);
-  };
-  worker.postMessage({
-    type: "far",
-    known: useCells.getState().known,
-  } satisfies Order);
-}
-
 function receiveGround(thread: Thread, report: Extract<Report, { type: "ground" }>) {
   const { id, heights, decks, water, physics, traffic } = report;
   if (thread.cancelled || cells.loaded.has(id)) return;
@@ -284,10 +213,14 @@ function receiveGround(thread: Thread, report: Extract<Report, { type: "ground" 
   if (profile) record(profile.groundReady, starts.get(thread)!);
 }
 
+function isCurrent(thread: Thread, id: CellId, request: number) {
+  return threads.includes(thread) && thread.building === id && thread.request === request;
+}
+
 function receive(thread: Thread, report: Report) {
   if (report.type === "far") return;
   const { id } = report;
-  if (!threads.includes(thread) || thread.building !== id || thread.request !== report.request) return;
+  if (!isCurrent(thread, id, report.request)) return;
   if (report.type === "ground") {
     receiveGround(thread, report);
     return;
@@ -300,18 +233,19 @@ function receive(thread: Thread, report: Report) {
     if (!rebuild.has(id) && cells.loaded.has(id)) removeCell(id);
     return;
   }
-  if (report.type === "visuals") {
-    // It can have left again while its visuals were still being built.
-    if (!cells.loaded.has(id)) return;
-    geometryEffective =
-      geometryEffective === null || geometryEffective === report.effective ? report.effective : "mixed";
-    if (profile) record(profile.visualsReady, starts.get(thread)!);
-    rebuild.delete(id);
-    if (stage) stage.arrive(id, report.visuals);
-    else pending.set(id, report.visuals);
-  } else if (report.type === "failed") {
-    failCell(id, report.message);
-  }
+  if (report.type === "visuals") receiveVisuals(thread, report);
+  else if (report.type === "failed") failCell(id, report.message);
+}
+
+function receiveVisuals(thread: Thread, report: Extract<Report, { type: "visuals" }>) {
+  const { id } = report;
+  // It can have left again while its visuals were still being built.
+  if (!cells.loaded.has(id)) return;
+  geometryEffective = geometryEffective === null || geometryEffective === report.effective ? report.effective : "mixed";
+  if (profile) record(profile.visualsReady, starts.get(thread)!);
+  rebuild.delete(id);
+  if (stage) stage.arrive(id, report.visuals);
+  else pending.set(id, report.visuals);
 }
 
 function failCell(id: CellId, message: string) {
@@ -326,15 +260,4 @@ const failures = new Set<(message: string) => void>();
 export function onFailure(listener: (message: string) => void): () => void {
   failures.add(listener);
   return () => failures.delete(listener);
-}
-
-function joinedOf(id: CellId): Joined {
-  const { x, z } = cellCentre(id);
-  const has = (i: number, j: number) => cells.exists(cellId(x / CELL + i, z / CELL + j));
-  return {
-    north: has(0, -1),
-    east: has(1, 0),
-    south: has(0, 1),
-    west: has(-1, 0),
-  };
 }

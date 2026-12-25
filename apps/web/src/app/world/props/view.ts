@@ -1,5 +1,4 @@
 import { type Camera, type Group, MathUtils } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 import { createBits, disposeBits } from "@arraona/engine";
 import { type CellId, type Quality, onTrack, runtime } from "@arraona/shared";
@@ -9,21 +8,13 @@ import * as World from "~/shared/world";
 import { urbanNight } from "../../engine/env/night";
 import { hideCell, setStreetView, showCell } from "../../engine/stage";
 import { trafficSignals } from "../../engine/traffic/traffic";
-import { plateSheet } from "../../signs/plate-art";
 import { GroundLighting } from "../ground/lighting";
 import { PropField } from "./field";
 import { LooseCopies } from "./loose";
-import {
-  createBillboardMaterials,
-  createFurnitureMaterials,
-  createGlassMaterial,
-  createTreeMaterials,
-  type PropUniforms,
-} from "./materials";
-import { createPlateMaterials } from "./plates";
+import type { PropUniforms } from "./materials";
 import { updateLamps } from "./signals";
-import { FURNITURE_LAYERS, TREE_LAYERS, loadSurfaces } from "./textures";
 import { lightTrees } from "./tree-lighting";
+import { createPropMaterials, disposePropResources, loadPropAssets } from "./view/assets";
 import { defineProps, GLASS } from "./view/definitions";
 import { axis, collect, crossedCards, matrix, spin, upright } from "./view/geometry";
 
@@ -53,52 +44,15 @@ export class PropsView implements StreetView {
   ) {}
 
   static async load(parent: Group): Promise<PropsView> {
-    const loader = new GLTFLoader();
-    const [trees, furniture, broken, treeSurfaces, cardSurfaces, itemSurfaces, sheet] = await Promise.all([
-      loader.loadAsync(World.TREES_URL),
-      loader.loadAsync(World.FURNITURE_URL),
-      loader.loadAsync(World.PIECES_URL),
-      loadSurfaces("trees", TREE_LAYERS),
-      loadSurfaces("billboards", 1),
-      loadSurfaces("furniture", FURNITURE_LAYERS),
-      plateSheet(),
-    ]);
+    const assets = await loadPropAssets();
+    const { trees, furniture, broken } = assets;
     const uniforms: PropUniforms = { uTime: { value: 0 }, uNight: { value: 0 } };
     const field = new PropField(parent);
-    // Keep the WebGPU node graphs out of the default WebGL bundle.
-    const gpuMaterials = runtime.webgpu
-      ? (await import("./materials/webgpu")).createWebGPUPropMaterials(
-          treeSurfaces,
-          cardSurfaces,
-          itemSurfaces,
-          uniforms,
-        )
-      : null;
-    const treeMaterials = gpuMaterials?.tree ?? createTreeMaterials(treeSurfaces, uniforms);
-    const cardMaterials = gpuMaterials?.cards ?? createBillboardMaterials(cardSurfaces, uniforms);
-    const itemMaterials = gpuMaterials?.furniture ?? createFurnitureMaterials(itemSurfaces, uniforms);
-    // Plate instances need their own vertex and cut-out node graph on WebGPU.
-    const plateMaterials = runtime.webgpu
-      ? (await import("./materials/plates-webgpu")).createWebGPUPlateMaterials(sheet, uniforms)
-      : createPlateMaterials(sheet, uniforms);
-    // Keep the WebGPU-only node material out of the default WebGL bundle.
-    const glass = runtime.webgpu
-      ? (await import("./materials/glass-webgpu")).createWebGPUGlassMaterial()
-      : createGlassMaterial();
+    const materials = await createPropMaterials(assets, uniforms);
     const cards = crossedCards();
     const pieces = collect(broken.scene);
     const meshes = new Map([...collect(trees.scene), ...collect(furniture.scene), ...pieces]);
-    const movable = defineProps({
-      field,
-      meshes,
-      pieces,
-      cards,
-      treeMaterials,
-      cardMaterials,
-      itemMaterials,
-      plateMaterials,
-      glass,
-    });
+    const movable = defineProps({ field, meshes, pieces, cards, ...materials });
 
     const bits = createBits(World.groundHeight);
     parent.add(bits.mesh);
@@ -108,16 +62,7 @@ export class PropsView implements StreetView {
       parent.remove(bits.mesh);
       disposeBits(bits);
       field.dispose();
-      sheet.texture.dispose();
-      for (const { lit, depth } of [treeMaterials, cardMaterials, itemMaterials, plateMaterials]) {
-        lit.dispose();
-        depth.dispose();
-      }
-      glass.dispose();
-      for (const set of [treeSurfaces, cardSurfaces, itemSurfaces]) {
-        set.color.dispose();
-        set.normal.dispose();
-      }
+      disposePropResources(assets, materials);
     });
     setStreetView(view);
     return view;

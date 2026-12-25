@@ -19,6 +19,13 @@ export function webglFallback(requested: RendererName, reason = ""): RenderBacke
   return { requested, effective: "webgl2", adapter: "", reason };
 }
 
+function requiredGpuFeatures(adapter: GPUAdapter): GPUFeatureName[] {
+  const requiredFeatures: GPUFeatureName[] = ["core-features-and-limits"];
+  if (adapter.features.has("float32-filterable")) requiredFeatures.push("float32-filterable");
+  if (profile && adapter.features.has("timestamp-query")) requiredFeatures.push("timestamp-query");
+  return requiredFeatures;
+}
+
 /** Probe before the game canvas acquires any graphics context. */
 export async function selectRenderer(): Promise<RenderBackend> {
   const requested = requestedRenderer();
@@ -34,10 +41,7 @@ export async function selectRenderer(): Promise<RenderBackend> {
     if (!adapter.features.has("core-features-and-limits")) {
       return webglFallback(requested, "WebGPU core features required for multisampling are unavailable");
     }
-    const requiredFeatures: GPUFeatureName[] = ["core-features-and-limits"];
-    if (adapter.features.has("float32-filterable")) requiredFeatures.push("float32-filterable");
-    if (profile && adapter.features.has("timestamp-query")) requiredFeatures.push("timestamp-query");
-    const device = await adapter.requestDevice({ requiredFeatures });
+    const device = await adapter.requestDevice({ requiredFeatures: requiredGpuFeatures(adapter) });
     const info = adapter.info;
     const name =
       [info.vendor, info.architecture, info.device, info.description].filter(Boolean).join(" ") ||

@@ -113,17 +113,18 @@ ${Engine.HURT_VERTEX.begin}`,
   return material;
 }
 
+function dressGpuFleetBody(source: MeshStandardMaterial, plate: number[] | undefined, uniforms: FleetUniforms) {
+  if (plate && source.emissiveMap) source.emissiveMap.colorSpace = NoColorSpace;
+  if (plate)
+    for (const map of [source.map, source.normalMap, source.roughnessMap, source.emissiveMap])
+      if (map) map.anisotropy = 8;
+  // Fleet and wreck pools only assign and dispose this compatible node material.
+  return dressGpuBody(source, plate, uniforms) as unknown as MeshStandardMaterial;
+}
+
 /** Paints only the painted texels, lights the lamps by instance and picks one of the twelve number plates. */
 export function dressBody(source: MeshStandardMaterial, plate: number[] | undefined, uniforms: FleetUniforms) {
-  if (runtime.webgpu) {
-    if (plate && source.emissiveMap) source.emissiveMap.colorSpace = NoColorSpace;
-    if (plate)
-      for (const map of [source.map, source.normalMap, source.roughnessMap, source.emissiveMap])
-        if (map) map.anisotropy = 8;
-    // Fleet and wreck pools only assign and dispose this compatible node material.
-    const material = dressGpuBody(source, plate, uniforms) as unknown as MeshStandardMaterial;
-    return material;
-  }
+  if (runtime.webgpu) return dressGpuFleetBody(source, plate, uniforms);
   if (!plate) return dressPaletteBody(source, uniforms);
   const material = source.clone();
   // Lamp masks are data; the loader marks every emissive map as colour.

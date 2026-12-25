@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState, type ComponentProps } from "react";
 import { PCFShadowMap, ShaderChunk } from "three";
 import { Effects } from "./env/effects";
 import { Environment } from "./env/environment";
@@ -22,6 +22,10 @@ import {
 
 const SMOOTH_FRAMES = 12;
 const MAX_WARMUP_SECONDS = 25;
+
+function warmingUp() {
+  return useGame.getState().phase === "loading" && isSettled();
+}
 
 /**
  * Shaders compile on first use, which freezes whole frames. The loading screen stays up until the city is built,
@@ -49,7 +53,7 @@ function SceneReady({ failed }: { failed: (error: unknown) => void }) {
     return elapsed.current > (onTrack ? 0.25 : 2) && smooth.current >= SMOOTH_FRAMES;
   }
   useFrame(({ gl, scene, camera }, delta) => {
-    if (useGame.getState().phase !== "loading" || !isSettled()) return;
+    if (!warmingUp()) return;
     if (!("isWebGPURenderer" in gl) && gl.getContext().isContextLost()) return;
     elapsed.current += delta;
     smooth.current = delta < 0.1 ? smooth.current + 1 : 0;
@@ -132,8 +136,7 @@ function WorldGraphics() {
   );
 }
 
-export default function GameCanvas() {
-  const quality = useGame((s) => s.quality);
+function useRendererBackend() {
   const sessionRef = useRef<Session | null>(null);
   const [backend, setBackend] = useState<RenderBackend | null>(null);
   const selection = useRef<Promise<RenderBackend> | null>(null);
@@ -177,6 +180,28 @@ export default function GameCanvas() {
     };
   }, [backend]);
 
+  return { backend, setBackend, sessionRef };
+}
+
+function configureCanvas(
+  { gl }: Parameters<NonNullable<ComponentProps<typeof Canvas>["onCreated"]>>[0],
+  backend: RenderBackend,
+) {
+  // Install before any built-in material is compiled, including the warmup pass.
+  ShaderChunk.shadowmap_pars_fragment = sunShadowChunk;
+  if (backend.requested === "webgl2") {
+    const recommendedQuality = recommendQuality(gl);
+    const { automaticQuality, quality: current } = useGame.getState();
+    useGame.setState({ recommendedQuality, quality: automaticQuality ? recommendedQuality : current });
+  }
+  // Asking for errors waits for the compiler and freezes the frame.
+  if (backend.effective === "webgl2") gl.debug.checkShaderErrors = import.meta.env.DEV;
+}
+
+export default function GameCanvas() {
+  const quality = useGame((s) => s.quality);
+  const { backend, setBackend, sessionRef } = useRendererBackend();
+
   if (!backend) return null;
   return (
     <Canvas
@@ -204,17 +229,7 @@ export default function GameCanvas() {
           throw error;
         }
       }}
-      onCreated={({ gl }) => {
-        // Install before any built-in material is compiled, including the warmup pass.
-        ShaderChunk.shadowmap_pars_fragment = sunShadowChunk;
-        if (backend.requested === "webgl2") {
-          const recommendedQuality = recommendQuality(gl);
-          const { automaticQuality, quality: current } = useGame.getState();
-          useGame.setState({ recommendedQuality, quality: automaticQuality ? recommendedQuality : current });
-        }
-        // Asking for errors waits for the compiler and freezes the frame.
-        if (backend.effective === "webgl2") gl.debug.checkShaderErrors = import.meta.env.DEV;
-      }}
+      onCreated={(state) => configureCanvas(state, backend)}
     >
       <WorldGraphics />
       <Suspense fallback={null}>

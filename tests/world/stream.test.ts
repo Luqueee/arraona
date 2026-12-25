@@ -8,11 +8,8 @@ interface Message {
   request?: number;
 }
 
-test("streaming unloads a distant cell and builds it again on return", () => {
-  const previousWorker = globalThis.Worker;
-  const previousKnown = useCells.getState().known;
-  const workers: FakeWorker[] = [];
-  class FakeWorker {
+function streamingWorker(workers: StreamingWorker[]) {
+  return class FakeWorker {
     messages: Message[] = [];
     onmessage: ((event: { data: unknown }) => void) | null = null;
     onerror: ((event: { message: string }) => void) | null = null;
@@ -29,8 +26,27 @@ test("streaming unloads a distant cell and builds it again on return", () => {
         this.messages.filter((message) => message.type === "build" && message.id === data.id).at(-1)?.request;
       this.onmessage?.({ data: { ...data, request } });
     }
-  }
-  globalThis.Worker = FakeWorker as unknown as typeof Worker;
+  };
+}
+type StreamingWorker = { messages: Message[]; receive(data: Message): void };
+
+function deliverGround(worker: StreamingWorker) {
+  worker.receive({
+    type: "ground",
+    id: "0_0",
+    heights: {},
+    decks: [],
+    water: [],
+    physics: {},
+    traffic: {},
+  } as Message);
+}
+
+test("streaming unloads a distant cell and builds it again on return", () => {
+  const previousWorker = globalThis.Worker;
+  const previousKnown = useCells.getState().known;
+  const workers: StreamingWorker[] = [];
+  globalThis.Worker = streamingWorker(workers) as unknown as typeof Worker;
   const arrived: string[] = [];
   const left: string[] = [];
   const detach = setStage({
@@ -42,15 +58,7 @@ test("streaming unloads a distant cell and builds it again on return", () => {
     useCells.setState({ known: ["0_0", "3_0"] });
     follow(0, 0, 0, 0);
     expect(workers[0]!.messages[0]).toMatchObject({ type: "build", id: "0_0" });
-    workers[0]!.receive({
-      type: "ground",
-      id: "0_0",
-      heights: {},
-      decks: [],
-      water: [],
-      physics: {},
-      traffic: {},
-    } as Message);
+    deliverGround(workers[0]!);
     workers[0]!.receive({ type: "visuals", id: "0_0", visuals: {} } as Message);
     expect(arrived).toEqual(["0_0"]);
     follow(3000, 0, 0, 0);
@@ -85,11 +93,8 @@ test("streaming unloads a distant cell and builds it again on return", () => {
   }
 });
 
-test("discarded and closed worker responses cannot resurrect a reopened cell", () => {
-  const previousWorker = globalThis.Worker;
-  const previousKnown = useCells.getState().known;
-  const workers: FakeWorker[] = [];
-  class FakeWorker {
+function closingWorker(workers: ClosingWorker[]) {
+  return class FakeWorker {
     messages: Message[] = [];
     onmessage: ((event: { data: unknown }) => void) | null = null;
     onerror: ((event: { message: string }) => void) | null = null;
@@ -103,8 +108,31 @@ test("discarded and closed worker responses cannot resurrect a reopened cell", (
     terminate() {
       this.terminated = true;
     }
-  }
-  globalThis.Worker = FakeWorker as unknown as typeof Worker;
+  };
+}
+type ClosingWorker = {
+  messages: Message[];
+  onmessage: ((event: { data: unknown }) => void) | null;
+  terminated: boolean;
+};
+
+function groundMessage() {
+  return {
+    type: "ground",
+    id: "0_0",
+    heights: {},
+    decks: [],
+    water: [],
+    physics: {},
+    traffic: {},
+  };
+}
+
+test("discarded and closed worker responses cannot resurrect a reopened cell", () => {
+  const previousWorker = globalThis.Worker;
+  const previousKnown = useCells.getState().known;
+  const workers: ClosingWorker[] = [];
+  globalThis.Worker = closingWorker(workers) as unknown as typeof Worker;
   const arrived: string[] = [];
   const detach = setStage({
     arrive: (id) => arrived.push(id),
@@ -125,15 +153,7 @@ test("discarded and closed worker responses cannot resurrect a reopened cell", (
       .filter((message) => message.type === "build" && message.id === "0_0")
       .at(-1)!.request!;
     expect(second).not.toBe(first);
-    const ground = {
-      type: "ground",
-      id: "0_0",
-      heights: {},
-      decks: [],
-      water: [],
-      physics: {},
-      traffic: {},
-    };
+    const ground = groundMessage();
     deliver({ data: { ...ground, request: first } });
     deliver({
       data: { type: "visuals", id: "0_0", request: first, visuals: {} },

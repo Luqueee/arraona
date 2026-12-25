@@ -3,16 +3,15 @@ import { Group, Quaternion, Vector3 } from "three";
 import type { PerspectiveCamera } from "three";
 
 import * as Engine from "@arraona/engine";
-import { cellAt, type Placed, onTrack, profile, runtime, useGame } from "@arraona/shared";
+import { type Placed, onTrack, profile, runtime, useGame } from "@arraona/shared";
 import { onRestoreStreet, Flight, Simulation } from "@arraona/simulation";
 import * as Actors from "~/entities/actors";
 import { room, TrackClient, useRace } from "~/shared/network";
-import { cells, groundHeight, requestCells, useCells, waterLevel, type CellRequest } from "~/shared/world";
+import { cells, groundHeight, useCells, waterLevel, type CellRequest } from "~/shared/world";
 
 import { audioFrame } from "../../audio/audio-frame";
 import { GameAudio } from "../../audio/game-audio";
 import { CityClient } from "../../city";
-import { capture } from "../../frame-capture";
 import { setStreet } from "../../stage";
 import { createTraffic } from "../../traffic/traffic";
 import { Input } from "../input";
@@ -23,8 +22,8 @@ import { playerCar } from "./car";
 import { REFUSALS, START_CELL, openHeight, asMapCell, type Trip } from "./common";
 import { onSignal } from "./events";
 import { onInteraction } from "./feedback";
-import { endFlight } from "./flight";
 import { frame } from "./frame";
+import { installSessionApi } from "./session-api";
 export class Session {
   readonly benchmark = benchmarking ? new BenchmarkRoute() : null;
   readonly online = room && !benchmarking ? new TrackClient() : null;
@@ -113,38 +112,7 @@ export class Session {
     this.flight = new Flight(RAPIER, this.simulation.physics, this.simulation.ground, openHeight, runtime.drone);
     this.simulation.publish(runtime);
 
-    window.__arraona = {
-      ...this.benchmark?.api,
-      capture: profile ? capture : undefined,
-      frame: async (x, z, height, targetX, targetZ, rise) => {
-        const ids = [...new Set([cellAt(x, z), cellAt(targetX, targetZ)])];
-        if (!ids.every(cells.exists)) throw new Error(`Missing map cells for photograph: ${ids}`);
-        const request = requestCells(ids);
-        try {
-          await request.visible;
-          const ground = openHeight(x, z, Infinity);
-          this.photo = (camera) => {
-            camera.position.set(x, ground + height, z);
-            camera.lookAt(targetX, ground + rise, targetZ);
-          };
-        } finally {
-          request.release();
-        }
-      },
-      teleport: async (x, z, heading) => {
-        this.photo = null;
-        const at = this.simulation.ground.clamp(x, z);
-        const request = requestCells([cellAt(at.x, at.z)]);
-        await request.ready;
-        endFlight(this);
-        this.simulation.teleport(x, z, heading);
-        this.simulation.publish(runtime);
-        this.rig.snap(heading);
-        request.release();
-      },
-      state: () => this.snapshot(),
-      input: (partial, seconds) => this.input.play(partial, seconds),
-    };
+    installSessionApi(this);
   }
 
   bindCanvas(canvas: HTMLCanvasElement) {

@@ -96,11 +96,14 @@ instrument(traffic.perception, "observe", "neighbours");
 // The profiler observes the existing contact reporter without changing the simulation API.
 const internals = sim as unknown as { contacts: object };
 instrument(internals.contacts, "report", "contacts");
+function resetTotals() {
+  for (const key of Object.keys(totals)) totals[key] = 0;
+}
 const ticks = 1200;
 let activePeak = 0;
 try {
   for (let i = 0; i < ticks + 240; i++) {
-    if (i === 240) for (const key of Object.keys(totals)) totals[key] = 0;
+    if (i === 240) resetTotals();
     traffic.playerX = sim.vehicle.position.x;
     traffic.playerZ = sim.vehicle.position.z;
     const begin = performance.now();

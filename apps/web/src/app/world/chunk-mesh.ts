@@ -1,19 +1,23 @@
-import {
-  BatchedMesh,
-  Box3,
-  type BufferGeometry,
-  type Camera,
-  Frustum,
-  Material,
-  Matrix4,
-  type DataTexture,
-  type Plane,
-  Sphere,
-  Vector3,
-} from "three";
+import { BatchedMesh, Box3, type BufferGeometry, type Camera, type Material, Sphere, Vector3 } from "three";
 import type { Chunked } from "@arraona/engine";
 import { runtime } from "@arraona/shared";
 import { bindStaticBatch } from "./static-batch";
+import type { MultiDraw } from "./chunk-batch";
+import {
+  frustum,
+  cascade,
+  projection,
+  eye,
+  closest,
+  toSun,
+  swept,
+  order,
+  away,
+  clippingPlanes,
+  outside,
+  containsBox,
+  withinReach,
+} from "./chunk-culling";
 
 /** Longest shadow worth following when deciding which pieces may cast into view, in metres. */
 const SHADOW_REACH = 180;
@@ -32,75 +36,10 @@ export interface ChunkOptions {
   casts?: number;
 }
 
-/** What BatchedMesh keeps for the renderer: one draw call for a list of index ranges. */
-interface MultiDraw {
-  _multiDrawStarts: Int32Array;
-  _multiDrawCounts: Int32Array;
-  _multiDrawCount: number;
-  _visibilityChanged: boolean;
-  _multiDrawBytesPerElement: number;
-  _mergedDrawStarts: Int32Array;
-  _mergedDrawCounts: Int32Array;
-  _mergedDrawInstanceCounts: Int32Array;
-  _mergedDrawCount: number;
-  _matricesTexture: DataTexture;
-  _previousMatricesTexture: DataTexture | null;
-  _indirectTexture: DataTexture;
-}
-
 export interface ChunkHierarchyNode {
   bounds: readonly number[];
   children: readonly number[];
   pieces: readonly number[];
-}
-
-const frustum = new Frustum();
-const cascade = new Frustum();
-const projection = new Matrix4();
-const eye = new Vector3();
-const closest = new Vector3();
-const toSun = new Vector3();
-const swept = new Box3();
-const order: number[] = [];
-const away: number[] = [];
-const clipping = frustum.planes.slice();
-
-/** Test the support corner. Swapping min and max tests the opposite corner for containment. */
-function behind(plane: Plane, min: Vector3, max: Vector3) {
-  const { x, y, z } = plane.normal;
-  return x * (x < 0 ? min.x : max.x) + y * (y < 0 ? min.y : max.y) + z * (z < 0 ? min.z : max.z) + plane.constant < 0;
-}
-
-/** Return -1 for a rejected group. Only planes cutting the group can reject individual pieces. */
-function clippingPlanes({ min, max }: Box3) {
-  let count = 0;
-  for (const plane of frustum.planes) {
-    if (behind(plane, min, max)) return -1;
-    if (behind(plane, max, min)) clipping[count++] = plane;
-  }
-  return count;
-}
-
-function outside({ min, max }: Box3, count: number) {
-  for (let i = 0; i < count; i++) {
-    if (behind(clipping[i]!, min, max)) return true;
-  }
-  return false;
-}
-
-/** Test the corner furthest outside each plane, not just the one nearest the interior. */
-function containsBox(volume: Frustum, { min, max }: Box3): boolean {
-  for (const plane of volume.planes) {
-    if (behind(plane, max, min)) return false;
-  }
-  return true;
-}
-
-function withinReach({ min, max }: Box3, limitSq: number): boolean {
-  const x = Math.max(Math.abs(min.x - eye.x), Math.abs(max.x - eye.x));
-  const y = Math.max(Math.abs(min.y - eye.y), Math.abs(max.y - eye.y));
-  const z = Math.max(Math.abs(min.z - eye.z), Math.abs(max.z - eye.z));
-  return x * x + y * y + z * z < limitSq;
 }
 
 /**
@@ -242,11 +181,7 @@ export class ChunkMesh extends BatchedMesh {
     const distanceSq = chunkSettings.shadowDistance ** 2;
     const bounds = this.boundingBox!;
     // Each swept shadow contains its caster. A fully visible group needs no per-piece tests.
-    const allVisible =
-      this.boxes.length >= 8 &&
-      withinReach(bounds, Math.min(this.castsSq, distanceSq)) &&
-      containsBox(frustum, bounds) &&
-      containsBox(cascade, bounds);
+    const allVisible = this.shadowFullyVisible(bounds, distanceSq);
     if (!allVisible) {
       toSun.setFromMatrixColumn(shadowCamera.matrixWorld, 2).normalize();
       // The union is at least as tall as every piece, so its swept box encloses all their shadows.
@@ -261,6 +196,15 @@ export class ChunkMesh extends BatchedMesh {
       if (!allVisible && !this.shades(this.boxes[i]!, distanceSq)) continue;
       this.append(target, i);
     }
+  }
+
+  private shadowFullyVisible(bounds: Box3, distanceSq: number) {
+    return (
+      this.boxes.length >= 8 &&
+      withinReach(bounds, Math.min(this.castsSq, distanceSq)) &&
+      containsBox(frustum, bounds) &&
+      containsBox(cascade, bounds)
+    );
   }
 
   private draw() {

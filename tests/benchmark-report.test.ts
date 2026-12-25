@@ -86,6 +86,9 @@ describe("benchmark comparison", () => {
       expect(result.differences.some((difference) => difference.field === field)).toBe(true);
     }
   });
+});
+
+describe("benchmark comparison", () => {
   test("excludes incomplete captures and requires explicit mode override", () => {
     const candidate = report([10]);
     candidate.runs[0]!.capture.complete = false;
