@@ -99,7 +99,8 @@ function createGrade(renderer: WebGPURenderer, passes: ReturnType<typeof createP
   const light = bloom(stabilized, 0.35, 0.4, 1.4);
   light.smoothWidth.value = 0.4;
   const visibility = ambient?.factor ?? occlusion?.getTextureNode().r;
-  const factor = visibility ? mix(1, visibility, smoothstep(0.6, 2, distance)) : float(1);
+  // As the WebGL near fade: at arm's length the radius takes the whole cabin for a closed corner.
+  const factor = visibility ? mix(1, visibility, smoothstep(1.2, 2.4, distance)) : float(1);
   const hdr = stabilized.rgb.mul(factor).add(light.rgb);
   const night = uniform(0);
   const exposure = uniform(renderer.toneMappingExposure);

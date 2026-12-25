@@ -97,6 +97,7 @@ function MountedCar({ state, carId, mod, remote = false, driver, cabin }: Driven
   useFrame(({ camera }, dt) => rig.update(state, hits, dt, camera));
   useFrame(({ camera, gl, scene }, dt) => {
     const reversing = state.gear < 0 && runtime.mode === "car" && useGame.getState().phase === "playing";
+    if (rig.rear) rig.rear.warming = useGame.getState().phase === "loading";
     rig.rear?.setReverse(reversing);
     rig.rear?.update(gl, scene, camera.position, dt);
   }, 0.75);

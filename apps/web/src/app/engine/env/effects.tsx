@@ -10,10 +10,10 @@ import {
   ToneMappingMode,
   VignetteEffect,
 } from "postprocessing";
-import { useEffect, useMemo } from "react";
-import { type Camera, DepthTexture, FloatType, HalfFloatType, Uniform } from "three";
+import { useEffect, useState } from "react";
+import { type Camera, DepthTexture, FloatType, HalfFloatType, type Scene, Uniform, type WebGLRenderer } from "three";
 import { session } from "../frame-capture";
-import { onTrack, profile, record, useGame } from "@arraona/shared";
+import { onTrack, profile, type Quality, record, useGame } from "@arraona/shared";
 import { urbanNight } from "./night";
 import { LampBloom } from "./lamp-bloom";
 import { WebGpuEffects } from "./webgpu-effects";
@@ -128,49 +128,70 @@ function colorPass(camera: Camera) {
   );
 }
 
-function CompositeRender() {
+function occlusionPass(scene: Scene, camera: Camera, quality: Quality) {
+  const { ao } = QUALITY[quality];
+  if (ao === "off") return null;
+  const pass = new NearFadeAO(scene, camera);
+  pass.configuration.gammaCorrection = false;
+  pass.configuration.aoRadius = 1.6;
+  pass.configuration.distanceFalloff = 0.6;
+  pass.configuration.intensity = 2.6;
+  pass.configuration.halfRes = ao === "half";
+  // At full resolution, sample the resolved scene depth directly. This avoids
+  // building the mip atlas and selecting a level for every occlusion tap.
+  if (ao === "full") pass.configuration.depthMips = false;
+  // Keep all 16 occlusion samples; reduce only the two half-resolution blur kernels.
+  if (quality === "medium") pass.configuration.denoiseSamples = 4;
+  // Otherwise it searches the whole scene and draws everything transparent a second time, every frame.
+  pass.autoDetectTransparency = false;
+  pass.configuration.transparencyAware = false;
+  return pass;
+}
+
+function createComposer(gl: WebGLRenderer, scene: Scene, camera: Camera, quality: Quality) {
+  const { msaa } = QUALITY[quality];
+  const composer = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: msaa });
+  composer.addPass(new RenderPass(scene, camera));
+  configureTargets(composer, occlusionPass(scene, camera, quality));
+  composer.addPass(colorPass(camera));
+  if (msaa === 0) composer.addPass(new EffectPass(camera, new SMAAEffect()));
+  return composer;
+}
+
+/**
+ * The composer is created and disposed by the same effect: disposing removes its passes, so an instance must not
+ * survive its cleanup (StrictMode runs effects twice in development).
+ */
+function useComposer() {
   const gl = useThree((s) => s.gl);
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const dpr = useThree((s) => s.viewport.dpr);
+  const invalidate = useThree((s) => s.invalidate);
   const quality = useGame((s) => s.quality);
+  const [composer, setComposer] = useState<EffectComposer | null>(null);
 
-  const composer = useMemo(() => {
-    const { msaa, ao } = QUALITY[quality];
-    const result = new EffectComposer(gl, { frameBufferType: HalfFloatType, multisampling: msaa });
-    result.addPass(new RenderPass(scene, camera));
-    const pass = ao === "off" ? null : new NearFadeAO(scene, camera);
-    if (pass) {
-      pass.configuration.gammaCorrection = false;
-      pass.configuration.aoRadius = 1.6;
-      pass.configuration.distanceFalloff = 0.6;
-      pass.configuration.intensity = 2.6;
-      pass.configuration.halfRes = ao === "half";
-      // At full resolution, sample the resolved scene depth directly. This avoids
-      // building the mip atlas and selecting a level for every occlusion tap.
-      if (ao === "full") pass.configuration.depthMips = false;
-      // Keep all 16 occlusion samples; reduce only the two half-resolution blur kernels.
-      if (quality === "medium") pass.configuration.denoiseSamples = 4;
-      // Otherwise it searches the whole scene and draws everything transparent a second time, every frame.
-      pass.autoDetectTransparency = false;
-      pass.configuration.transparencyAware = false;
-    }
-    configureTargets(result, pass);
-    result.addPass(colorPass(camera));
-    if (msaa === 0) result.addPass(new EffectPass(camera, new SMAAEffect()));
-    return result;
-  }, [gl, scene, camera, quality]);
-
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    const created = createComposer(gl, scene, camera, quality);
+    setComposer(created);
+    return () => {
       session?.abort("Renderer disposed");
-      composer.dispose();
-    },
-    [composer],
-  );
-  useEffect(() => composer.setSize(size.width, size.height), [composer, size, dpr]);
+      created.dispose();
+    };
+  }, [gl, scene, camera, quality]);
+  useEffect(() => {
+    composer?.setSize(size.width, size.height);
+    invalidate();
+  }, [composer, size, dpr, invalidate]);
+  return composer;
+}
+
+function CompositeRender() {
+  const gl = useThree((s) => s.gl);
+  const composer = useComposer();
   useFrame((_, delta) => {
+    if (!composer) return;
     if (!profile) {
       composer.render(delta);
       return;

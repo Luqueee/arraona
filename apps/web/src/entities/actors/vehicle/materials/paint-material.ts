@@ -22,7 +22,7 @@ if ( aPart.y > 0.5 ) transformed = mix( transformed, ( control * vec4( transform
 type Shader = Parameters<MeshStandardMaterial["onBeforeCompile"]>[0];
 
 /** Light that reaches a point the sky does not, bounced off everything around it. */
-const BOUNCE = 0.6;
+export const BOUNCE = 0.6;
 
 /** Lift the environment on baked paint without brightening direct sunlight or exposed metal. */
 const STREET = `vec3 mirrored = inverseTransformDirection( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix );

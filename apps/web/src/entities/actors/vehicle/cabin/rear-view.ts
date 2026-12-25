@@ -47,12 +47,30 @@ export function mapMirrors(geometry: BufferGeometry, slot: number) {
   }
 }
 
+/**
+ * Keeps the car out of its own mirrors. Its lamps stay in the scene: hiding them changes the light count,
+ * which recompiles every material and then swaps programs on each mirror refresh.
+ */
+function hideBodywork(car: Object3D, hidden: Object3D[]) {
+  for (const child of car.children) {
+    if (!child.visible || "isLight" in child) continue;
+    child.visible = false;
+    hidden.push(child);
+  }
+}
+
 export class RearView {
   readonly image: { value: Texture | null } = { value: null };
   readonly seated = { value: false };
   readonly reverse = { value: false };
+  /**
+   * Draws the mirrors before anyone sits in the car. Their target has its own format, so WebGPU needs a pipeline per
+   * material for it; creating them on the first seated frame freezes it.
+   */
+  warming = false;
   private monitor?: ParkingMonitor;
   private readonly at = new Vector3();
+  private readonly hidden: Object3D[] = [];
   private readonly camera = new PerspectiveCamera(38, ASPECT, 0.1, 240);
   private target?: WebGLRenderTarget;
   private elapsed = 0;
@@ -93,7 +111,7 @@ export class RearView {
     const reversing = this.reverse.value;
     this.seated.value =
       this.mirrors && this.at.fromArray(eye).applyMatrix4(car.matrix).distanceToSquared(position) < 0.08 ** 2;
-    if (!this.seated.value && !reversing) {
+    if (!this.wanted(reversing)) {
       this.image.value = null;
       return;
     }
@@ -108,9 +126,8 @@ export class RearView {
     const previous = gl.getRenderTarget();
     const shadows = gl.shadowMap.autoUpdate;
     const shadowsNeedUpdate = gl.shadowMap.needsUpdate;
-    const visible = car.visible;
     try {
-      car.visible = false;
+      hideBodywork(car, this.hidden);
       this.image.value = null;
       // Leave pending shadow updates for the main render, where the car is visible.
       gl.shadowMap.autoUpdate = false;
@@ -123,8 +140,14 @@ export class RearView {
       gl.setRenderTarget(previous);
       gl.shadowMap.autoUpdate = shadows;
       gl.shadowMap.needsUpdate = shadowsNeedUpdate;
-      car.visible = visible;
+      for (const child of this.hidden) child.visible = true;
+      this.hidden.length = 0;
     }
+  }
+
+  /** Whether anyone will see the feed, or it has to be drawn ahead of time. */
+  private wanted(reversing: boolean) {
+    return this.seated.value || reversing || (this.warming && this.mirrors);
   }
 
   /** Release render targets and reset the exposed rear-view state. */

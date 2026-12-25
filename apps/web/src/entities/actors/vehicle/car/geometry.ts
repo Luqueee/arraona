@@ -13,6 +13,7 @@ import {
 } from "three";
 
 import type { Stuff } from "@arraona/engine";
+import { runtime } from "@arraona/shared";
 
 import { PAGE, PAGE_HEIGHT, PAGE_WIDTH, mapMirrors } from "../cabin";
 import { CONTROLS, type Palette, PANES, trimName, UNDER } from "../materials";
@@ -109,12 +110,21 @@ export function merge(list: Piece[], palette: Palette | null) {
   geometry.setAttribute("position", new BufferAttribute(position, 3));
   geometry.setAttribute("normal", new BufferAttribute(normal, 3));
   geometry.setAttribute("uv", new BufferAttribute(uvs, 2));
-  geometry.setAttribute("aSky", new BufferAttribute(sky, 1, true));
+  geometry.setAttribute("aSky", skyAttribute(sky));
   geometry.setAttribute("aPart", new BufferAttribute(part, 4));
   geometry.setIndex(new BufferAttribute(index, 1));
   const mirror = palette?.names.indexOf("mirror") ?? -1;
   if (mirror >= 0 && list.some(({ mesh }) => trimName(mesh.material.name) === "mirror")) mapMirrors(geometry, mirror);
   return geometry;
+}
+
+/** The share of sky each vertex sees. WebGPU has no single-byte vertex format. */
+function skyAttribute(sky: Uint8Array) {
+  if (!runtime.webgpu) return new BufferAttribute(sky, 1, true);
+  return new BufferAttribute(
+    Float32Array.from(sky, (value) => value / 255),
+    1,
+  );
 }
 
 /** Map model part names to the damage material used by the engine. */

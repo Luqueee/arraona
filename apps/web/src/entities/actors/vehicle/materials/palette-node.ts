@@ -11,6 +11,7 @@ import {
   mix,
   normalLocal,
   normalView,
+  normalViewGeometry,
   output,
   positionLocal,
   select,
@@ -25,9 +26,11 @@ import {
   vec4,
   positionViewDirection,
 } from "three/tsl";
-import { MeshStandardNodeMaterial } from "three/webgpu";
+import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
 
 import type { RearView } from "../cabin";
+import { cabinDetail, skyShelter } from "./cabin-detail-node";
+import { BOUNCE } from "./paint-material";
 
 interface PaletteNodes {
   tint: { value: Vector4[] };
@@ -75,7 +78,12 @@ export function solidPalette(
   });
   const bare = smoothstep(0.62, 0.8, hurt.x.mul(0.66));
   color = select(finish.z.equal(0), mix(color, vec3(0.16), bare.mul(0.8)), color);
+  const detail = cabinDetail(finish.y);
+  color = color.mul(detail.color);
   material.colorNode = color;
+  material.roughnessNode = detail.roughness(tint.w);
+  if (!normalMap) material.normalNode = detail.normal((material.normalNode ?? normalViewGeometry) as Node<"vec3">);
+  material.aoNode = skyShelter(finish.z, BOUNCE);
   material.metalnessNode = finish.x;
   applySolidEmission(palette, material, { part, hurt, finish, glow, color, pageColor });
   applyRearView(material, finish, rear);
@@ -129,7 +137,8 @@ function applyRearView(
   if (rear) {
     const seated = uniform(false).onRenderUpdate(() => rear.seated.value);
     const reverse = uniform(false).onRenderUpdate(() => rear.reverse.value);
-    const rearUv = vec2(uv().x, select(reverse, uv().y.mul(0.5).add(0.5), uv().y));
+    // A WebGPU render target keeps its top row first, the other way up from the one these UVs were made for.
+    const rearUv = vec2(uv().x, select(reverse, uv().y.mul(0.5).add(0.5), uv().y).oneMinus());
     const empty = new Texture();
     material.addEventListener("dispose", () => empty.dispose());
     const feed = texture(rear.image.value ?? empty, rearUv).onRenderUpdate(() => rear.image.value ?? empty);
