@@ -13,9 +13,9 @@ import cabinUrl from "../../../../../../../assets/vehicles/interiors/rx7_cabin.g
 import { CharacterVisual, Driver } from "../../character/character-visual";
 import { cockpits, fitControls } from "../cabin";
 import { Kn5Loader } from "../kn5/loader";
+import { ModBoundary } from "../mod-boundary";
 import { useMods } from "../mods";
 import { MODELS, resolveFittings, type CarFittings, usePlayerFittings } from "./fittings";
-import { ModBoundary } from "./mod-boundary";
 import { CarRig } from "./rig";
 
 interface DrivenCarProps {

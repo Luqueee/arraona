@@ -1,12 +1,8 @@
 import {
-  Box3,
   BufferGeometry,
   type Camera,
   CanvasTexture,
-  Color,
   DoubleSide,
-  DynamicDrawUsage,
-  Euler,
   Group,
   InstancedMesh,
   type Material,
@@ -19,33 +15,21 @@ import {
   type Object3D,
   Quaternion,
   type SpotLight,
-  type Texture,
   Vector3,
 } from "three";
 
 import * as Engine from "@arraona/engine";
 import { type CarSize, type CarState } from "@arraona/shared";
 import { drawRadioScreen } from "~/shared/radio";
-import { groundHeight } from "~/shared/world";
 
-import {
-  dashboardPage,
-  DIAL_START,
-  MAX_BOOST,
-  PAGE,
-  type BonnetPose,
-  bonnetPose,
-  bonnetRange,
-  cabinTrim,
-  cockpits,
-  RearView,
-} from "../cabin";
-import { flakeTexture, createPaint, NEEDLES, BACKLIGHT, LIT_INK, PANE_ORDER, Palette } from "../materials";
-import { addControls, dialSweeps, type Popup } from "./controls";
+import { dashboardPage, DIAL_START, MAX_BOOST, PAGE, type BonnetPose, cockpits, RearView } from "../cabin";
+import { flakeTexture, createPaint, type Palette } from "../materials";
+import { Wheels } from "../running-gear";
+import { createPivots, prepareModel, buildCockpit, createBodywork } from "./assembly";
+import { dialSweeps, type Popup } from "./controls";
 import { leverTurn, type CarFittings, AXIS_X, AXIS_Z } from "./fittings";
-import { type Piece, pieces, merge, stuffOf, configureWheelMaterial, distantGeometry } from "./geometry";
-import { headlights, lightBeam, opticalNight } from "./headlights";
-import { runningGearShadow, wheelShell } from "./wheel-shell";
+import { configureWheelMaterial } from "./geometry";
+import { headlights, updateLights } from "./headlights";
 
 /** One driven car. Everything rigid is merged by the way it is drawn; only what turns has a mesh of its own. */
 export class CarRig {
@@ -58,102 +42,42 @@ export class CarRig {
   private readonly distant?: { body: Group; wheel: BufferGeometry; nearWheel: BufferGeometry };
   private readonly flakes = flakeTexture();
   private readonly page: CanvasTexture;
-  private readonly palette = new Palette();
-  private readonly paneTable = new Palette();
+  private readonly palette: Palette;
   private readonly popups: Popup[];
   private opening = 0;
   private readonly dialSweeps: number[];
   readonly rear?: RearView;
   private readonly materials: Material[] = [];
   private readonly geometries: BufferGeometry[] = [];
-  private readonly wheels: InstancedMesh;
-  /** Left, then right; a model may have none. */
-  private readonly calipers: InstancedMesh[][];
-  /** FL, FR, RL, RR. */
-  private readonly hubs: Vector3[];
+  private readonly wheels: Wheels;
   private readonly steering: Pivot[];
   /** In the order of NEEDLES; each list is empty when the dashboard lacks that dial. */
   private readonly needles: Pivot[][];
   private readonly turn = new Quaternion();
-  private readonly euler = new Euler(0, 0, 0, "YXZ");
   private readonly at = new Vector3();
-  private readonly stretch = new Vector3(1, 1, 1);
   private readonly matrix = new Matrix4();
   private readonly before = new Vector3();
   private readonly velocity = new Vector3();
-  private readonly beams: SpotLight[];
+  private readonly lights: { palette: Palette; beams: SpotLight[]; bodywork: Engine.Bodywork };
   private readonly paint: MeshPhysicalMaterial;
   private painted = "";
 
-  /** Fit rolling parts to the wheel radius, adding a shell for baked wheels. */
-  private rollingGeometry(node: Object3D, wheelNode: Object3D, size: CarSize, bakedWheel: boolean) {
-    const parts = pieces([node], node);
-    const bounds = new Box3();
-    const box = new Box3();
-    for (const { mesh, matrix } of parts) {
-      const geometry = mesh.geometry;
-      if (!geometry.boundingBox) geometry.computeBoundingBox();
-      bounds.union(box.copy(geometry.boundingBox!).applyMatrix4(matrix));
+  /** Keep the distant shell hidden until camera distance crosses the LOD threshold. */
+  private mountDistant(
+    { lod, wheel }: ReturnType<typeof prepareModel>,
+    solid: MeshStandardMaterial,
+    add: (mesh: Mesh, receives: boolean, parent: Group) => Mesh,
+  ) {
+    if (lod) {
+      const group = new Group();
+      group.visible = false;
+      this.root.add(group);
+      add(new Mesh(lod.paint, this.paint), true, group);
+      add(new Mesh(lod.trim, solid), true, group);
+      this.geometries.push(lod.wheel);
+      return { body: group, wheel: lod.wheel, nearWheel: wheel.geometry };
     }
-    const fit = Engine.wheelFit(bounds, size.wheelRadius);
-    for (const part of parts) part.matrix.premultiply(fit);
-    if (bakedWheel) parts.push(...pieces(wheelShell(size, node === wheelNode ? 48 : 20)));
-    return merge(parts, this.palette);
   }
-
-  /** Fit the donor cabin and prepare its seated-only geometry. */
-  private buildCockpit({
-    cabin,
-    cockpit,
-    fittings,
-    fixed,
-    palette,
-    solid,
-    skin,
-    trim,
-    windows,
-    add,
-  }: {
-    cabin: Object3D;
-    cockpit: NonNullable<(typeof cockpits)[string]>;
-    fittings: CarFittings;
-    fixed: Piece[];
-    palette: Palette;
-    solid: MeshStandardMaterial;
-    skin: Mesh;
-    trim: Mesh;
-    windows: Mesh;
-    add: (mesh: Mesh) => Mesh;
-  }) {
-    // Exterior meshes contain window blanks and cut-away doors. The uncut cabin is
-    // drawn only from the seat, so its lining cannot protrude through the bodywork.
-    cabin.updateMatrixWorld(true);
-    const interior = pieces([cabin.getObjectByName("interior")!]).filter(
-      ({ mesh }) => !cockpit.open || mesh.material.name !== "headliner",
-    );
-    const wheel = cabin.getObjectByName("steering_wheel")!.position;
-    const [x, y, z] = fittings.seat.wheel;
-    const width = cockpit.narrow ?? 1;
-    const fit = new Matrix4().makeScale(width, 1, 1).setPosition(x - wheel.x * width, y - wheel.y, z - wheel.z);
-    for (const part of interior) part.matrix.premultiply(fit);
-    interior.push(...pieces([cabinTrim(cockpit, z, y)]));
-    for (const part of fixed) if (part.control !== undefined) interior.push(part);
-    const inside = add(new Mesh(merge(interior, palette), solid));
-    inside.visible = false;
-    for (const [name, color] of [
-      ["headliner", 0x37383c],
-      ["accent", cockpit.accent],
-    ] as const) {
-      const tint = palette.tint.value[palette.names.indexOf(name)];
-      if (tint) {
-        const { r, g, b } = new Color(color);
-        tint.set(r, g, b, tint.w);
-      }
-    }
-    const nose = [skin, trim].map((mesh) => ({ mesh, count: bonnetRange(mesh.geometry, cockpit) }));
-    return { cabin: inside, glass: windows, nose, pose: bonnetPose(cockpit, z, y) };
-  }
-
   /** Build the model once; frame updates reuse its meshes, pivots and materials. */
   constructor(
     source: Object3D,
@@ -165,54 +89,17 @@ export class CarRig {
     cockpit?: (typeof cockpits)[string],
   ) {
     this.page = dashboardPage(fittings);
-    const find = (name: string) => {
-      const node = source.getObjectByName(name);
-      if (!node) throw new Error(`${model} has no node ${name}`);
-      return node;
-    };
-    const { palette, paneTable } = this;
-    // Mods may come without some parts, or with several in one node.
-    const present = (names: string[]) =>
-      names.map((name) => source.getObjectByName(name)).filter((node) => node !== undefined);
-    const fixed = pieces(present(["body", "interior", "light_head", "light_tail", "light_brake", "light_reverse"]));
-    this.popups = addControls(source, fixed);
+    const parts = prepareModel(source, model, size);
+    const { palette, paneTable, wheel, lod } = parts;
+    this.palette = palette;
+    this.popups = parts.popups;
     this.dialSweeps = dialSweeps(source);
-    const isPaint = ({ mesh }: Piece) => mesh.material.name === "paint";
-    const glass = pieces([find("glass")]);
-    const rank = ({ mesh }: Piece) => PANE_ORDER.indexOf(mesh.material.name);
-    glass.sort((a, b) => rank(a) - rank(b));
-
-    const painted = fixed.filter(isPaint);
-    const body = merge(painted, null);
-    const rest = merge(
-      fixed.filter((piece) => !isPaint(piece)),
-      palette,
-    );
-    const panes = merge(glass, paneTable);
-    const moving = (node: Object3D) => ({ node, geometry: merge(pieces([node], node), palette) });
-    const steering = present(["steering_wheel"]).map(moving);
-    const needles = NEEDLES.map((name) => present([name]).map(moving));
-    const wheelNode = find("wheel_FR");
-    const bakedWheel = wheelNode instanceof Mesh && wheelNode.material.name === "Sports wheel.002_Baked";
-    const rollingGeometry = (node: Object3D) => this.rollingGeometry(node, wheelNode, size, bakedWheel);
-    const wheel = { node: wheelNode, geometry: rollingGeometry(wheelNode) };
-    const calipers = ["caliper_FL", "caliper_FR"].map((name) => present([name]).map(moving));
-    const shadow = [find("shadow")];
-    if (bakedWheel) shadow.push(...runningGearShadow(size));
-    const caster = merge(pieces(shadow), null);
-    const lod = distantGeometry(source, palette, rollingGeometry);
-
-    // The tables are complete, so the shaders can be sized to them.
-    let tread: Texture | null = null;
-    wheel.node.traverse((node) => {
-      if (node instanceof Mesh) tread ??= (node.material as MeshStandardMaterial).normalMap;
-    });
-    this.paint = createPaint(this.flakes, palette.moves, model, painted);
+    this.paint = createPaint(this.flakes, palette.moves, model, parts.painted);
     const mirrors = palette.names.includes("mirror") || !!cabin;
     if (!remote) this.rear = new RearView(this.root, size, fittings.eye, mirrors);
     const solid = palette.solid(this.page, null, mirrors ? this.rear : undefined);
-    const rolling = palette.solid(this.page, tread);
-    configureWheelMaterial(rolling, bakedWheel, wheel.geometry, lod?.wheel);
+    const rolling = palette.solid(this.page, parts.tread);
+    configureWheelMaterial(rolling, parts.bakedWheel, wheel.geometry, lod?.wheel);
     const clear = paneTable.panes(this.rear);
     // Only the shadow maps ever see it.
     const unseen = new MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: DoubleSide });
@@ -225,78 +112,40 @@ export class CarRig {
       parent.add(mesh);
       return mesh;
     };
-    if (lod) {
-      const group = new Group();
-      group.visible = false;
-      this.root.add(group);
-      add(new Mesh(lod.paint, this.paint), true, group);
-      add(new Mesh(lod.trim, solid), true, group);
-      this.geometries.push(lod.wheel);
-      this.distant = { body: group, wheel: lod.wheel, nearWheel: wheel.geometry };
-    }
-    const skin = add(new Mesh(body, this.paint));
-    const trim = add(new Mesh(rest, solid));
-    const windows = add(new Mesh(panes, clear), false);
+    this.distant = this.mountDistant(parts, solid, add);
+    const skin = add(new Mesh(parts.body, this.paint));
+    const trim = add(new Mesh(parts.rest, solid));
+    const windows = add(new Mesh(parts.panes, clear), false);
     if (cabin && cockpit)
-      this.cockpit = this.buildCockpit({ cabin, cockpit, fittings, fixed, palette, solid, skin, trim, windows, add });
-    add(new Mesh(caster, unseen), false, this.root).castShadow = true;
-    this.scene.add(this.root);
-    const pose = ({ node, geometry }: { node: Object3D; geometry: BufferGeometry }) => {
-      const mesh = add(new Mesh(geometry, solid));
-      mesh.position.copy(node.position);
-      mesh.quaternion.copy(node.quaternion);
-      return mesh;
-    };
-    const pivot = (parts: { node: Object3D; geometry: BufferGeometry }[]): Pivot[] =>
-      parts.map((part) => {
-        const mesh = pose(part);
-        return { mesh, rest: mesh.quaternion.clone() };
+      this.cockpit = buildCockpit({
+        cabin,
+        cockpit,
+        fittings,
+        fixed: parts.fixed,
+        palette,
+        solid,
+        skin,
+        trim,
+        windows,
+        add,
       });
-    this.steering = pivot(steering);
-    this.needles = needles.map(pivot);
+    add(new Mesh(parts.caster, unseen), false, this.root).castShadow = true;
+    this.scene.add(this.root);
+    const pivot = createPivots(add, solid);
+    this.steering = pivot(parts.steering);
+    this.needles = parts.needles.map(pivot);
 
-    this.hubs = ["FL", "FR", "RL", "RR"].map((corner) => find(`wheel_${corner}`).position.clone());
-    this.wheels = add(new InstancedMesh(wheel.geometry, rolling, 4), true, this.root);
-    this.calipers = calipers.map((side) => side.map(({ geometry }) => add(new InstancedMesh(geometry, solid, 2))));
-    for (const mesh of [this.wheels, ...this.calipers.flat()]) {
-      mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-      // Its bounds are taken before the wheels are in place.
-      mesh.frustumCulled = false;
-    }
-
-    const named = ({ names }: Palette, geometry: BufferGeometry) => {
-      const { array } = geometry.attributes.aPart!;
-      return (vertex: number) => stuffOf(names[array[vertex * 4]!]!);
-    };
-    const layers: (Engine.Layer & { material: Material })[] = [
-      { geometry: body, stuffOf: () => "skin", material: this.paint },
-      { geometry: rest, stuffOf: named(palette, rest), material: solid },
-      { geometry: panes, stuffOf: named(paneTable, panes), material: clear },
-      { geometry: caster, stuffOf: null, material: unseen },
-    ];
-    const [, eyeY, eyeZ] = fittings.eye;
-    const half = size.width / 2 - 0.27;
-    const keep = {
-      wheels: this.hubs,
-      wheelRadius: size.wheelRadius,
-      halfWheel: size.wheelWidth / 2,
-      cabin: { min: [-half, 0.2, eyeZ - 1.04], max: [half, eyeY + 0.12, eyeZ + 0.95] },
-    } as const;
-    this.bodywork = new Engine.Bodywork(
-      layers.map(({ geometry }) => geometry),
-      Engine.drawBlueprint(layers, keep, size.width, size.length),
-      groundHeight,
-      (geometry, layer) => {
-        const mesh = new Mesh(geometry, layers[layer]!.material);
-        mesh.castShadow = mesh.receiveShadow = true;
-        mesh.frustumCulled = false;
-        this.geometries.push(geometry);
-        return mesh;
-      },
+    this.wheels = new Wheels(
+      add(new InstancedMesh(wheel.geometry, rolling, 4), true, this.root),
+      parts.calipers.map((side) => side.map(({ geometry }) => add(new InstancedMesh(geometry, solid, 2)))),
+      parts.hubs,
+      fittings.rearTyre,
     );
+
+    this.bodywork = createBodywork(parts, { paint: this.paint, solid, clear, unseen }, fittings, this.geometries);
     this.scene.add(this.bodywork.fallen);
 
-    this.beams = headlights(this.root, fittings.lamp);
+    this.lights = { palette, beams: headlights(this.root, fittings.lamp), bodywork: this.bodywork };
   }
 
   /** Paints the station again; call it whenever that changes. */
@@ -339,7 +188,6 @@ export class CarRig {
     if (cabin.visible === seated) return;
     cabin.visible = seated;
     glass.visible = this.wheels.visible = !seated;
-    for (const side of this.calipers) for (const mesh of side) mesh.visible = !seated;
     for (const { mesh, count } of nose) {
       if (seated) mesh.position.copy(pose.position);
       else mesh.position.set(0, 0, 0);
@@ -379,19 +227,8 @@ export class CarRig {
       if (far !== lod.body.visible) {
         this.detail.visible = !far;
         lod.body.visible = far;
-        this.wheels.geometry = far ? lod.wheel : lod.nearWheel;
+        this.wheels.mesh.geometry = far ? lod.wheel : lod.nearWheel;
       }
-    }
-  }
-
-  /** Update beam intensity without changing the number of scene lights. */
-  private updateBeams(lit: boolean) {
-    const { bodywork } = this;
-    // Dimmed to zero rather than hidden: changing the light count would recompile every material.
-    for (let i = 0; i < 2; i++) {
-      const side = i === 0 ? -1 : 1;
-      const out = lit && bodywork.damaged && bodywork.dark((x, z) => z < 0 && x * side > 0.2);
-      lightBeam(this.beams[i]!, lit && !out);
     }
   }
 
@@ -403,13 +240,7 @@ export class CarRig {
     }
   }
 
-  /** Adjust instrument illumination for the current headlight state. */
-  private updateInstrumentLights(lit: boolean) {
-    for (const name of LIT_INK) this.palette.light(name, lit ? 0.9 : 0.35);
-    this.palette.light("needle", lit ? 1 : 0.5);
-    this.palette.backlight.value = lit ? BACKLIGHT : 0;
-  }
-
+  /** Advance retractable lamp pivots and return lens emission for this frame. */
   private beamIntensity(lit: boolean, dt: number) {
     if (!this.popups.length) return lit ? 18 : 0;
     if (this.opening !== Number(lit)) {
@@ -423,23 +254,9 @@ export class CarRig {
     return lit ? 6 * this.opening : 0;
   }
 
-  /** Synchronize lamp emission and beams with the vehicle state. */
-  private updateLights(state: CarState, dt: number) {
-    const { palette } = this;
-    const lit = state.headlights;
-    palette.optics.value = lit ? opticalNight() : state.brake > 0.02 ? -opticalNight() : 0;
-    palette.light("lamp_head", lit ? 5 : 1.2);
-    palette.light("lamp_beam", this.beamIntensity(lit, dt));
-    palette.light("lamp_tail", lit ? 1.4 : 0.1);
-    palette.light("lamp_brake", state.brake > 0.02 ? 3.5 : lit ? 0.4 : 0);
-    palette.light("lamp_reverse", state.gear < 0 ? 4 : 0);
-    this.updateInstrumentLights(lit);
-    this.updateBeams(lit);
-  }
-
   /** @param hits what the car has run into since the last frame. */
   update(state: CarState, hits: Engine.HitLog, dt: number, camera: Camera) {
-    const { fittings, euler, turn, at, stretch, matrix, root, bodywork, before, velocity } = this;
+    const { fittings, matrix, root, bodywork, before, velocity } = this;
     velocity.copy(before);
     before.fromArray(state.position);
     velocity.sub(before).divideScalar(-Math.max(dt, 0.001));
@@ -453,28 +270,7 @@ export class CarRig {
     hits.drain((note) => bodywork.knock(Engine.inCarFrame(note, matrix)));
     bodywork.update(dt, root.matrix, velocity);
     this.updateLod(camera);
-    for (let i = 0; i < 4; i++) {
-      const { drop, spin, steer } = state.wheels[i]!;
-      const left = i % 2 === 0;
-      const hub = this.hubs[i]!;
-      at.set(hub.x, hub.y - drop, hub.z);
-      stretch.set(1, 1, 1);
-      matrix.compose(at, turn.setFromEuler(euler.set(0, steer, 0)), stretch);
-      for (const mesh of this.calipers[left ? 0 : 1]!) mesh.setMatrixAt(i >> 1, matrix);
-      if (i > 1) stretch.x = fittings.rearTyre;
-      // The model faces -z, so rolling forward turns about -x. A left wheel is a right one turned half way round.
-      const roll = spin % (Math.PI * 2);
-      this.wheels.setMatrixAt(
-        i,
-        matrix.compose(
-          at,
-          turn.setFromEuler(euler.set(left ? roll : -roll, left ? steer + Math.PI : steer, 0)),
-          stretch,
-        ),
-      );
-    }
-    this.wheels.instanceMatrix.needsUpdate = true;
-    for (const side of this.calipers) for (const mesh of side) mesh.instanceMatrix.needsUpdate = true;
+    this.wheels.update(state);
     this.spin(this.steering, state.wheels[0]!.steer * fittings.seat.ratio);
     this.point(0, (Math.abs(state.speed) * 3.6) / fittings.maxKmh);
     this.point(1, state.rpm / fittings.maxRpm);
@@ -482,7 +278,7 @@ export class CarRig {
     this.updateControls(state);
 
     this.updatePaint(state.paint);
-    this.updateLights(state, dt);
+    updateLights(this.lights, state, this.beamIntensity(state.headlights, dt));
   }
 
   /** Release geometries, materials, textures, and lights owned by this rig. */
@@ -494,8 +290,8 @@ export class CarRig {
     }
     this.page.dispose();
     this.rear?.dispose();
-    for (const mesh of [this.wheels, ...this.calipers.flat()]) mesh.dispose();
-    for (const beam of this.beams) beam.dispose();
+    this.wheels.dispose();
+    for (const beam of this.lights.beams) beam.dispose();
   }
 }
 

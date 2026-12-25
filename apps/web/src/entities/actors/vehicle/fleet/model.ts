@@ -1,9 +1,7 @@
 import { BufferGeometry, Color, Matrix4, Mesh, MeshStandardMaterial, type Object3D } from "three";
-import type { GLTF } from "three/addons/loaders/GLTFLoader.js";
 
-import * as Engine from "@arraona/engine";
+import type * as Engine from "@arraona/engine";
 import { type TrafficCar } from "@arraona/shared";
-import { groundHeight } from "~/shared/world";
 
 import type { Fleet } from "./renderer";
 
@@ -70,21 +68,7 @@ export function axlesOf(scene: Object3D, name: string): [number, number] {
   // Blender's forward is +y, ours is -z.
   return [-front, -rear];
 }
-/** One pool for the street, whoever the cars belong to. */
-const pools = new WeakMap<GLTF, { wreckage: Engine.Wreckage; users: number }>();
 
-/** Reuse the same wreckage across traffic and parked cars loading the same model. */
-export function wreckagePool(gltf: GLTF, fleet: Fleet) {
-  const known = pools.get(gltf);
-  if (known) return known;
-  const models = SILHOUETTES.map((name) => {
-    const { geometry } = lightMesh(gltf.scene, name);
-    return { geometry, blueprint: Engine.lightBlueprint(geometry, axlesOf(gltf.scene, name)) };
-  });
-  const made = { wreckage: new Engine.Wreckage(models, fleet.materials[0]!, groundHeight), users: 0 };
-  pools.set(gltf, made);
-  return made;
-}
 /** Nobody parks with the wheels dead straight. */
 export function placeParked(fleet: Fleet, entry: Entry, { x, y, z, heading, pitch = 0, roll = 0 }: ParkedCar) {
   fleet.place(entry, x, y, z, heading, pitch, roll, (entry.seed % 97) * 1.7, (((entry.seed * 37) % 11) - 5) * 0.045);
