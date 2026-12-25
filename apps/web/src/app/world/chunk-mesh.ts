@@ -136,7 +136,10 @@ export class ChunkMesh extends BatchedMesh {
     // The union encloses every piece, so an entirely offscreen mesh needs no per-piece tests.
     const bounds = this.boundingBox!;
     const count = clippingPlanes(bounds);
-    if (count >= 0 && (this.drawnSq === Infinity || bounds.clampPoint(eye, closest).distanceToSquared(eye) < this.drawnSq))
+    if (
+      count >= 0 &&
+      (this.drawnSq === Infinity || bounds.clampPoint(eye, closest).distanceToSquared(eye) < this.drawnSq)
+    )
       this.collectVisible(this.boxes.length === 1 ? 0 : count);
     this.draw();
   }

@@ -21,7 +21,11 @@ export interface BuildingsView {
 }
 
 /** Warm-up and streamed walls share the program, but not the cell texture. */
-function facadeLighting(material: MeshStandardMaterial, compile: MeshStandardMaterial["onBeforeCompile"], map?: DataTexture) {
+function facadeLighting(
+  material: MeshStandardMaterial,
+  compile: MeshStandardMaterial["onBeforeCompile"],
+  map?: DataTexture,
+) {
   material.customProgramCacheKey = () => "city-facade";
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
