@@ -26,7 +26,6 @@ export default defineConfig({
   build: { copyPublicDir: !process.env.ARRAONA_CAR_CAPTURE },
   plugins: [mods, tailwindcss(), reactRouter()],
   resolve: { tsconfigPaths: true },
-  // One three instance: postprocessing, n8ao and fiber must share the patched ShaderChunk.
-  optimizeDeps: { include: ["three", "@react-three/fiber", "postprocessing", "n8ao"] },
+  optimizeDeps: { include: ["three", "@react-three/fiber"] },
   server: { watch: { ignored: ["**/data/**", "**/sandbox/**", "**/screenshots/**", "**/releases/**", "**/mods/**"] } },
 });

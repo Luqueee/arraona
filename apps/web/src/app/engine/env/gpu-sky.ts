@@ -17,7 +17,7 @@ import {
 } from "three/tsl";
 import { SKY, SKY_SATURATION, SKY_SCALE } from "@arraona/engine";
 
-/** The node-material equivalent of the WebGL atmosphere and horizon composite. */
+/** Atmospheric sky and horizon composite. */
 export function makeGpuSky(haze: Color) {
   const sky = new SkyMesh();
   sky.turbidity.value = SKY.turbidity;

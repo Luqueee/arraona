@@ -18,7 +18,7 @@ import {
   vec3,
 } from "three/tsl";
 
-/** Adds the same red-biased wrapped direct light used by the WebGL skin shader. */
+/** Adds red-biased wrapped direct light to skin. */
 class SkinNodeMaterial extends MeshPhysicalNodeMaterial {
   override setupLightingModel() {
     const model = super.setupLightingModel();

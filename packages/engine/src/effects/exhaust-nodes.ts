@@ -189,7 +189,7 @@ function exhaustVolume(context: ReturnType<typeof exhaustRay>) {
   return volume;
 }
 
-/** WebGPU equivalent of the exhaust's instanced geometry and volumetric light. */
+/** Instanced exhaust geometry and volumetric light. */
 export function exhaustNodes(eyeValue: Vector3, values: { time: number; flame: number; glow: number }) {
   const context = exhaustRay(exhaustPosition(exhaustSetup(eyeValue, values)));
   const { material, age, eye, start, ground, trait, at, glow, flame, jet, bumper } = context;

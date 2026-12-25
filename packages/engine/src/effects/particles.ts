@@ -1,11 +1,4 @@
-import {
-  DynamicDrawUsage,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  Mesh,
-  MeshStandardMaterial,
-  OctahedronGeometry,
-} from "three";
+import { DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, OctahedronGeometry } from "three";
 import { MeshStandardNodeMaterial } from "three/webgpu";
 import {
   attribute,
@@ -18,12 +11,10 @@ import {
   uniform,
   vec3,
 } from "three/tsl";
-import { runtime } from "@arraona/shared";
 import type { GroundHeight } from "@arraona/physics";
 import type { Bit } from "@arraona/simulation";
 
 import { LOOKS } from "./particle-looks";
-import { bitShader } from "./particles-shader";
 
 /** Bits that lie about, and after them those of water, which come and go so fast that they would push the others out. */
 const SOLID = 1400;
@@ -34,7 +25,7 @@ const LIFE = 75;
 
 /** Everything small that flies about. A bit is written once, when it is born; its flight and rest happen on the GPU. */
 class Bits {
-  readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial | MeshStandardNodeMaterial>;
+  readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardNodeMaterial>;
   private readonly time = { value: 0 };
   /** Origin and birth time; velocity and time in the air; colour and roughness; size and life, negative if it sails. */
   private readonly births = new Float32Array((SOLID + DROPS) * 4).fill(-1e6);
@@ -58,8 +49,7 @@ class Bits {
     );
     ["birth", "motion", "look", "form"].forEach((name, i) => geometry.setAttribute(name, this.attributes[i]!));
 
-    const material = runtime.webgpu ? this.nodeMaterial() : new MeshStandardMaterial();
-    if (material instanceof MeshStandardMaterial) material.onBeforeCompile = bitShader(this.time);
+    const material = this.nodeMaterial();
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.receiveShadow = true;

@@ -6,7 +6,7 @@ import {
   type Scene,
   type Texture,
   Vector3,
-  WebGLRenderTarget,
+  RenderTarget,
   type WebGLRenderer,
 } from "three";
 
@@ -72,7 +72,7 @@ export class RearView {
   private readonly at = new Vector3();
   private readonly hidden: Object3D[] = [];
   private readonly camera = new PerspectiveCamera(38, ASPECT, 0.1, 240);
-  private target?: WebGLRenderTarget;
+  private target?: RenderTarget;
   private elapsed = 0;
 
   /** Allocate the rear camera and its render target for this vehicle. */
@@ -118,7 +118,7 @@ export class RearView {
     this.elapsed += dt;
     if (this.image.value && this.elapsed < 1 / 24) return;
     this.elapsed %= 1 / 24;
-    const target = reversing ? this.monitor!.target : (this.target ??= new WebGLRenderTarget(576, 192));
+    const target = reversing ? this.monitor!.target : (this.target ??= new RenderTarget(576, 192));
     camera.position.set(0, eye[1]!, this.size.length * 0.5).applyMatrix4(car.matrix);
     camera.quaternion.copy(car.quaternion);
     camera.rotateY(Math.PI);
@@ -132,7 +132,7 @@ export class RearView {
       // Leave pending shadow updates for the main render, where the car is visible.
       gl.shadowMap.autoUpdate = false;
       gl.shadowMap.needsUpdate = false;
-      gl.setRenderTarget(target);
+      gl.setRenderTarget(target as Parameters<typeof gl.setRenderTarget>[0]);
       if (!gl.autoClear) gl.clear();
       gl.render(scene, camera);
       this.image.value = target.texture;

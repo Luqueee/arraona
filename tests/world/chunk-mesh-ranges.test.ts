@@ -1,6 +1,19 @@
 import { expect, test } from "bun:test";
-import { BufferGeometry, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera } from "three";
+import { BufferGeometry, type Camera, MeshBasicMaterial, OrthographicCamera, PerspectiveCamera, Scene } from "three";
 import { ChunkMesh, chunkSettings } from "../../apps/web/src/app/world/chunk-mesh";
+
+/** The WebGPU shadow pass: an override material on the scene, drawn from the light while the player looks elsewhere. */
+function castShadow(mesh: ChunkMesh, player: Camera, light: Camera) {
+  const scene = new Scene();
+  scene.overrideMaterial = new MeshBasicMaterial();
+  chunkSettings.camera = player;
+  try {
+    mesh.onBeforeRender(null as never, scene, light, null as never, null as never, null as never);
+  } finally {
+    chunkSettings.camera = null;
+    scene.overrideMaterial.dispose();
+  }
+}
 
 test("colour ranges join only forward neighbours after distance sorting", () => {
   const material = new MeshBasicMaterial();
@@ -63,7 +76,7 @@ test("fully visible groups preserve hidden gaps in colour and shadow passes and 
   };
   const shadow = (distance: number) => {
     chunkSettings.shadowDistance = distance;
-    mesh.onBeforeShadow(null as never, null as never, camera, camera, null as never, null as never, null as never);
+    castShadow(mesh, camera, camera);
     return Array.from({ length: draws._multiDrawCount }, (_, i) => [
       draws._multiDrawStarts[i],
       draws._multiDrawCounts[i],
@@ -116,14 +129,14 @@ test("a group outside the view still casts into it through its tallest piece", (
     chunkSettings.shadowDistance = 100;
     mesh.onBeforeRender(null as never, null as never, camera, null as never, null as never, null as never);
     expect(draws._multiDrawCount).toBe(0);
-    mesh.onBeforeShadow(null as never, null as never, camera, sun, null as never, null as never, null as never);
+    castShadow(mesh, camera, sun);
     expect(draws._multiDrawCount).toBe(1);
     chunkSettings.shadowDistance = 9;
-    mesh.onBeforeShadow(null as never, null as never, camera, sun, null as never, null as never, null as never);
+    castShadow(mesh, camera, sun);
     expect(draws._multiDrawCount).toBe(0);
     chunkSettings.shadowDistance = 100;
     mesh.hidden.add(0);
-    mesh.onBeforeShadow(null as never, null as never, camera, sun, null as never, null as never, null as never);
+    castShadow(mesh, camera, sun);
     expect(draws._multiDrawCount).toBe(0);
   } finally {
     chunkSettings.shadowDistance = previous;

@@ -61,6 +61,7 @@ export function litGroundNode(
   }
   const tailLight = vec3(1, 0.015, 0.004).mul(tail);
   material.emissiveNode = diffuseColor.rgb
+    .mul(1 - material.metalness)
     .mul(street.mul(streetNight).add(tailLight))
     .add(sheen.mul(streetNight))
     .mul(streetNight.greaterThan(0).select(1, 0));

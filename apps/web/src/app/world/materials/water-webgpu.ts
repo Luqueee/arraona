@@ -1,6 +1,7 @@
-import { AddEquation, CustomBlending, type IUniform, OneFactor, OneMinusSrcAlphaFactor } from "three";
+import { AddEquation, CustomBlending, type IUniform, OneFactor, OneMinusSrcAlphaFactor, type Scene } from "three";
 import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
 import {
+  Fn,
   attribute,
   cameraViewMatrix,
   cos,
@@ -12,6 +13,7 @@ import {
   mix,
   normalView,
   normalize,
+  positionView,
   positionViewDirection,
   property,
   reference,
@@ -22,6 +24,18 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
+
+/** Blend fog into both the premultiplied water and its coverage. */
+function waterFog(waterOutput: Node<"vec4">) {
+  return Fn((builder) => {
+    const fog = (builder as typeof builder & { scene: Scene }).scene.fog;
+    if (!fog || !("isFogExp2" in fog)) return waterOutput;
+    const density = reference("density", "float", fog);
+    const depth = positionView.z;
+    const factor = float(1).sub(exp(density.mul(density).mul(depth).mul(depth).negate()));
+    return mix(waterOutput, vec4(reference("color", "color", fog), 1), factor);
+  })();
+}
 
 /** Water attenuates the bed while retaining the full specular reflection. */
 export function createWaterNodeMaterial(time: IUniform<number>) {
@@ -67,6 +81,7 @@ export function createWaterNodeMaterial(time: IUniform<number>) {
   const mirror = float(0.02).add(float(0.98).mul(float(1).sub(facing).pow(5)));
   const diffuse = property("vec3", "totalDiffuse");
   const specular = property("vec3", "totalSpecular");
-  material.outputNode = vec4(diffuse.mul(cover).add(specular), mix(cover, float(1), mirror));
+  const waterOutput = vec4(diffuse.mul(cover).add(specular), mix(cover, float(1), mirror));
+  material.outputNode = waterFog(waterOutput);
   return material;
 }

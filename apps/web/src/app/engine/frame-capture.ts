@@ -1,4 +1,4 @@
-import { type Distribution, distribution, FrameWindow, type GpuReport, GpuTimer } from "@arraona/engine";
+import { type Distribution, distribution, FrameWindow, type GpuReport } from "@arraona/engine";
 import { profile, useGame } from "@arraona/shared";
 import type { Backend } from "three/webgpu";
 import { WebGpuTimer } from "./webgpu-timer";
@@ -13,7 +13,7 @@ export interface CaptureReport {
 }
 
 interface Session {
-  begin(gl: WebGL2RenderingContext | Backend): void;
+  begin(gl: Backend): void;
   end(): void;
   abort(reason: string): void;
 }
@@ -47,20 +47,13 @@ function createCaptureSession(
   finish: (reason: string | null) => void,
 ) {
   const before = structuredClone(counters);
-  let gpu: GpuTimer | WebGpuTimer | undefined;
+  let gpu: WebGpuTimer | undefined;
   let samples = 0;
   const controller = new AbortController();
   const session: Session = {
     begin(gl) {
       if (!gpu) {
-        if (!("getExtension" in gl)) {
-          gpu = new WebGpuTimer(gl);
-        } else {
-          gpu = new GpuTimer(gl);
-          gl.canvas.addEventListener("webglcontextlost", () => finish("WebGL context lost"), {
-            signal: controller.signal,
-          });
-        }
+        gpu = new WebGpuTimer(gl);
         frames.push(performance.now());
         return;
       }

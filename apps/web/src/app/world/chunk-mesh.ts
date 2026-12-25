@@ -1,6 +1,5 @@
 import { BatchedMesh, Box3, type BufferGeometry, type Camera, type Material, Sphere, Vector3 } from "three";
 import type { Chunked } from "@arraona/engine";
-import { runtime } from "@arraona/shared";
 import { bindStaticBatch } from "./static-batch";
 import type { MultiDraw } from "./chunk-batch";
 import {
@@ -19,11 +18,10 @@ import {
   withinReach,
 } from "./chunk-culling";
 
-/** Longest shadow worth following when deciding which pieces may cast into view, in metres. */
 const SHADOW_REACH = 180;
 
 /** Shared by every mesh and free to change at any time. */
-export const chunkSettings = { shadowDistance: 0 };
+export const chunkSettings: { shadowDistance: number; camera: Camera | null } = { shadowDistance: 0, camera: null };
 
 export interface ChunkOptions {
   material: Material;
@@ -54,7 +52,7 @@ export class ChunkMesh extends BatchedMesh {
   private readonly drawnSq: number;
   private readonly castsSq: number;
   private hierarchy: { box: Box3; children: readonly number[]; pieces: readonly number[] }[] | undefined;
-  private readonly gpuBatch: MultiDraw | undefined;
+  private readonly gpuBatch: MultiDraw;
 
   constructor(geometry: BufferGeometry, { ranges, boxes }: Pick<Chunked, "ranges" | "boxes">, options: ChunkOptions) {
     super(ranges.length / 2, 1, 1, options.material);
@@ -71,7 +69,7 @@ export class ChunkMesh extends BatchedMesh {
     this.boundingSphere = all.getBoundingSphere(new Sphere());
     // WebGPU sorts by the geometry sphere, not the mesh sphere used for culling.
     // The chunk bounds already enclose all vertices, including hidden pieces.
-    if (runtime.webgpu) geometry.boundingSphere = this.boundingSphere;
+    geometry.boundingSphere = this.boundingSphere;
     this.drawnSq = (options.drawn ?? Infinity) ** 2;
     this.castsSq = (options.casts ?? Infinity) ** 2;
     this.customDepthMaterial = options.depth;
@@ -79,19 +77,14 @@ export class ChunkMesh extends BatchedMesh {
     this.receiveShadow = true;
     this.renderOrder = options.order ?? 0;
     this.matrixAutoUpdate = false;
-    if (runtime.webgpu) {
-      // Three r187 issues one indexed draw per merged range, using firstInstance to
-      // look up a transform. The zero-filled lookup points every range at identity.
-      const batch = (this.gpuBatch = this as unknown as MultiDraw);
-      // Batch.js otherwise rebuilds ranges from Three's unused instance table
-      // after onBeforeRender has already selected our world pieces.
-      this.perObjectFrustumCulled = this.sortObjects = batch._visibilityChanged = false;
-      batch._multiDrawBytesPerElement = Uint32Array.BYTES_PER_ELEMENT;
-      batch._mergedDrawStarts = batch._multiDrawStarts;
-      batch._mergedDrawCounts = batch._multiDrawCounts;
-      batch._mergedDrawInstanceCounts.fill(1);
-      bindStaticBatch(batch);
-    }
+    // Each merged range uses an identity transform from the zero-filled lookup.
+    const batch = (this.gpuBatch = this as unknown as MultiDraw);
+    this.perObjectFrustumCulled = this.sortObjects = batch._visibilityChanged = false;
+    batch._multiDrawBytesPerElement = Uint32Array.BYTES_PER_ELEMENT;
+    batch._mergedDrawStarts = batch._multiDrawStarts;
+    batch._mergedDrawCounts = batch._multiDrawCounts;
+    batch._mergedDrawInstanceCounts.fill(1);
+    bindStaticBatch(batch);
   }
 
   /** The caller supplies only hierarchy data validated against this geometry. */
@@ -117,19 +110,24 @@ export class ChunkMesh extends BatchedMesh {
   }
 
   override onBeforeRender(...[, scene, camera]: Parameters<BatchedMesh["onBeforeRender"]>) {
+    if (scene?.overrideMaterial && chunkSettings.camera) {
+      this.drawShadow(chunkSettings.camera, camera);
+      this.gpuBatch._mergedDrawCount = this.gpuBatch._multiDrawCount;
+      return;
+    }
     this.look(camera);
     order.length = 0;
     // The union encloses every piece, so an entirely offscreen mesh needs no per-piece tests.
     const bounds = this.boundingBox!;
     const count = clippingPlanes(bounds);
-    const shadow = !!this.gpuBatch && !!scene?.overrideMaterial;
+    const shadow = !!scene?.overrideMaterial;
     if (
       count >= 0 &&
       (shadow || this.drawnSq === Infinity || bounds.clampPoint(eye, closest).distanceToSquared(eye) < this.drawnSq)
     )
       this.collectVisible(this.boxes.length === 1 ? 0 : count, shadow);
     this.draw();
-    if (this.gpuBatch) this.gpuBatch._mergedDrawCount = this.gpuBatch._multiDrawCount;
+    this.gpuBatch._mergedDrawCount = this.gpuBatch._multiDrawCount;
   }
 
   private collectVisible(planeCount: number, shadow: boolean) {
@@ -169,22 +167,18 @@ export class ChunkMesh extends BatchedMesh {
     order[k] = i;
   }
 
-  override onBeforeShadow(...[, , camera, shadowCamera]: Parameters<BatchedMesh["onBeforeShadow"]>) {
-    // The WebGPU shadow pass also calls onBeforeRender with the light camera.
-    if (this.gpuBatch) return;
+  private drawShadow(camera: Camera, shadowCamera: Camera) {
     this.look(camera);
     projection
       .multiplyMatrices(shadowCamera.projectionMatrix, shadowCamera.matrixWorldInverse)
       .multiply(this.matrixWorld);
     cascade.setFromProjectionMatrix(projection, shadowCamera.coordinateSystem, shadowCamera.reversedDepth);
-    const target = this as unknown as MultiDraw;
+    const target = this.gpuBatch;
     const distanceSq = chunkSettings.shadowDistance ** 2;
     const bounds = this.boundingBox!;
-    // Each swept shadow contains its caster. A fully visible group needs no per-piece tests.
     const allVisible = this.shadowFullyVisible(bounds, distanceSq);
     if (!allVisible) {
       toSun.setFromMatrixColumn(shadowCamera.matrixWorld, 2).normalize();
-      // The union is at least as tall as every piece, so its swept box encloses all their shadows.
       if (this.boxes.length > 1 && !this.shades(bounds, distanceSq)) {
         target._multiDrawCount = 0;
         return;
@@ -192,8 +186,7 @@ export class ChunkMesh extends BatchedMesh {
     }
     target._multiDrawCount = 0;
     for (let i = 0; i < this.boxes.length; i++) {
-      if (this.hidden.size && this.hidden.has(i)) continue;
-      if (!allVisible && !this.shades(this.boxes[i]!, distanceSq)) continue;
+      if (this.hidden.has(i) || (!allVisible && !this.shades(this.boxes[i]!, distanceSq))) continue;
       this.append(target, i);
     }
   }
@@ -205,6 +198,23 @@ export class ChunkMesh extends BatchedMesh {
       containsBox(frustum, bounds) &&
       containsBox(cascade, bounds)
     );
+  }
+
+  private shades(box: Box3, distanceSq: number) {
+    if (
+      !cascade.intersectsBox(box) ||
+      (this.castsSq !== Infinity && box.clampPoint(eye, closest).distanceToSquared(eye) >= this.castsSq)
+    )
+      return false;
+    const reach = Math.min(SHADOW_REACH, (box.max.y - box.min.y) / Math.max(0.05, toSun.y));
+    const x = -toSun.x * reach;
+    const z = -toSun.z * reach;
+    swept.copy(box);
+    swept.min.x += Math.min(0, x);
+    swept.max.x += Math.max(0, x);
+    swept.min.z += Math.min(0, z);
+    swept.max.z += Math.max(0, z);
+    return swept.clampPoint(eye, closest).distanceToSquared(eye) < distanceSq && frustum.intersectsBox(swept);
   }
 
   private draw() {
@@ -230,29 +240,4 @@ export class ChunkMesh extends BatchedMesh {
       target._multiDrawCount++;
     }
   }
-
-  /** A piece casts into view only if its box, dragged along the sunlight down to the ground, is in view. */
-  private shades(box: Box3, distanceSq: number) {
-    if (
-      !cascade.intersectsBox(box) ||
-      (this.castsSq !== Infinity && box.clampPoint(eye, closest).distanceToSquared(eye) >= this.castsSq)
-    )
-      return false;
-    const reach = Math.min(SHADOW_REACH, (box.max.y - box.min.y) / Math.max(0.05, toSun.y));
-    const x = -toSun.x * reach;
-    const z = -toSun.z * reach;
-    swept.copy(box);
-    swept.min.x += Math.min(0, x);
-    swept.max.x += Math.max(0, x);
-    swept.min.z += Math.min(0, z);
-    swept.max.z += Math.max(0, z);
-    return swept.clampPoint(eye, closest).distanceToSquared(eye) < distanceSq && frustum.intersectsBox(swept);
-  }
 }
-
-/** For shaders of meshes drawn this way: pieces are built in place, so they need no matrix lookup per vertex. */
-export const unmoved = (vertexShader: string) =>
-  vertexShader.replace(
-    "#include <batching_vertex>",
-    "#ifdef USE_BATCHING\nconst mat4 batchingMatrix = mat4( 1.0 );\n#endif",
-  );

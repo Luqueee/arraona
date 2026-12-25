@@ -1,5 +1,5 @@
 import { type DataTexture, type Group } from "three";
-import { runtime, type CellId } from "@arraona/shared";
+import type { CellId } from "@arraona/shared";
 import type { Chunked } from "@arraona/engine";
 import { ChunkMesh, type ChunkOptions } from "./chunk-mesh";
 import { fingerprintMesh, loadGraphicsAux, matchingHierarchy } from "./ground/graphics-aux";
@@ -33,7 +33,7 @@ export function chunkAdder({ group, map, cancel, auxiliary, current, start, fini
     cancel.push(
       uploader.add(chunked, (geometry) => {
         const mesh = new ChunkMesh(geometry, chunked, options);
-        if (runtime.webgpu) mesh.userData.streetLight = map;
+        mesh.userData.streetLight = map;
         if (auxiliary && kind) {
           const fingerprints = fingerprintMesh(chunked);
           if (fingerprints) {

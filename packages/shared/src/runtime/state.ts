@@ -74,7 +74,6 @@ export const useGame = create<GameState>()(() => ({
 }));
 
 export const runtime: Runtime = {
-  webgpu: false,
   mode: "car",
   car: {
     position: [0, 0, 0],

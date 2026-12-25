@@ -1,24 +1,18 @@
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
+import { Canvas, useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState, type ComponentProps } from "react";
-import { PCFShadowMap, ShaderChunk } from "three";
+import { PCFShadowMap } from "three";
 import { Effects } from "./env/effects";
 import { Environment } from "./env/environment";
 import { QUALITY } from "./env/quality";
 import { FrameDriver } from "./frame-driver";
-import { onTrack, runtime, START_Z, useGame } from "@arraona/shared";
+import { onTrack, START_Z, useGame } from "@arraona/shared";
 import { TestTrack } from "../world/test-track-scene";
 import { Gameplay } from "./player/gameplay";
 import { City, isSettled } from "../world/city";
-import { compileOffscreen, recommendQuality, sunShadowChunk } from "../world/render-output";
+import { compileOffscreen, recommendQuality } from "../world/render-output";
 import { groundHeight } from "~/shared/world";
 import type { Session } from "./player/session/session";
-import {
-  createRenderer,
-  selectRenderer,
-  setRendererIdentity,
-  webglFallback,
-  type RenderBackend,
-} from "./render-backend";
+import { createRenderer, selectRenderer, setRendererIdentity, type RenderBackend } from "./render-backend";
 
 const SMOOTH_FRAMES = 12;
 const MAX_WARMUP_SECONDS = 25;
@@ -43,18 +37,11 @@ function SceneReady({ failed }: { failed: (error: unknown) => void }) {
     },
     [],
   );
-  useContextRecovery(() => {
-    generation.current++;
-    elapsed.current = 0;
-    smooth.current = 0;
-    shaders.current = "waiting";
-  });
   function steadyFrames() {
     return elapsed.current > (onTrack ? 0.25 : 2) && smooth.current >= SMOOTH_FRAMES;
   }
   useFrame(({ gl, scene, camera }, delta) => {
     if (!warmingUp()) return;
-    if (!("isWebGPURenderer" in gl) && gl.getContext().isContextLost()) return;
     elapsed.current += delta;
     smooth.current = delta < 0.1 ? smooth.current + 1 : 0;
     const steady = steadyFrames();
@@ -83,20 +70,6 @@ function SceneReady({ failed }: { failed: (error: unknown) => void }) {
   return null;
 }
 
-function useContextRecovery(lost: () => void) {
-  const gl = useThree((state) => state.gl);
-  const invalidate = useThree((state) => state.invalidate);
-  useEffect(() => {
-    const restored = () => invalidate();
-    gl.domElement.addEventListener("webglcontextlost", lost);
-    gl.domElement.addEventListener("webglcontextrestored", restored);
-    return () => {
-      gl.domElement.removeEventListener("webglcontextlost", lost);
-      gl.domElement.removeEventListener("webglcontextrestored", restored);
-    };
-  }, [gl, invalidate, lost]);
-}
-
 /** Plaça del Doctor Robert, between the town hall and Sant Fèlix. */
 const focus = { x: 158, z: 185 };
 
@@ -118,20 +91,11 @@ function MenuCamera() {
   return null;
 }
 
-// City meshes live only in WebGL buffers. Reopen the stage and regenerate lighting
-// after a context reset without remounting gameplay or losing the network session.
 function WorldGraphics() {
-  const canvas = useThree((s) => s.gl.domElement);
-  const [generation, setGeneration] = useState(0);
-  useEffect(() => {
-    const restore = () => setGeneration((n) => n + 1);
-    canvas.addEventListener("webglcontextrestored", restore);
-    return () => canvas.removeEventListener("webglcontextrestored", restore);
-  }, [canvas]);
   return (
     <>
-      <Environment key={`lighting-${generation}`} />
-      {onTrack ? <TestTrack /> : <City key={generation} />}
+      <Environment />
+      {onTrack ? <TestTrack /> : <City />}
     </>
   );
 }
@@ -141,71 +105,105 @@ function useRendererBackend() {
   const [backend, setBackend] = useState<RenderBackend | null>(null);
   const selection = useRef<Promise<RenderBackend> | null>(null);
   const mounted = useRef(false);
+  const retries = useRef(0);
 
   useEffect(() => {
     let active = true;
     // StrictMode can detach and reattach effects while preserving the R3F root.
     mounted.current = true;
     const pending = (selection.current ??= selectRenderer());
-    void pending.then((result) => {
-      if (active) setBackend(result);
-    });
+    void pending.then(
+      (result) => {
+        if (active) setBackend(result);
+      },
+      (error: unknown) => {
+        if (active)
+          useGame.setState({ error: `El juego necesita un navegador compatible con WebGPU. Motivo: ${String(error)}` });
+      },
+    );
     return () => {
       active = false;
       mounted.current = false;
       queueMicrotask(() => {
         if (mounted.current) return;
+        const current = selection.current;
         selection.current = null;
-        void pending.then((result) => result.device?.destroy());
+        void current?.then(
+          (result) => result.device.destroy(),
+          () => {},
+        );
         sessionRef.current?.dispose();
         sessionRef.current = null;
       });
     };
   }, []);
 
+  useDeviceRecovery({ backend, setBackend, sessionRef, selection, retries, mounted });
+  return { backend, sessionRef };
+}
+
+function useDeviceRecovery({
+  backend,
+  setBackend,
+  sessionRef,
+  selection,
+  retries,
+  mounted,
+}: {
+  backend: RenderBackend | null;
+  setBackend: React.Dispatch<React.SetStateAction<RenderBackend | null>>;
+  sessionRef: React.RefObject<Session | null>;
+  selection: React.RefObject<Promise<RenderBackend> | null>;
+  retries: React.RefObject<number>;
+  mounted: React.RefObject<boolean>;
+}) {
   useEffect(() => {
-    if (!backend?.device) return;
+    if (!backend) return;
     let active = true;
     void backend.device.lost.then((info) => {
       if (!active) return;
       const reason = `WebGPU device lost: ${info.message || info.reason}`;
-      if (sessionRef.current) {
-        sessionRef.current.input.prepareCanvasReplacement();
-        sessionRef.current.canvas.dataset.rendererReason = reason;
+      sessionRef.current?.input.prepareCanvasReplacement();
+      setBackend(null);
+      if (retries.current++ >= 1) {
+        useGame.setState({ error: `El juego necesita un navegador compatible con WebGPU. Motivo: ${reason}` });
+        return;
       }
-      setBackend(webglFallback(backend.requested, reason));
+      const pending = selectRenderer();
+      selection.current = pending;
+      void pending.then(
+        (result) => {
+          if (mounted.current) setBackend(result);
+          else result.device.destroy();
+        },
+        (error: unknown) => {
+          if (mounted.current)
+            useGame.setState({
+              error: `El juego necesita un navegador compatible con WebGPU. Motivo: ${String(error)}`,
+            });
+        },
+      );
     });
     return () => {
       active = false;
     };
-  }, [backend]);
-
-  return { backend, setBackend, sessionRef };
+  }, [backend, mounted, retries, selection, sessionRef, setBackend]);
 }
 
-function configureCanvas(
-  { gl }: Parameters<NonNullable<ComponentProps<typeof Canvas>["onCreated"]>>[0],
-  backend: RenderBackend,
-) {
-  // Install before any built-in material is compiled, including the warmup pass.
-  ShaderChunk.shadowmap_pars_fragment = sunShadowChunk;
-  if (backend.requested === "webgl2") {
-    const recommendedQuality = recommendQuality(gl);
-    const { automaticQuality, quality: current } = useGame.getState();
-    useGame.setState({ recommendedQuality, quality: automaticQuality ? recommendedQuality : current });
-  }
-  // Asking for errors waits for the compiler and freezes the frame.
-  if (backend.effective === "webgl2") gl.debug.checkShaderErrors = import.meta.env.DEV;
+function configureCanvas({ gl }: Parameters<NonNullable<ComponentProps<typeof Canvas>["onCreated"]>>[0]) {
+  const recommendedQuality = recommendQuality(gl);
+  const { automaticQuality, quality: current } = useGame.getState();
+  useGame.setState({ recommendedQuality, quality: automaticQuality ? recommendedQuality : current });
 }
 
 export default function GameCanvas() {
   const quality = useGame((s) => s.quality);
-  const { backend, setBackend, sessionRef } = useRendererBackend();
+  const { backend, sessionRef } = useRendererBackend();
 
   if (!backend) return null;
   return (
     <Canvas
-      key={backend.effective}
+      key={backend.adapter}
       flat
       frameloop="demand"
       shadows={{ type: PCFShadowMap }}
@@ -215,21 +213,15 @@ export default function GameCanvas() {
         try {
           if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Expected an HTML canvas");
           const renderer = await createRenderer(canvas, backend);
-          setRendererIdentity(canvas, backend, renderer);
-          runtime.webgpu = backend.effective === "webgpu";
+          setRendererIdentity(canvas, backend);
           return renderer;
         } catch (error) {
-          const reason = `Renderer initialization failed: ${String(error)}`;
-          if (backend.effective === "webgpu") {
-            backend.device?.destroy();
-            setBackend(webglFallback(backend.requested, reason));
-          } else {
-            useGame.setState({ error: reason });
-          }
+          backend.device.destroy();
+          useGame.setState({ error: `El juego necesita un navegador compatible con WebGPU. Motivo: ${String(error)}` });
           throw error;
         }
       }}
-      onCreated={(state) => configureCanvas(state, backend)}
+      onCreated={configureCanvas}
     >
       <WorldGraphics />
       <Suspense fallback={null}>
@@ -238,10 +230,8 @@ export default function GameCanvas() {
       <MenuCamera />
       <SceneReady
         failed={(error) => {
-          if (backend.effective !== "webgpu") return;
-          sessionRef.current?.input.prepareCanvasReplacement();
-          backend.device?.destroy();
-          setBackend(webglFallback(backend.requested, `WebGPU shader preparation failed: ${String(error)}`));
+          backend.device.destroy();
+          useGame.setState({ error: `El juego necesita un navegador compatible con WebGPU. Motivo: ${String(error)}` });
         }}
       />
       <FrameDriver />

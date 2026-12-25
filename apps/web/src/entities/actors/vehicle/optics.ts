@@ -13,12 +13,3 @@ export function opticalGain(name: string) {
       return 0;
   }
 }
-
-/** Fixed to the lens in model space, not to the camera or the screen. */
-export const OPTICAL_CORE = /* glsl */ `
-float opticalCore( vec3 surfaceNormal, vec3 viewDirection ) {
-  vec2 cell = abs( fract( vSpot.xy * vec2( 7.0, 10.0 ) + 0.5 ) - 0.5 );
-  float core = 1.0 - smoothstep( 0.12, 0.54, length( cell ) );
-  float facing = saturate( dot( surfaceNormal, normalize( viewDirection ) ) );
-  return core * mix( 0.12, 1.0, facing * facing );
-}`;

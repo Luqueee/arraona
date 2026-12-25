@@ -13,7 +13,6 @@ import {
 } from "three";
 
 import type { Stuff } from "@arraona/engine";
-import { runtime } from "@arraona/shared";
 
 import { PAGE, PAGE_HEIGHT, PAGE_WIDTH, mapMirrors } from "../cabin";
 import { CONTROLS, type Palette, PANES, trimName, UNDER } from "../materials";
@@ -118,9 +117,8 @@ export function merge(list: Piece[], palette: Palette | null) {
   return geometry;
 }
 
-/** The share of sky each vertex sees. WebGPU has no single-byte vertex format. */
+/** The share of sky each vertex sees. */
 function skyAttribute(sky: Uint8Array) {
-  if (!runtime.webgpu) return new BufferAttribute(sky, 1, true);
   return new BufferAttribute(
     Float32Array.from(sky, (value) => value / 255),
     1,

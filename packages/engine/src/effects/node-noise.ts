@@ -1,7 +1,7 @@
 import type { Node } from "three/webgpu";
 import { vec2 } from "three/tsl";
 
-/** The same value noise used by the WebGL smoke and spray shaders. */
+/** Value noise used by smoke and spray. */
 export function particleNoise(p: Node<"vec2">) {
   const cell = p.floor();
   const fraction = p.fract();

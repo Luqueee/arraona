@@ -191,13 +191,5 @@ function trackErrors(page: Page, address: string) {
 }
 
 async function rendererBackend(page: Page) {
-  return page.evaluate(() => {
-    const canvas = document.querySelector("canvas");
-    const gl = canvas?.getContext("webgl2");
-    if (!gl) return "unavailable";
-    const ext = gl.getExtension("WEBGL_debug_renderer_info");
-    return ext
-      ? `${gl.getParameter(ext.UNMASKED_VENDOR_WEBGL)} / ${gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)}`
-      : `${gl.getParameter(gl.VENDOR)} / ${gl.getParameter(gl.RENDERER)}`;
-  });
+  return page.evaluate(() => document.querySelector("canvas")?.dataset.rendererAdapter ?? "unavailable");
 }

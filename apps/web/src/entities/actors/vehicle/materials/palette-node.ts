@@ -29,8 +29,11 @@ import {
 import { MeshStandardNodeMaterial, type Node } from "three/webgpu";
 
 import type { RearView } from "../cabin";
+import { fleetDamage } from "../fleet/gpu-damage";
 import { cabinDetail, skyShelter } from "./cabin-detail-node";
 import { BOUNCE } from "./paint-material";
+import { PaneMaterial } from "./pane-lighting";
+import { SolidMaterial } from "./solid-lighting";
 
 interface PaletteNodes {
   tint: { value: Vector4[] };
@@ -41,7 +44,7 @@ interface PaletteNodes {
   optics: { value: number };
 }
 
-/** A node material reads the same live tables used by the WebGL shader. */
+/** A node material reads the live palette tables. */
 function common(palette: PaletteNodes, material: MeshStandardNodeMaterial, hasNormalMap = false) {
   const part = attribute("aPart", "vec4");
   const hurt = Fn((builder) => (builder.geometry.hasAttribute("aHurt") ? attribute("aHurt", "vec4") : vec4(0)))();
@@ -68,7 +71,7 @@ export function solidPalette(
   decals: Texture[],
   ...[normalMap, rear]: [normalMap: Texture | null, rear?: RearView]
 ) {
-  const material = new MeshStandardNodeMaterial({ normalMap });
+  const material = new SolidMaterial({ normalMap });
   const { part, hurt, tint, finish, glow } = common(palette, material, normalMap !== null);
   const dashboard = abs(finish.y.add(1)).lessThan(0.5);
   const pageColor = select(dashboard, texture(page, uv()).rgb, vec3(1));
@@ -76,14 +79,14 @@ export function solidPalette(
   decals.forEach((map, i) => {
     color = color.mul(select(abs(finish.y.add(i + 2)).lessThan(0.5), texture(map, uv()).rgb, vec3(1)));
   });
-  const bare = smoothstep(0.62, 0.8, hurt.x.mul(0.66));
+  const bare = (fleetDamage(positionLocal, hurt.xyz) as Node<"vec4">).x;
   color = select(finish.z.equal(0), mix(color, vec3(0.16), bare.mul(0.8)), color);
   const detail = cabinDetail(finish.y);
   color = color.mul(detail.color);
   material.colorNode = color;
   material.roughnessNode = detail.roughness(tint.w);
   if (!normalMap) material.normalNode = detail.normal((material.normalNode ?? normalViewGeometry) as Node<"vec3">);
-  material.aoNode = skyShelter(finish.z, BOUNCE);
+  material.shelter = skyShelter(finish.z, BOUNCE);
   material.metalnessNode = finish.x;
   applySolidEmission(palette, material, { part, hurt, finish, glow, color, pageColor });
   applyRearView(material, finish, rear);
@@ -137,7 +140,7 @@ function applyRearView(
   if (rear) {
     const seated = uniform(false).onRenderUpdate(() => rear.seated.value);
     const reverse = uniform(false).onRenderUpdate(() => rear.reverse.value);
-    // A WebGPU render target keeps its top row first, the other way up from the one these UVs were made for.
+    // Render targets keep their top row first; the mirror UVs start at the bottom.
     const rearUv = vec2(uv().x, select(reverse, uv().y.mul(0.5).add(0.5), uv().y).oneMinus());
     const empty = new Texture();
     material.addEventListener("dispose", () => empty.dispose());
@@ -151,7 +154,7 @@ function applyRearView(
 }
 
 export function panePalette(palette: PaletteNodes, names: string[], rear?: RearView) {
-  const material = new MeshStandardNodeMaterial({
+  const material = new PaneMaterial({
     transparent: true,
     depthWrite: false,
     premultipliedAlpha: true,
@@ -163,13 +166,36 @@ export function panePalette(palette: PaletteNodes, names: string[], rear?: RearV
   const seated = uniform(false).onRenderUpdate(() => rear?.seated.value ?? false);
   const windscreen = positionLocal.z.lessThan(0).and(abs(normalLocal.z).greaterThan(abs(normalLocal.x)));
   const hidden = seated.and(windscreen).and(inside.or(outside));
+  material.inside = inside;
+  material.outside = outside;
+  material.hidden = hidden;
+  material.finish = finish;
   const opacity = select(hidden, float(0), finish.x);
+  const crack = fleetDamage(positionLocal, hurt.xyz) as Node<"vec4">;
+  const damage = crack.y.mul(smoothstep(0.05, 0.4, hurt.z));
+  const cosine = abs(normalView.dot(positionViewDirection)).clamp(0, 1);
+  const tintAmount = max(smoothstep(0.55, 0.85, abs(normalLocal.x)), smoothstep(0.25, 0.95, positionLocal.z));
+  const glint = mix(mix(float(0.22), float(0.085), tintAmount), float(1), float(1).sub(cosine).pow(3));
+  const glassOpacity = select(
+    outside.and(opacity.greaterThan(0)),
+    mix(opacity, float(0.42), tintAmount.mul(float(1).sub(hurt.z))),
+    opacity,
+  );
+  const front = select(
+    positionLocal.z.lessThan(0),
+    smoothstep(0, 0.12, normalLocal.z.sub(abs(normalLocal.x))),
+    float(0),
+  );
+  const cabinAlpha = smoothstep(0.38, 0.63, abs(positionLocal.x))
+    .mul(float(0.085).add(float(1).sub(cosine).pow(2).mul(0.18)))
+    .mul(float(1).sub(front));
+  const alpha = mix(glassOpacity, float(0.85), damage).add(select(inside.and(hidden.not()), cabinAlpha, float(0)));
   material.colorNode = mix(
     tint.rgb.mul(select(inside.or(outside), float(0.035), float(1))),
     vec3(0.7, 0.76, 0.76),
-    hurt.z,
+    damage,
   );
-  material.opacityNode = mix(opacity, float(0.85), hurt.z);
+  material.opacityNode = select(outside.and(opacity.greaterThan(0)), alpha.add(float(1).sub(alpha).mul(glint)), alpha);
   material.metalnessNode = float(0);
   return material;
 }

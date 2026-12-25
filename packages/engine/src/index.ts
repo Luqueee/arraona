@@ -2,7 +2,6 @@ export {
   distribution,
   type Distribution,
   FrameWindow,
-  GpuTimer,
   type GpuReport,
   CarSpeakers,
   type Place,

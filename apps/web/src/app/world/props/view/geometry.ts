@@ -1,11 +1,28 @@
 import { BufferGeometry, Float32BufferAttribute, Matrix4, Mesh, Quaternion, Vector3, type Group } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
+/** Expand vertex formats that cannot be represented by aligned GPU attributes. */
+function alignAttributes(geometry: BufferGeometry) {
+  for (const [name, attribute] of Object.entries(geometry.attributes)) {
+    if ((attribute.itemSize * attribute.array.BYTES_PER_ELEMENT) % 4 === 0) continue;
+    const values = new Float32Array(attribute.count * attribute.itemSize);
+    for (let i = 0; i < attribute.count; i++) {
+      for (let component = 0; component < attribute.itemSize; component++) {
+        values[i * attribute.itemSize + component] = attribute.getComponent(i, component);
+      }
+    }
+    geometry.setAttribute(name, new Float32BufferAttribute(values, attribute.itemSize));
+  }
+}
+
 /** Collect named meshes from a loaded scene. */
 export function collect(root: Group): Map<string, Mesh<BufferGeometry>> {
   const meshes = new Map<string, Mesh<BufferGeometry>>();
   root.traverse((node) => {
-    if (node instanceof Mesh) meshes.set(node.name, node as Mesh<BufferGeometry>);
+    if (node instanceof Mesh) {
+      alignAttributes(node.geometry);
+      meshes.set(node.name, node as Mesh<BufferGeometry>);
+    }
   });
   return meshes;
 }

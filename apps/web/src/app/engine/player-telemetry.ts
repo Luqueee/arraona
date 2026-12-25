@@ -29,25 +29,22 @@ function heapMiB() {
   return Math.round(Number(memory.usedJSHeapSize) / 1048576);
 }
 
-function watchErrors(canvas: HTMLCanvasElement, signal: AbortSignal, share: boolean) {
+function watchErrors(signal: AbortSignal, share: boolean) {
   const report = (event: Event) => {
-    if (event.type === "webglcontextrestored") console.info("[Arraona] WebGL restored", snapshot());
-    else console.error("[Arraona]", event.type, snapshot(), event);
+    console.error("[Arraona]", event.type, snapshot(), event);
     if (share) diagnostics.share({ kind: event.type });
   };
   window.addEventListener("error", report, { signal });
   window.addEventListener("unhandledrejection", report, { signal });
-  canvas.addEventListener("webglcontextlost", report, { signal });
-  canvas.addEventListener("webglcontextrestored", report, { signal });
 }
 
-export function observePlayers(canvas: HTMLCanvasElement) {
+export function observePlayers(_canvas: HTMLCanvasElement) {
   const mode = new URLSearchParams(location.search).get("perfil");
   const share = mode === "compartir";
   if (!share && mode !== "console") return;
   const listeners = new AbortController();
   const { signal } = listeners;
-  watchErrors(canvas, signal, share);
+  watchErrors(signal, share);
   const stop = useRace.subscribe((next, prev) => {
     if (next.peers.length !== prev.peers.length) console.info("[Arraona] Players", snapshot());
   });

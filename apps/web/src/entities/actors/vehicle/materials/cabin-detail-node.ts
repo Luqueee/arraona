@@ -18,7 +18,7 @@ const grainAt = Fn(([point]: [Node<"vec3">]) => {
 });
 
 /**
- * The relief of untextured trim, as in `SURFACE_DETAIL`: positive palette finishes are grain strengths, and woven or
+ * The relief of untextured trim: positive palette finishes are grain strengths, and woven or
  * carbon ones also cross strands. Model-space coordinates keep the pattern fixed on moving controls.
  */
 export function cabinDetail(finish: Node<"float">) {
@@ -44,7 +44,7 @@ export function cabinDetail(finish: Node<"float">) {
   };
 }
 
-/** As `shelter` in the WebGL shader: ambient light is dimmed by the share of sky a point sees, never sunlight. */
+/** Ambient light is dimmed by the share of sky a point sees, never sunlight. */
 export function skyShelter(boost: Node<"float">, bounce: number) {
   const sky = Fn((builder) => (builder.geometry.hasAttribute("aSky") ? attribute("aSky", "float") : float(0)))();
   return boost.max(1).mul(mix(float(bounce), float(1), sky));

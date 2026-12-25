@@ -1,20 +1,17 @@
 import {
-  AdditiveBlending,
   BoxGeometry,
   DynamicDrawUsage,
   InstancedBufferAttribute,
   InstancedBufferGeometry,
   Matrix4,
   Mesh,
-  ShaderMaterial,
   Vector3,
 } from "three";
 import type { Camera } from "three";
-import { runtime, type CarState } from "@arraona/shared";
+import type { CarState } from "@arraona/shared";
 import type { MeshBasicNodeMaterial } from "three/webgpu";
 
 import { exhaustNodes } from "./exhaust-nodes";
-import { fragmentShader, vertexShader } from "./exhaust-shaders";
 
 type Point = readonly [x: number, y: number, z: number];
 
@@ -46,7 +43,7 @@ const spread = (width: number) => (Math.random() - 0.5) * width;
  * It moves with the car. The light is painted, as a real lamp coming and going would recompile every shader.
  */
 export class ExhaustFlames {
-  readonly mesh: Mesh<InstancedBufferGeometry, ShaderMaterial | MeshBasicNodeMaterial>;
+  readonly mesh: Mesh<InstancedBufferGeometry, MeshBasicNodeMaterial>;
   private readonly values = { time: 0, flame: 1, glow: 1 };
   private readonly origins = new Float32Array(POOL * 4).fill(-1e6);
   private readonly aims = new Float32Array(POOL * 4).fill(1);
@@ -70,16 +67,7 @@ export class ExhaustFlames {
     geometry.setAttribute("origin", this.attributes[0]!);
     geometry.setAttribute("aim", this.attributes[1]!);
     geometry.setAttribute("trait", this.attributes[2]!);
-    const material = runtime.webgpu
-      ? exhaustNodes(this.eye, this.values)
-      : new ShaderMaterial({
-          uniforms: { time: { value: 0 }, eye: { value: this.eye }, flame: { value: 1 }, glow: { value: 1 } },
-          vertexShader,
-          fragmentShader,
-          transparent: true,
-          depthWrite: false,
-          blending: AdditiveBlending,
-        });
+    const material = exhaustNodes(this.eye, this.values);
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 3;
@@ -88,7 +76,6 @@ export class ExhaustFlames {
       this.eye
         .setFromMatrixPosition(camera.matrixWorld)
         .applyMatrix4(this.inverse.copy(this.mesh.matrixWorld).invert());
-      if (material instanceof ShaderMaterial) material.uniformsNeedUpdate = true;
     };
   }
 
@@ -174,10 +161,5 @@ export class ExhaustFlames {
     this.values.time = time;
     this.values.flame = FLAME_LIGHT / exposure;
     this.values.glow = GLOW_LIGHT / exposure ** GLOW_ADAPTATION;
-    if (mesh.material instanceof ShaderMaterial) {
-      mesh.material.uniforms.time!.value = this.values.time;
-      mesh.material.uniforms.flame!.value = this.values.flame;
-      mesh.material.uniforms.glow!.value = this.values.glow;
-    }
   }
 }

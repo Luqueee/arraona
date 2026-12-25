@@ -20,12 +20,3 @@ export class TailSpill {
     axis.y = CAR.width * 0.36;
   }
 }
-
-export const TAIL_SPILL = /* glsl */ `
-if (rearLamp.w > 0.0 && dot(vRear, vRear) < 9.0) {
-  float along = dot(vRear.xz, rearAxis.xz);
-  float side = abs(dot(vRear.xz, vec2(rearAxis.z, -rearAxis.x))) - rearAxis.y;
-  float falloff = exp2(-4.5 * side * side - 0.85 * along * along);
-  float spill = rearLamp.w * falloff * (1.0 - smoothstep(0.7, 1.6, abs(vRear.y)));
-  reflectedLight.indirectDiffuse += vec3(1.0, 0.015, 0.004) * spill * material.diffuseColor;
-}`;

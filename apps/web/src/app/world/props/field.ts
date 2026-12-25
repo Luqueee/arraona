@@ -14,20 +14,10 @@ import {
 import { CHUNK_SIZE, type Instances } from "~/shared/world";
 
 import { flush, mark, type InstanceUploads } from "./instance-uploads";
+import { clearance, setTreeData, treeAttribute } from "./tree-instances";
 
 const STATE = 3;
 const TINT = 3;
-/** Signed clearance of the centre from the nearest frustum plane. */
-function clearance(frustum: Frustum, centre: Vector3, limit: number) {
-  let nearest = Infinity;
-  for (let i = 0; i < 6; i++) {
-    const distance = frustum.planes[i]!.distanceToPoint(centre);
-    if (distance < -limit) return distance;
-    nearest = Math.min(nearest, distance);
-  }
-  return nearest;
-}
-
 /** Share of a level's reach over which it dissolves into the next one. */
 const BAND = 0.1;
 
@@ -49,6 +39,8 @@ interface Batch extends InstanceUploads {
   matrices: Float32Array;
   state: Float32Array;
   tints: Float32Array;
+  treeData: Float32Array | null;
+  treeGeometry: boolean;
   slots: Uint32Array;
   capacity: number;
   shadow: boolean;
@@ -87,8 +79,8 @@ export class PropField {
   /** Says how the copies called `name` look. */
   define(name: string, levels: Level[], materials: LayerMaterials, shadows: Level[], tree = false): void {
     const batches = [
-      ...levels.map((level) => this.batch(level, materials, false)),
-      ...shadows.map((level) => this.batch(level, materials, true)),
+      ...levels.map((level) => this.batch(level, materials, false, name.startsWith("tree:"))),
+      ...shadows.map((level) => this.batch(level, materials, true, name.startsWith("tree:"))),
     ];
     this.species.set(name, {
       pending: "clean",
@@ -110,8 +102,8 @@ export class PropField {
     this.invalidate(name, "instances");
   }
 
-  private batch(level: Level, materials: LayerMaterials, shadow: boolean): Batch {
-    const batch = { level, materials, shadow, count: 0, dirty: new Array<number>(6) } as Batch;
+  private batch(level: Level, materials: LayerMaterials, shadow: boolean, treeGeometry: boolean): Batch {
+    const batch = { level, materials, shadow, treeGeometry, count: 0, dirty: new Array<number>(8) } as Batch;
     this.grow(batch, 16);
     return batch;
   }
@@ -126,6 +118,7 @@ export class PropField {
     const tint = new InstancedBufferAttribute(new Float32Array(capacity * TINT), TINT).setUsage(DynamicDrawUsage);
     geometry.setAttribute("iState", state);
     geometry.setAttribute("iTint", tint);
+    const treeData = treeAttribute(geometry, capacity, batch.treeGeometry, batch.treeData);
     const mesh = new InstancedMesh(geometry, materials.lit, capacity);
     mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     mesh.frustumCulled = false;
@@ -135,8 +128,9 @@ export class PropField {
     mesh.receiveShadow = !shadow;
     if (shadow && materials.depth) {
       mesh.customDepthMaterial = materials.depth;
-      // Shadow-only: three has no such flag, but a draw of zero instances is skipped before it reaches the GPU.
-      mesh.onBeforeRender = () => {
+      // Keep these instances for the shadow pass while skipping their regular draw.
+      mesh.onBeforeRender = (_renderer, scene) => {
+        if (scene.overrideMaterial && "isShadowPassMaterial" in scene.overrideMaterial) return;
         mesh.count = 0;
       };
       mesh.onAfterRender = () => {
@@ -159,7 +153,8 @@ export class PropField {
     batch.matrices = mesh.instanceMatrix.array as Float32Array;
     batch.state = state.array as Float32Array;
     batch.tints = tint.array as Float32Array;
-    batch.attributes = [mesh.instanceMatrix, state, tint];
+    batch.treeData = treeData ? (treeData.array as Float32Array) : null;
+    batch.attributes = treeData ? [mesh.instanceMatrix, state, tint, treeData] : [mesh.instanceMatrix, state, tint];
     this.group.add(mesh);
   }
 
@@ -208,7 +203,7 @@ export class PropField {
     const reachSquared = reach * reach * scale * scale;
     for (const batch of batches) {
       batch.count = 0;
-      for (let i = 0; i < 6; i += 2) {
+      for (let i = 0; i < batch.dirty.length; i += 2) {
         batch.dirty[i] = Infinity;
         batch.dirty[i + 1] = -1;
       }
@@ -260,6 +255,8 @@ export class PropField {
               batch.slots[n] = ordinal;
               for (let m = 0; m < 16; m++) batch.matrices[n * 16 + m] = source.matrices[at + m]!;
               for (let m = 0; m < TINT; m++) batch.tints[n * TINT + m] = source.tints[i * TINT + m]!;
+              setTreeData(batch.treeData, source.matrices, n, at);
+              mark(batch, 3, n);
               mark(batch, 0, n);
               mark(batch, 2, n);
             }

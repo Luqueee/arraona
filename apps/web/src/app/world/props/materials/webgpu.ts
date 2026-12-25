@@ -6,29 +6,33 @@ import {
   floor,
   fract,
   mix,
-  normalMap,
+  faceDirection,
   normalView,
+  normalViewGeometry,
+  positionView,
   positionLocal,
   positionViewDirection,
   screenCoordinate,
   select,
-  sin,
   texture,
   uniform,
   uv,
   vec2,
   vec3,
 } from "three/tsl";
-import { MeshStandardNodeMaterial } from "three/webgpu";
+import type { Node } from "three/webgpu";
 
-import { ATLAS, LEAF_LAYER, PRINT_LAYER, SHRUB_LAYER, type Surfaces } from "../textures";
+import { FABRIC_LAYER, PRINT_LAYER, SHRUB_LAYER, type Surfaces } from "../textures";
+import { createBillboardNodeMaterial } from "./billboard-nodes";
 import type { PropUniforms } from "./shared";
+import { surfaceNormal } from "./tangent-nodes";
+import { ThinMaterial } from "./thin-material";
+import { createTreeNodeMaterial } from "./tree-nodes";
 
 function commonNodes(shared: PropUniforms) {
   const state = attribute("iState", "vec3");
   const tint = attribute("iTint", "vec3");
   const night = uniform(0).onRenderUpdate(() => shared.uNight.value);
-  const time = uniform(0).onRenderUpdate(() => shared.uTime.value);
   const noise = fract(fract(screenCoordinate.xy.dot(vec2(0.06711056, 0.00583715))).mul(52.9829189));
   const visible = select(
     state.x.greaterThanEqual(0),
@@ -36,53 +40,10 @@ function commonNodes(shared: PropUniforms) {
     noise.greaterThanEqual(state.x.negate()),
   );
   const fade = select(visible, float(1), float(0));
-  return { state, tint, night, time, fade };
+  return { state, tint, night, fade, noise };
 }
 
 type CommonNodes = ReturnType<typeof commonNodes>;
-
-function treeMaterial(trees: Surfaces, { state, tint, time, fade }: CommonNodes) {
-  const treeData = attribute("_data", "vec4");
-  const treeLayer = floor(treeData.x.add(0.5));
-  const leaf = treeLayer.greaterThanEqual(LEAF_LAYER);
-  const treeColor = texture(trees.color, uv()).depth(treeLayer);
-  const treeNormal = texture(trees.normal, uv()).depth(treeLayer);
-  const tree = new MeshStandardNodeMaterial({
-    side: DoubleSide,
-    roughness: 0.8,
-    alphaTest: 0.15,
-    alphaToCoverage: true,
-  });
-  const phase = state.y.mul(6.2832);
-  const bend = sin(time.mul(1.7).add(phase).add(positionLocal.x.mul(1.3)))
-    .mul(treeData.w.div(255))
-    .mul(0.055);
-  const flutter = sin(time.mul(5.3).add(positionLocal.dot(vec3(7, 5, 9))))
-    .mul(treeData.z.div(255))
-    .mul(0.016);
-  const sway = sin(time.mul(1.05).add(phase)).mul(0.5).add(0.5).mul(positionLocal.y.max(0).pow(2)).mul(0.0005);
-  tree.positionNode = positionLocal.add(vec3(bend.add(flutter).add(sway.mul(0.8)), flutter.mul(0.5), sway.mul(0.6)));
-  tree.colorNode = treeColor.rgb
-    .mul(tint)
-    .mul(mix(float(1), treeData.y.div(255), select(leaf, float(0.85), float(0.5))));
-  tree.opacityNode = select(leaf, treeColor.a, float(1)).mul(fade);
-  tree.normalNode = normalMap(treeNormal.rgb);
-  return tree;
-}
-
-function cardMaterial(cards: Surfaces, { state, tint, fade }: CommonNodes) {
-  const plane = floor(uv().x.mul(0.5).add(0.01));
-  const cardCell = state.z.add(plane.mod(2));
-  const origin = vec2(cardCell.mod(ATLAS.columns), floor(cardCell.div(ATLAS.columns)));
-  const atlasUv = origin.add(vec2(uv().x.sub(plane.mul(2)), float(1).sub(uv().y))).div(vec2(ATLAS.columns, ATLAS.rows));
-  const cardColor = texture(cards.color, atlasUv).depth(float(0));
-  const cardNormal = texture(cards.normal, atlasUv).depth(float(0));
-  const billboard = new MeshStandardNodeMaterial({ side: DoubleSide, roughness: 0.75, alphaTest: 0.4 });
-  billboard.colorNode = cardColor.rgb.mul(tint);
-  billboard.opacityNode = cardColor.a.mul(fade);
-  billboard.normalNode = normalMap(cardNormal.rgb);
-  return billboard;
-}
 
 function furnitureMaterial(furniture: Surfaces, { state, tint, night, fade }: CommonNodes) {
   const kind = attribute("_kind", "vec4");
@@ -94,19 +55,34 @@ function furnitureMaterial(furniture: Surfaces, { state, tint, night, fade }: Co
   const itemColor = texture(furniture.color, itemUv).depth(layer);
   const itemNormal = texture(furniture.normal, itemUv).depth(layer);
   const shrub = layer.equal(SHRUB_LAYER);
-  const item = new MeshStandardNodeMaterial({ side: DoubleSide, alphaTest: 0.42 });
+  const item = new ThinMaterial({ side: DoubleSide, alphaTest: 0.42 });
   item.positionNode = select(
     kind.z.greaterThan(0.5).and(abs(kind.z.sub(1).sub(state.z)).greaterThan(0.5)),
     vec3(0),
     positionLocal,
   );
-  item.colorNode = itemColor.rgb.mul(mix(paint.rgb.pow(2.2), tint, paint.a));
-  item.opacityNode = select(shrub, itemColor.a, float(1)).mul(fade);
-  item.normalNode = normalMap(itemNormal.rgb);
+  const color = itemColor.rgb.mul(mix(paint.rgb.pow(2.2), tint, paint.a));
+  item.colorNode = color;
+  item.transmitted = select(
+    shrub,
+    color.mul(vec3(0.52, 0.56, 0.26)).mul(mix(float(0.7), float(1), itemColor.g)),
+    select(layer.equal(FABRIC_LAYER), color.mul(paint.a).mul(0.8), vec3(0)),
+  );
+  const opacity = select(shrub, itemColor.a, float(1)).mul(fade);
+  item.opacityNode = opacity;
+  item.maskShadowNode = opacity.greaterThanEqual(0.42);
+  const baseNormal = select(shrub.or(faceDirection.greaterThan(0)), normalViewGeometry, normalViewGeometry.negate());
+  item.normalNode = surfaceNormal(positionView, baseNormal, itemUv, itemNormal.rgb.mul(2).sub(1));
   item.roughnessNode = response.x
     .add(float(0.75).sub(itemColor.g).mul(0.35))
     .clamp(select(shrub, float(0.7), float(0.05)), 1);
   item.metalnessNode = response.y;
+  item.emissiveNode = furnitureGlow(kind, state, night, itemColor);
+  return item;
+}
+
+function furnitureGlow(kind: Node<"vec4">, state: Node<"vec3">, night: Node<"float">, itemColor: Node<"vec4">) {
+  const layer = floor(kind.x.add(0.5));
   const walk = select(state.y.lessThan(2.5), float(7), float(6));
   const lit = abs(kind.y.sub(state.y))
     .lessThan(0.5)
@@ -127,23 +103,22 @@ function furnitureMaterial(furniture: Surfaces, { state, tint, night, fade }: Co
   const street = vec3(1, 0.68, 0.36).mul(night).mul(facing.mul(8).add(10));
   const poster = select(layer.equal(PRINT_LAYER), itemColor.rgb.mul(0.45).mul(night), vec3(0));
   const active = select(lit, signal.mul(intensity), vec3(0));
-  item.emissiveNode = select(
+  return select(
     kind.y.greaterThan(0.5).and(state.y.greaterThanEqual(0)),
     select(kind.y.lessThan(1.5), street, select(abs(kind.y.sub(5)).lessThan(0.5), poster, active)),
     vec3(0),
   );
-  return item;
 }
 
 /** Node materials for instanced tree, billboard and furniture surface arrays. */
 export function createWebGPUPropMaterials(trees: Surfaces, cards: Surfaces, furniture: Surfaces, shared: PropUniforms) {
   const nodes = commonNodes(shared);
-  const tree = treeMaterial(trees, nodes);
-  const billboard = cardMaterial(cards, nodes);
+  const tree = createTreeNodeMaterial(trees, shared, nodes.fade);
+  const billboard = createBillboardNodeMaterial(cards, nodes.fade, nodes.noise);
   const item = furnitureMaterial(furniture, nodes);
   return {
-    tree: { lit: tree, depth: tree.clone() },
-    cards: { lit: billboard, depth: billboard.clone() },
-    furniture: { lit: item, depth: item.clone() },
+    tree: { lit: tree, depth: createTreeNodeMaterial(trees, shared, nodes.fade) },
+    cards: { lit: billboard, depth: createBillboardNodeMaterial(cards, nodes.fade, nodes.noise) },
+    furniture: { lit: item, depth: furnitureMaterial(furniture, nodes) },
   };
 }

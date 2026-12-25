@@ -11,7 +11,9 @@ import {
 } from "three";
 import { RenderPipeline, type WebGPURenderer } from "three/webgpu";
 import {
+  exp,
   float,
+  getViewPosition,
   max,
   mix,
   mrt,
@@ -27,9 +29,10 @@ import {
   velocity,
 } from "three/tsl";
 import { ao } from "three/addons/tsl/display/GTAONode.js";
-import { bloom } from "three/addons/tsl/display/BloomNode.js";
 import { traa } from "three/addons/tsl/display/TRAANode.js";
+import { smaa } from "three/addons/tsl/display/SMAANode.js";
 import { ambientObscurance } from "./ambient-obscurance";
+import { lampBloom } from "./lamp-bloom";
 import { urbanNight } from "./night";
 import { QUALITY } from "./quality";
 
@@ -37,7 +40,7 @@ import type { Camera, Scene } from "three";
 function createPasses(renderer: WebGPURenderer, camera: Camera, scene: Scene, quality: keyof typeof QUALITY) {
   const preset = QUALITY[quality];
   const options = new URLSearchParams(location.search);
-  const temporal = options.get("aa") === "taa";
+  const temporal = (options.get("aa") ?? "taa") === "taa";
   const beauty = pass(scene, camera, {
     samples: temporal ? 0 : preset.msaa,
     type: HalfFloatType,
@@ -81,7 +84,7 @@ function createOcclusion(
 ) {
   const options = new URLSearchParams(location.search);
   // The spiral kernel consumes positive eye distance; GTAO uses device depth.
-  const spiral = preset.ao === "full" && options.get("ao") === "spiral";
+  const spiral = preset.ao !== "off" && (options.get("ao") ?? "spiral") === "spiral";
   const { depth, distance, resolvedDepth } = resolveDepth(renderer, beauty, spiral, preset.ao !== "off");
   const ambient = spiral && resolvedDepth ? ambientObscurance(renderer, resolvedDepth, camera) : null;
   const occlusion = ambient || preset.ao === "off" ? null : ao(resolvedDepth ?? depth, null!, camera);
@@ -92,17 +95,24 @@ function createOcclusion(
   return { distance, resolvedDepth, ambient, occlusion };
 }
 
-function createGrade(renderer: WebGPURenderer, passes: ReturnType<typeof createPasses>) {
-  const { history, color, distance, ambient, occlusion } = passes;
+function createGrade(renderer: WebGPURenderer, camera: Camera, passes: ReturnType<typeof createPasses>) {
+  const { history, color, depth, distance, ambient, occlusion } = passes;
   // Threshold the resolved image, not the jittered subpixel lamp coverage.
   const stabilized = history ?? color;
-  const light = bloom(stabilized, 0.35, 0.4, 1.4);
-  light.smoothWidth.value = 0.4;
-  const visibility = ambient?.factor ?? occlusion?.getTextureNode().r;
-  // As the WebGL near fade: at arm's length the radius takes the whole cabin for a closed corner.
-  const factor = visibility ? mix(1, visibility, smoothstep(1.2, 2.4, distance)) : float(1);
-  const hdr = stabilized.rgb.mul(factor).add(light.rgb);
   const night = uniform(0);
+  const light = lampBloom(stabilized, night);
+  const visibility = ambient?.factor ?? occlusion?.getTextureNode().r;
+  const point = getViewPosition(uv(), depth.r, uniform(camera.projectionMatrixInverse));
+  const plane = point.dFdx().cross(point.dFdy());
+  const facing = plane
+    .dot(point)
+    .abs()
+    .div(max(plane.dot(plane).mul(point.dot(point)), 1e-24).sqrt());
+  const fade = smoothstep(1.2, 2.4, distance).mul(smoothstep(0.18, 0.35, facing));
+  const fogDensity = uniform(0);
+  const fogVisibility = exp(fogDensity.mul(fogDensity).mul(distance.mul(distance)).negate());
+  const factor = visibility ? mix(1, visibility, fade.mul(fogVisibility)) : float(1);
+  const hdr = stabilized.rgb.mul(factor).add(light.color.rgb);
   const exposure = uniform(renderer.toneMappingExposure);
   const mapped = toneMapping(AgXToneMapping, exposure, hdr).rgb;
   const c = mapped
@@ -114,8 +124,25 @@ function createGrade(renderer: WebGPURenderer, passes: ReturnType<typeof createP
   const tinted = c.add(vec3(0.0015, 0.0028, 0.0055).mul(night).mul(shade));
   const grade = mix(vec3(tinted.dot(vec3(0.2126, 0.7152, 0.0722))), tinted, 1.03).max(0);
   const radial = uv().sub(0.5).mul(1.32);
-  const result = new RenderPipeline(renderer, vec4(grade.mul(radial.dot(radial).mul(0.36).oneMinus()), 1));
-  return { result, light, night, exposure };
+  const graded = vec4(grade.mul(radial.dot(radial).mul(0.36).oneMinus()), 1);
+  const antialias = !passes.history && passes.beauty.renderTarget.samples === 0 ? smaa(graded) : null;
+  const result = new RenderPipeline(renderer, antialias ?? graded);
+  return { result, light, antialias, night, exposure, fogDensity };
+}
+
+function sceneFogDensity(scene: Scene) {
+  return scene.fog && "density" in scene.fog ? scene.fog.density : 0;
+}
+
+function disposePipeline(passes: ReturnType<typeof createPasses>, grade: ReturnType<typeof createGrade>) {
+  grade.result.dispose();
+  grade.light.dispose();
+  grade.antialias?.dispose();
+  passes.history?.dispose();
+  passes.occlusion?.dispose();
+  passes.ambient?.dispose();
+  passes.resolvedDepth?.dispose();
+  passes.beauty.dispose();
 }
 
 export function createWebGpuPipeline(
@@ -125,8 +152,9 @@ export function createWebGpuPipeline(
   quality: keyof typeof QUALITY,
 ) {
   const passes = createPasses(renderer, camera, scene, quality);
-  const { beauty, history, occlusion, ambient, resolvedDepth } = passes;
-  const { result, light, night, exposure } = createGrade(renderer, passes);
+  const { history } = passes;
+  const grade = createGrade(renderer, camera, passes);
+  const { result, night, exposure, fogDensity } = grade;
   const previousPosition = new Vector3();
   const previousRotation = new Quaternion();
   let previousMode = runtime.mode;
@@ -144,7 +172,8 @@ export function createWebGpuPipeline(
           Math.abs(previousRotation.dot(camera.quaternion)) < 0.95;
         if (changed || moved) {
           // A size change tells TRAA to seed its history from the next full-resolution frame.
-          if ("setSize" in history && typeof history.setSize === "function") history.setSize(1, 1);
+          const resizable = history as unknown as { setSize(width: number, height: number): void };
+          resizable.setSize(1, 1);
         }
         previousMode = runtime.mode;
         previousTime = timeOfDay;
@@ -154,16 +183,9 @@ export function createWebGpuPipeline(
       }
       night.value = onTrack ? 0 : urbanNight(timeOfDay);
       exposure.value = renderer.toneMappingExposure;
+      fogDensity.value = sceneFogDensity(scene);
       result.render();
     },
-    dispose() {
-      result.dispose();
-      light.dispose();
-      history?.dispose();
-      occlusion?.dispose();
-      ambient?.dispose();
-      resolvedDepth?.dispose();
-      beauty.dispose();
-    },
+    dispose: () => disposePipeline(passes, grade),
   };
 }

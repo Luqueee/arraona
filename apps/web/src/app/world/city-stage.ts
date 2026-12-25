@@ -1,15 +1,7 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  type Camera,
-  type DataTexture,
-  Group,
-  type Scene,
-  type WebGLRenderer,
-} from "three";
-import { type CellId, cellCentre, runtime, useGame } from "@arraona/shared";
+import { type Camera, type DataTexture, Group, type Scene, type WebGLRenderer } from "three";
+import { type CellId, cellCentre, useGame } from "@arraona/shared";
 import * as World from "~/shared/world";
-import { ChunkMesh, type ChunkOptions } from "./chunk-mesh";
+import { ChunkMesh, type ChunkOptions, chunkSettings } from "./chunk-mesh";
 import { type BuildingsView, loadBuildingsView } from "./buildings/view";
 import { ClosuresView } from "./closures/view";
 import { type GroundView, loadGroundView } from "./ground/view";
@@ -21,7 +13,6 @@ import { PropsView } from "./props/view";
 import { PasseigJets } from "./passeig-jets";
 import { createWaterMaterial } from "./materials/water";
 import { Uploader } from "./upload";
-import { compileOffscreen } from "./render-output";
 /** Per frame while driving: too little to be felt, and still a whole cell in about a second. */
 const UPLOAD = { milliseconds: 2, bytes: 3 << 20 };
 /** Behind the loading screen nobody counts frames. */
@@ -76,7 +67,7 @@ export class CityStage implements World.Stage {
   static async open(
     parent: Group,
     gl: WebGLRenderer,
-    { scene, camera, signal }: { scene: Scene; camera: Camera; signal: AbortSignal },
+    { signal }: { scene: Scene; camera: Camera; signal: AbortSignal },
   ): Promise<CityStage> {
     const [ground, buildings, props] = await Promise.all([
       loadGroundView(gl, signal),
@@ -96,33 +87,7 @@ export class CityStage implements World.Stage {
       city.dispose();
       signal.throwIfAborted();
     }
-    if (!("isWebGPURenderer" in gl)) await city.compile(gl, scene, camera);
     return city;
-  }
-
-  /** Every material of the ground and the buildings, so that no cell brings a new shader with it. */
-  private async compile(gl: WebGLRenderer, scene: Scene, camera: Camera) {
-    const triangle = new BufferGeometry();
-    for (const [name, size] of [
-      ["position", 3],
-      ["normal", 3],
-      ["uv", 2],
-    ] as const) {
-      triangle.setAttribute(name, new BufferAttribute(new Float32Array(3 * size), size));
-    }
-    const nothing = { ranges: new Uint32Array(2), boxes: new Float32Array(6) };
-    const samples = new Group();
-    for (const options of [
-      ...Object.values(this.ground.options),
-      ...Object.values(this.buildings.options),
-      ...(this.far ? [this.far.options] : []),
-      this.water,
-      this.plaques,
-    ]) {
-      samples.add(new ChunkMesh(triangle, nothing, options));
-    }
-    await compileOffscreen(gl, scene, camera, samples);
-    for (const mesh of samples.children) (mesh as ChunkMesh).dispose();
   }
 
   arrive(id: CellId, { ground, buildings, props, water, plaques, lights }: World.Visuals) {
@@ -157,13 +122,13 @@ export class CityStage implements World.Stage {
     for (const [layer, chunked] of ground) {
       add(
         chunked,
-        this.optionsFor(layer, map, shown, () => this.ground.forCell(layer, map, this.buildings.night)),
+        this.optionsFor(layer, map, () => this.ground.forCell(layer, map, this.buildings.night)),
       );
     }
     if (buildings.facade) {
       add(
         buildings.facade,
-        this.optionsFor("facade", map, shown, () => this.buildings.facadeForCell(map)),
+        this.optionsFor("facade", map, () => this.buildings.facadeForCell(map)),
         "facade",
       );
     }
@@ -184,13 +149,7 @@ export class CityStage implements World.Stage {
     return group;
   }
 
-  // GLSL patches own their sampler; node materials share graphs across equally sized tiles.
-  private optionsFor(name: string, map: DataTexture, shown: Shown, create: () => ChunkOptions) {
-    if (!runtime.webgpu) {
-      const options = create();
-      shown.cancel.push(() => options.material.dispose());
-      return options;
-    }
+  private optionsFor(name: string, map: DataTexture, create: () => ChunkOptions) {
     const key = `${name}:${map.image.width}`;
     let options = this.cellMaterials.get(key);
     if (!options) {
@@ -233,6 +192,7 @@ export class CityStage implements World.Stage {
 
   /** After the camera has moved for good. */
   view(camera: Camera, time: number) {
+    chunkSettings.camera = camera;
     const { timeOfDay, quality } = useGame.getState();
     this.time.value = time;
     this.buildings.update(timeOfDay, quality);
@@ -243,6 +203,7 @@ export class CityStage implements World.Stage {
   }
 
   dispose() {
+    chunkSettings.camera = null;
     for (const id of Array.from(this.shown.keys())) this.leave(id);
     for (const { material } of this.cellMaterials.values()) material.dispose();
     this.cellMaterials.clear();

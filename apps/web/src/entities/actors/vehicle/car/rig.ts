@@ -10,13 +10,13 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  type MeshPhysicalMaterial,
   MeshStandardMaterial,
   type Object3D,
   Quaternion,
   type SpotLight,
   Vector3,
 } from "three";
+import type { MeshPhysicalNodeMaterial } from "three/webgpu";
 
 import * as Engine from "@arraona/engine";
 import { type CarSize, type CarState } from "@arraona/shared";
@@ -59,7 +59,7 @@ export class CarRig {
   private readonly before = new Vector3();
   private readonly velocity = new Vector3();
   private readonly lights: { palette: Palette; beams: SpotLight[]; bodywork: Engine.Bodywork };
-  private readonly paint: MeshPhysicalMaterial;
+  private readonly paint: MeshPhysicalNodeMaterial;
   private painted = "";
 
   /** Keep the distant shell hidden until camera distance crosses the LOD threshold. */

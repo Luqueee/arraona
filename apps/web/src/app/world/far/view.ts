@@ -14,7 +14,7 @@ import type { Photo } from "../ground/materials/textures";
 import type { PropsView } from "../props/view";
 import type { Uploader } from "../upload";
 import type { Far } from "~/shared/world";
-import { createVolumeMaterial } from "./material";
+import { createVolumeNodeMaterial } from "./material-webgpu";
 
 const PHOTO_URL = "/world/far.webp";
 
@@ -67,11 +67,7 @@ export class FarView {
     texture.needsUpdate = true;
     gl.initTexture(texture);
     photo.map.value = texture;
-    const webgpu = (gl as WebGLRenderer & { isWebGPURenderer?: boolean }).isWebGPURenderer === true;
-    // Keep the node-material backend out of the default WebGL path.
-    const material = webgpu
-      ? (await import("./material-webgpu")).createVolumeNodeMaterial(night)
-      : createVolumeMaterial(night);
+    const material = createVolumeNodeMaterial(night);
     return new FarView(parent, land, props, texture, photo, material);
   }
 

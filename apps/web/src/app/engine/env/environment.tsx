@@ -1,7 +1,7 @@
 import { useFrame, useThree, type RootState } from "@react-three/fiber";
 import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { Color, MathUtils, PMREMGenerator, type Texture } from "three";
-import { PMREMGenerator as GpuPMREMGenerator, type WebGPURenderer } from "three/webgpu";
+import { Color, MathUtils, type Texture } from "three";
+import { PMREMGenerator, type WebGPURenderer } from "three/webgpu";
 import { useGame } from "@arraona/shared";
 import { skyIrradiance } from "@arraona/engine";
 import { groundHeight } from "~/shared/world";
@@ -21,15 +21,10 @@ export function Environment() {
   const timeOfDay = useGame((s) => s.timeOfDay);
   const quality = useGame((s) => s.quality);
 
-  const gpu = "isWebGPURenderer" in gl && gl.isWebGPURenderer === true;
-  const rig = useMemo(() => createRig(gpu), [gpu]);
-
-  const pmrem = useMemo(
-    () => (gpu ? new GpuPMREMGenerator(gl as unknown as WebGPURenderer) : new PMREMGenerator(gl)),
-    [gl, gpu],
-  );
+  const rig = useMemo(() => createRig(), []);
+  const pmrem = useMemo(() => new PMREMGenerator(gl as unknown as WebGPURenderer), [gl]);
   const environment = useRef<{ texture: Texture; dispose(): void } | null>(null);
-  useEnvironmentEffects({ gl, scene, clock, timeOfDay, quality, gpu, rig, pmrem, environment });
+  useEnvironmentEffects({ gl, scene, clock, timeOfDay, quality, rig, pmrem, environment });
 
   return (
     <>
@@ -46,9 +41,8 @@ type EnvironmentContext = {
   clock: RootState["clock"];
   timeOfDay: ReturnType<typeof useGame.getState>["timeOfDay"];
   quality: ReturnType<typeof useGame.getState>["quality"];
-  gpu: boolean;
   rig: ReturnType<typeof createRig>;
-  pmrem: PMREMGenerator | GpuPMREMGenerator;
+  pmrem: PMREMGenerator;
   environment: React.RefObject<{ texture: Texture; dispose(): void } | null>;
 };
 
@@ -58,11 +52,11 @@ function useEnvironmentEffects(context: EnvironmentContext) {
   useEnvironmentFrame(context);
 }
 
-function useSceneEffects({ gl, scene, quality, gpu, rig, pmrem, environment }: EnvironmentContext) {
+function useSceneEffects({ gl, scene, quality, rig, pmrem, environment }: EnvironmentContext) {
   useLayoutEffect(() => {
-    if (!gpu || new URLSearchParams(globalThis.location?.search).get("lighting") !== "clustered") return;
+    if (new URLSearchParams(globalThis.location?.search).get("lighting") !== "clustered") return;
     return installClusteredLighting(gl as unknown as WebGPURenderer);
-  }, [gl, gpu]);
+  }, [gl]);
 
   useEffect(() => {
     scene.fog = rig.fog;

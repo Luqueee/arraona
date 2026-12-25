@@ -1,11 +1,4 @@
-import {
-  DynamicDrawUsage,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  Mesh,
-  MeshStandardMaterial,
-  PlaneGeometry,
-} from "three";
+import { DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry } from "three";
 import { MeshStandardNodeMaterial } from "three/webgpu";
 import {
   attribute,
@@ -15,16 +8,15 @@ import {
   positionGeometry,
   smoothstep,
   uniform,
+  varying,
   vec2,
   vec3,
   vec4,
 } from "three/tsl";
-import { runtime } from "@arraona/shared";
 import type { Vehicle } from "@arraona/physics";
 import type { Walker } from "@arraona/pedestrians";
 
 import { particleNoise } from "./node-noise";
-import { sprayShader } from "./splash-shader";
 
 const SHEETS = 220;
 /** Sheets of spray per second from each side of the bow at full speed. */
@@ -41,7 +33,7 @@ const LONGEST = 1.2;
  * writes a sheet when it is born. Nothing is drawn while there is none in the air.
  */
 export class Splash {
-  readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial | MeshStandardNodeMaterial>;
+  readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardNodeMaterial>;
   private readonly time = { value: 0 };
   /** Origin and birth time; velocity and lifetime; size. */
   private readonly births = new Float32Array(SHEETS * 4).fill(-1e6);
@@ -68,15 +60,7 @@ export class Splash {
       geometry.setAttribute(name, this.attributes[i]!.setUsage(DynamicDrawUsage)),
     );
 
-    const material = runtime.webgpu
-      ? this.nodeMaterial()
-      : new MeshStandardMaterial({
-          color: 0xdfe8ea,
-          roughness: 0.35,
-          transparent: true,
-          depthWrite: false,
-        });
-    if (material instanceof MeshStandardMaterial) material.onBeforeCompile = sprayShader(this.time);
+    const material = this.nodeMaterial();
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
@@ -109,10 +93,12 @@ export class Splash {
     const offset = rotated.mul(size).mul(age.mul(1.1).add(0.35));
     const clip = cameraProjectionMatrix.mul(vec4(view.xy.add(offset), view.zw));
     material.vertexNode = age.greaterThanEqual(1).select(vec4(2, 2, 2, 1), clip);
-    material.normalNode = cameraViewMatrix
-      .mul(vec4(0, 1, 0, 0))
-      .xyz.add(vec3(corner.mul(0.6), 0.6))
-      .normalize();
+    material.normalNode = varying(
+      cameraViewMatrix
+        .mul(vec4(0, 1, 0, 0))
+        .xyz.add(vec3(corner.mul(0.6), 0.6))
+        .normalize(),
+    ).normalize();
     const at = corner.add(seed.mul(41));
     const drops = particleNoise(at.mul(13))
       .mul(0.6)

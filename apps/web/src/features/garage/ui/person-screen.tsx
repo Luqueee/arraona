@@ -1,6 +1,7 @@
 import { Canvas, useFrame } from "@react-three/fiber";
 import { Suspense, useId, useRef } from "react";
-import type { Group } from "three";
+import type { Group, WebGLRenderer } from "three";
+import { WebGPURenderer } from "three/webgpu";
 import { CharacterVisual, PEOPLE } from "~/entities/actors";
 import { type PersonState, useGame } from "@arraona/shared";
 
@@ -22,6 +23,21 @@ function Turntable({ person }: { person: string }) {
       <CharacterVisual state={STANDING} person={person} />
     </group>
   );
+}
+
+async function createPreviewRenderer(canvas: unknown) {
+  if (!(canvas instanceof HTMLCanvasElement)) throw new Error("Expected an HTML canvas");
+  if (!navigator.gpu) throw new Error("WebGPU is unavailable");
+  const adapter = await navigator.gpu.requestAdapter();
+  if (!adapter) throw new Error("WebGPU adapter unavailable");
+  const device = await adapter.requestDevice();
+  const renderer = new WebGPURenderer({ canvas, device });
+  await renderer.init();
+  if (!("isWebGPUBackend" in renderer.backend) || !renderer.backend.isWebGPUBackend) {
+    await renderer.dispose();
+    throw new Error("WebGPU is unavailable");
+  }
+  return renderer as unknown as WebGLRenderer;
 }
 
 export function PersonScreen() {
@@ -52,6 +68,7 @@ export function PersonScreen() {
       </fieldset>
       <figure className="person-stage">
         <Canvas
+          gl={({ canvas }) => createPreviewRenderer(canvas)}
           camera={{ position: [0, 1.15, 3.9], fov: 32 }}
           dpr={[1, 2]}
           aria-hidden="true"

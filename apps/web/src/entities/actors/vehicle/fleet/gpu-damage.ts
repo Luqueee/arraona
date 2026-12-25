@@ -1,7 +1,7 @@
 import { wgsl, wgslFn } from "three/tsl";
 import type { Node } from "three/webgpu";
 
-// The same spatial damage field as the WebGL bodywork shader, in model space.
+// Spatial damage field in model space.
 const noise = wgsl(`
 fn fleetGrainCell(point: vec3f) -> vec3f {
   var p = fract(point * vec3f(0.1031, 0.1030, 0.0973));

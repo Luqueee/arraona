@@ -15,7 +15,7 @@ const RETRY = 5000;
 /** Threads that build cells. Two, because a corner can bring two cells at the same time. */
 const THREADS = 2;
 const option = new URLSearchParams(globalThis.location?.search).get("geometry");
-const geometry = option === "ts" || option === "scalar" || option === "simd" ? option : undefined;
+const geometry = option === "ts" || option === "scalar" ? option : "simd";
 
 interface Thread {
   worker: Worker;

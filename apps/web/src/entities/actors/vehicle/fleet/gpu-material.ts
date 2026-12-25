@@ -45,7 +45,7 @@ class FleetNodeMaterial extends MeshStandardNodeMaterial {
   }
 }
 
-/** Node material for the same per-instance paint, plates and lamps as the WebGL fleet. */
+/** Node material for per-instance paint, plates and lamps. */
 export function dressGpuBody(source: MeshStandardMaterial, plate: number[] | undefined, uniforms: FleetUniforms) {
   const material = fleetMaterial(source);
   const inputs = fleetInputs(uniforms);

@@ -1,8 +1,7 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh, ShaderMaterial } from "three";
+import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Mesh } from "three";
 import { MeshBasicNodeMaterial } from "three/webgpu";
-import { attribute, float, smoothstep, uniform, vec3 } from "three/tsl";
+import { attribute, float, smoothstep, uniform, varying, vec3 } from "three/tsl";
 import type { Wheel } from "@arraona/physics";
-import { runtime } from "@arraona/shared";
 
 const SEGMENTS = 1600;
 const LIFETIME = 50;
@@ -28,7 +27,7 @@ interface Trail {
 
 /** All tyre marks in one mesh: a ring buffer of quads that fade on the GPU and are overwritten oldest first. */
 export class SkidMarks {
-  readonly mesh: Mesh<BufferGeometry, ShaderMaterial | MeshBasicNodeMaterial>;
+  readonly mesh: Mesh<BufferGeometry, MeshBasicNodeMaterial>;
   private readonly time = { value: 0 };
   private readonly positions = new Float32Array(SEGMENTS * 12);
   /** Birth time, strength and position across the tread (-1, 1), per vertex. */
@@ -51,7 +50,7 @@ export class SkidMarks {
     geometry.setIndex(new BufferAttribute(indices, 1));
     this.marks.fill(-1e6);
 
-    const material = runtime.webgpu ? this.nodeMaterial() : this.shaderMaterial();
+    const material = this.nodeMaterial();
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
@@ -65,37 +64,6 @@ export class SkidMarks {
       right: [0, 0, 0],
       strength: 0,
     }));
-  }
-
-  private shaderMaterial() {
-    return new ShaderMaterial({
-      uniforms: { time: this.time },
-      vertexShader: /* glsl */ `
-        attribute vec3 mark;
-        uniform float time;
-        varying float strength;
-        varying float across;
-        void main() {
-          float age = (time - mark.x) / ${LIFETIME.toFixed(1)};
-          strength = mark.y * (1.0 - smoothstep(0.55, 1.0, age));
-          across = mark.z;
-          gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
-        }`,
-      fragmentShader: /* glsl */ `
-        varying float strength;
-        varying float across;
-        void main() {
-          // Two darker shoulders, as the edges of the tread carry the load.
-          float edge = 1.0 - smoothstep(0.82, 1.0, abs(across));
-          float shoulders = 0.72 + 0.28 * smoothstep(0.25, 0.7, abs(across));
-          gl_FragColor = vec4(vec3(0.004), strength * edge * shoulders);
-        }`,
-      transparent: true,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -4,
-      polygonOffsetUnits: -4,
-    });
   }
 
   private nodeMaterial() {
@@ -113,10 +81,8 @@ export class SkidMarks {
     const edge = float(1).sub(smoothstep(0.82, 1, across));
     const shoulders = smoothstep(0.25, 0.7, across).mul(0.28).add(0.72);
     material.colorNode = vec3(0.004);
-    material.opacityNode = mark.y
-      .mul(float(1).sub(smoothstep(0.55, 1, age)))
-      .mul(edge)
-      .mul(shoulders);
+    const strength = varying(mark.y.mul(float(1).sub(smoothstep(0.55, 1, age))));
+    material.opacityNode = strength.mul(edge).mul(shoulders);
     return material;
   }
 

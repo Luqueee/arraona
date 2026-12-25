@@ -8,12 +8,9 @@ import {
   PerspectiveCamera,
   Scene,
 } from "three";
-import { runtime } from "@arraona/shared";
 import { ChunkMesh, chunkSettings } from "../../apps/web/src/app/world/chunk-mesh";
 
 test("WebGPU batches select visible index ranges and restore hidden pieces for each view", () => {
-  const previous = runtime.webgpu;
-  runtime.webgpu = true;
   const geometry = new BufferGeometry();
   const material = new MeshBasicMaterial();
   const mesh = new ChunkMesh(
@@ -52,7 +49,6 @@ test("WebGPU batches select visible index ranges and restore hidden pieces for e
   } finally {
     mesh.dispose();
     material.dispose();
-    runtime.webgpu = previous;
   }
 });
 
@@ -153,10 +149,13 @@ test("offscreen chunks disappear and reappear in the camera and shadow passes", 
   const draws = mesh as unknown as { _multiDrawCount: number };
   const render = () =>
     mesh.onBeforeRender(null as never, null as never, camera, null as never, null as never, null as never);
+  const shadowScene = new Scene();
+  shadowScene.overrideMaterial = material;
   const shadow = () =>
-    mesh.onBeforeShadow(null as never, null as never, camera, camera, null as never, null as never, null as never);
-  const previous = chunkSettings.shadowDistance;
+    mesh.onBeforeRender(null as never, shadowScene, camera, null as never, null as never, null as never);
+  const previous = { ...chunkSettings };
   try {
+    chunkSettings.camera = camera;
     chunkSettings.shadowDistance = 100;
     render();
     expect(draws._multiDrawCount).toBe(1);
@@ -177,7 +176,7 @@ test("offscreen chunks disappear and reappear in the camera and shadow passes", 
     shadow();
     expect(draws._multiDrawCount).toBe(1);
   } finally {
-    chunkSettings.shadowDistance = previous;
+    Object.assign(chunkSettings, previous);
     mesh.dispose();
     material.dispose();
   }
@@ -197,12 +196,18 @@ test("distance limits exclude the boundary and keep visible chunks nearest first
   camera.updateMatrixWorld();
   mesh.updateMatrixWorld();
   const draws = mesh as unknown as { _multiDrawCount: number; _multiDrawStarts: Int32Array };
+  const scene = new Scene();
+  scene.overrideMaterial = material;
+  const previous = { ...chunkSettings };
   try {
+    chunkSettings.camera = camera;
+    chunkSettings.shadowDistance = 100;
     mesh.onBeforeRender(null as never, null as never, camera, null as never, null as never, null as never);
     expect(Array.from(draws._multiDrawStarts.slice(0, draws._multiDrawCount))).toEqual([24, 0]);
-    mesh.onBeforeShadow(null as never, null as never, camera, camera, null as never, null as never, null as never);
+    mesh.onBeforeRender(null as never, scene, camera, null as never, null as never, null as never);
     expect(draws._multiDrawCount).toBe(0);
   } finally {
+    Object.assign(chunkSettings, previous);
     mesh.dispose();
     material.dispose();
   }

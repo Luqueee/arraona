@@ -1,11 +1,4 @@
-import {
-  DynamicDrawUsage,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  Mesh,
-  MeshStandardMaterial,
-  PlaneGeometry,
-} from "three";
+import { DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry } from "three";
 import { MeshStandardNodeMaterial } from "three/webgpu";
 import {
   attribute,
@@ -15,15 +8,15 @@ import {
   positionGeometry,
   smoothstep,
   uniform,
+  varying,
   vec2,
   vec3,
   vec4,
 } from "three/tsl";
-import { runtime, type TrafficCar } from "@arraona/shared";
+import type { TrafficCar } from "@arraona/shared";
 import type { Vehicle } from "@arraona/physics";
 
 import { particleNoise } from "./node-noise";
-import { puffShader } from "./tyre-smoke-shader";
 
 const PUFFS = 260;
 /** Puffs per second from one wheel at full smoke. */
@@ -43,7 +36,7 @@ const BONNET = { side: 0.3, up: 0.85, ahead: 1.7 };
  * is born. A standard material lights them, so they match the street at any hour.
  */
 export class TyreSmoke {
-  readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardMaterial | MeshStandardNodeMaterial>;
+  readonly mesh: Mesh<InstancedBufferGeometry, MeshStandardNodeMaterial>;
   private readonly time = { value: 0 };
   /** Origin and birth time; velocity and lifetime; colour and opacity. */
   private readonly births = new Float32Array(PUFFS * 4).fill(-1e6);
@@ -70,10 +63,7 @@ export class TyreSmoke {
     geometry.setAttribute("motion", this.attributes[1]!);
     geometry.setAttribute("look", this.attributes[2]!);
 
-    const material = runtime.webgpu
-      ? this.nodeMaterial()
-      : new MeshStandardMaterial({ roughness: 1, transparent: true, depthWrite: false });
-    if (material instanceof MeshStandardMaterial) material.onBeforeCompile = puffShader(this.time);
+    const material = this.nodeMaterial();
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
@@ -104,8 +94,8 @@ export class TyreSmoke {
     const clip = cameraProjectionMatrix.mul(vec4(view.xy.add(offset), view.zw));
     material.vertexNode = age.greaterThanEqual(1).select(vec4(2, 2, 2, 1), clip);
     const up = cameraViewMatrix.mul(vec4(0, 1, 0, 0));
-    material.normalNode = up.xyz.add(vec3(corner.mul(0.7), 0.5)).normalize();
-    const height = centre.y.sub(birth.y).add(0.1).add(up.xy.dot(offset));
+    material.normalNode = varying(up.xyz.add(vec3(corner.mul(0.7), 0.5)).normalize()).normalize();
+    const height = varying(centre.y.sub(birth.y).add(0.1).add(up.xy.dot(offset)));
     const at = corner.mul(1.7).add(seed.mul(37));
     const lumps = particleNoise(at)
       .mul(0.65)
@@ -116,11 +106,8 @@ export class TyreSmoke {
       .mul(float(1).sub(smoothstep(0.7, 0.98, rim)));
     const fade = smoothstep(0, 0.08, age).mul(float(1).sub(age)).mul(float(1).sub(age));
     material.colorNode = look.rgb;
-    material.opacityNode = look.a
-      .mul(fade)
-      .mul(smoothstep(1.2, 5, view.z.negate()))
-      .mul(body)
-      .mul(smoothstep(0.02, 0.4, height));
+    const opacity = varying(look.a.mul(fade).mul(smoothstep(1.2, 5, view.z.negate())));
+    material.opacityNode = opacity.mul(body).mul(smoothstep(0.02, 0.4, height));
     material.alphaTest = 0.003;
     return material;
   }

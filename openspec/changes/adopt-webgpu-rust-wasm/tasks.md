@@ -12,14 +12,15 @@
 - [ ] 2.1 Separar la instantánea de escena de los recursos gráficos. Reproducir carga, pausa, menú, conducción, retrovisor, redimensionado y cierre en WebGL2; verificar una presentación por cuadro y ausencia de trabajo continuo en pausa.
 - [ ] 2.2 Medir coste de generación, copia y muestreo de sombras. Probar caché estática por cascada con invalidación por cámara, hora, calidad y celdas. Comparar con regeneración completa al cruzar sombras con vehículos y peatones; conservarla solo si mejora el coste total sin artefactos.
 
-## 3. WebGPU seleccionable
+## 3. WebGPU
 
 - [x] 3.1 Inicializar WebGPU antes de ocupar el lienzo y registrar API efectiva. Probar selección manual, contexto no seguro, ausencia de adaptador, límites insuficientes, fallo de inicialización y WebGL2 forzado en Chrome.
 - [ ] 3.2 Portar la pista, el coche y las cámaras a WebGPU con materiales TSL, profundidad, HDR y MSAA. Comparar las tres vistas con la referencia WebGL2 y comprobar que la simulación no cambia al alternar backend.
 - [ ] 3.3 Portar terreno, fachadas, comercios, mobiliario, vegetación, tráfico, peatones y agua. Recorrer y volver a cargar las mismas celdas; comprobar ausencia de mallas perdidas, fugas y cambios de colisión.
 - [ ] 3.4 Portar sombras, oclusión, reflejos, retrovisor, exposición AgX, bloom y transparencias. Comparar capturas y movimiento a las 14:00 y 22:00, incluyendo faros ocultos, cristales, interior y cambios de tamaño.
 - [x] 3.5 Añadir consultas GPU asíncronas opcionales. Verificar con y sin marcas temporales, saturación, resultados tardíos y pérdida de dispositivo; comprobar que `?perfil` ausente no reserva historial ni consultas.
-- [ ] 3.6 Forzar la pérdida de dispositivo en partida local y multijugador. Verificar recuperación WebGL2 sin segundo planificador ni reconexión, descarte de trabajos antiguos, liberación de recursos y error recuperable si fallan ambas rutas.
+- [ ] 3.6 Forzar la pérdida de dispositivo en partida local y multijugador. Verificar un único reintento con dispositivo nuevo sin segundo planificador ni reconexión, descarte de trabajos antiguos, liberación de recursos y error recuperable si falla.
+- [ ] 3.7 Retirar WebGL2: materiales GLSL, `onBeforeCompile`, compositor `postprocessing`/N8AO, selección de renderizador y `runtime.webgpu`. Sin WebGPU se muestra un mensaje al jugador. Verificar con `bun run check`, `bun run test`, `bun run build` y capturas contra la referencia.
 
 ## 4. Rust y WASM por lotes (puede empezar tras la fase 1)
 
