@@ -1,0 +1,208 @@
+{
+  "id": "toyota-supra-rz",
+  "variant": "Toyota Supra RZ (A80)",
+  "year": 1997,
+  "market": "Japan",
+  "preparation": "stock",
+  "sources": [
+    {
+      "reference": "Arraona vehicle specification (pre-migration): toyota-supra-rz",
+      "fields": [
+        "variant",
+        "name",
+        "power",
+        "idle",
+        "redline",
+        "torque",
+        "turbos"
+      ]
+    }
+  ],
+  "estimates": [
+    "Unverified factory specifications and market assumptions",
+    "Drivetrain and boost calibration",
+    "Synthesis geometry, timing and acoustic response",
+    "Release valve, ECU cuts, mixture, catalysts and silencing"
+  ],
+  "layout": "inline",
+  "displacementCc": 2997,
+  "aspiration": "sequential",
+  "release": "recirculating",
+  "torqueBasis": "unboosted-nm-at-rpm",
+  "name": "2JZ-GTE VVT-i, 3.0 L, seis en línea biturbo",
+  "power": 280,
+  "idle": 750,
+  "redline": 6800,
+  "torque": [
+    [
+      0,
+      115
+    ],
+    [
+      750,
+      155
+    ],
+    [
+      1500,
+      205
+    ],
+    [
+      2200,
+      250
+    ],
+    [
+      3000,
+      285
+    ],
+    [
+      3600,
+      290.83
+    ],
+    [
+      4100,
+      263
+    ],
+    [
+      4700,
+      250
+    ],
+    [
+      5200,
+      229
+    ],
+    [
+      5600,
+      214.2
+    ],
+    [
+      6000,
+      197
+    ],
+    [
+      6500,
+      174
+    ],
+    [
+      6800,
+      154
+    ]
+  ],
+  "boostGain": 0.8,
+  "maxBoost": 0.8,
+  "turbos": [
+    {
+      "pressure": 0.6,
+      "from": 1450,
+      "to": 3000,
+      "lag": 0.2
+    },
+    {
+      "pressure": 0.2,
+      "from": 3200,
+      "to": 4100,
+      "lag": 0.28
+    }
+  ],
+  "friction": [
+    18,
+    0.008
+  ],
+  "inertia": 0.24,
+  "exhaust": {
+    "limiter": "fuel",
+    "shift": "fuel",
+    "overrunFuel": 0,
+    "retard": 0,
+    "antilag": 0,
+    "catalyst": 0.9,
+    "muffler": 0.9
+  },
+  "synthesis": {
+    "tone": [
+      1050,
+      3100,
+      0.5
+    ],
+    "level": [
+      0.34,
+      0.49,
+      0.46,
+      0.1
+    ],
+    "fallback": {
+      "tone": [
+        700,
+        1500,
+        0.22
+      ],
+      "level": [
+        0.24,
+        0.85,
+        0.16,
+        0.08
+      ],
+      "firingsPerRevolution": 3
+    },
+    "resonance": {
+      "q": 1.6,
+      "rpmHzPerRpm": 0.1,
+      "loadDb": 2,
+      "boostDbPerBar": 5
+    },
+    "native": {
+      "kind": "piston",
+      "cylinders": 6,
+      "boreM": 0.086,
+      "strokeM": 0.086,
+      "rodM": 0.142,
+      "compressionRatio": 8.5,
+      "intakeLiftM": 0.00825,
+      "exhaustLiftM": 0.0084,
+      "inletValves": 2,
+      "inletDiameterM": 0.0336,
+      "exhaustDiameterM": 0.029,
+      "camDurationDeg": 236,
+      "inletCenterDeg": 119,
+      "exhaustCenterDeg": 112,
+      "ignitionAdvanceDeg": [
+        10,
+        14,
+        19,
+        17,
+        15,
+        17,
+        21,
+        24
+      ],
+      "throttleDiameterM": 0,
+      "camTravelDeg": 25,
+      "firingOrder": [
+        0,
+        4,
+        2,
+        5,
+        1,
+        3
+      ],
+      "headerLengthsM": [
+        0.29,
+        0.2,
+        0.14,
+        0.16,
+        0.21,
+        0.3
+      ],
+      "runnerLengthM": 0.36,
+      "primaryLengthM": 0.29,
+      "tailLengthM": 2.96,
+      "mechanicalGain": 0.009,
+      "exhaustResponse": 0.21,
+      "bankBias": 0.075,
+      "oddFireDeg": 0,
+      "crossBankExhaust": false,
+      "intakeControl": "continuous-cam",
+      "compressorPrimaryHz": 2350,
+      "compressorSecondaryHz": 2980
+    }
+  }
+}

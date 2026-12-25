@@ -31,7 +31,6 @@ import { groundHeight } from "~/shared/world";
 import {
   dashboardPage,
   DIAL_START,
-  DIAL_SWEEP,
   MAX_BOOST,
   PAGE,
   type BonnetPose,
@@ -41,7 +40,8 @@ import {
   cockpits,
   RearView,
 } from "../cabin";
-import { flakeTexture, CONTROLS, createPaint, NEEDLES, BACKLIGHT, LIT_INK, PANE_ORDER, Palette } from "../materials";
+import { flakeTexture, createPaint, NEEDLES, BACKLIGHT, LIT_INK, PANE_ORDER, Palette } from "../materials";
+import { addControls, dialSweeps, type Popup } from "./controls";
 import { leverTurn, type CarFittings, AXIS_X, AXIS_Z } from "./fittings";
 import { type Piece, pieces, merge, stuffOf, configureWheelMaterial, distantGeometry } from "./geometry";
 import { headlights, lightBeam, opticalNight } from "./headlights";
@@ -60,6 +60,9 @@ export class CarRig {
   private readonly page: CanvasTexture;
   private readonly palette = new Palette();
   private readonly paneTable = new Palette();
+  private readonly popups: Popup[];
+  private opening = 0;
+  private readonly dialSweeps: number[];
   readonly rear?: RearView;
   private readonly materials: Material[] = [];
   private readonly geometries: BufferGeometry[] = [];
@@ -172,9 +175,8 @@ export class CarRig {
     const present = (names: string[]) =>
       names.map((name) => source.getObjectByName(name)).filter((node) => node !== undefined);
     const fixed = pieces(present(["body", "interior", "light_head", "light_tail", "light_brake", "light_reverse"]));
-    CONTROLS.forEach((name, control) => {
-      for (const piece of pieces(present([name]))) fixed.push({ ...piece, control });
-    });
+    this.popups = addControls(source, fixed);
+    this.dialSweeps = dialSweeps(source);
     const isPaint = ({ mesh }: Piece) => mesh.material.name === "paint";
     const glass = pieces([find("glass")]);
     const rank = ({ mesh }: Piece) => PANE_ORDER.indexOf(mesh.material.name);
@@ -324,7 +326,7 @@ export class CarRig {
 
   /** Point a dial at a clamped fraction of its full scale. */
   private point(dial: number, share: number) {
-    this.spin(this.needles[dial]!, DIAL_START - DIAL_SWEEP * MathUtils.clamp(share, 0, 1));
+    this.spin(this.needles[dial]!, DIAL_START - this.dialSweeps[dial]! * MathUtils.clamp(share, 0, 1));
   }
 
   /** Switch between seated and exterior geometry according to camera position. */
@@ -408,13 +410,26 @@ export class CarRig {
     this.palette.backlight.value = lit ? BACKLIGHT : 0;
   }
 
+  private beamIntensity(lit: boolean, dt: number) {
+    if (!this.popups.length) return lit ? 18 : 0;
+    if (this.opening !== Number(lit)) {
+      this.opening = MathUtils.clamp(this.opening + (lit ? 1 : -1) * dt * 2.5, 0, 1);
+      const progress = MathUtils.smoothstep(this.opening, 0, 1);
+      for (const { control, pivot, open } of this.popups) {
+        this.turn.identity().slerp(open, progress);
+        this.move(control, pivot);
+      }
+    }
+    return lit ? 6 * this.opening : 0;
+  }
+
   /** Synchronize lamp emission and beams with the vehicle state. */
-  private updateLights(state: CarState) {
+  private updateLights(state: CarState, dt: number) {
     const { palette } = this;
     const lit = state.headlights;
     palette.optics.value = lit ? opticalNight() : state.brake > 0.02 ? -opticalNight() : 0;
     palette.light("lamp_head", lit ? 5 : 1.2);
-    palette.light("lamp_beam", lit ? 18 : 0);
+    palette.light("lamp_beam", this.beamIntensity(lit, dt));
     palette.light("lamp_tail", lit ? 1.4 : 0.1);
     palette.light("lamp_brake", state.brake > 0.02 ? 3.5 : lit ? 0.4 : 0);
     palette.light("lamp_reverse", state.gear < 0 ? 4 : 0);
@@ -467,7 +482,7 @@ export class CarRig {
     this.updateControls(state);
 
     this.updatePaint(state.paint);
-    this.updateLights(state);
+    this.updateLights(state, dt);
   }
 
   /** Release geometries, materials, textures, and lights owned by this rig. */

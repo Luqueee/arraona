@@ -22,7 +22,21 @@ export const settings = z.strictObject({
   eye: point.optional(),
   hip: point.optional(),
   bonnet: point.optional(),
+  dials: z
+    .strictObject({
+      maxKmh: z.number().positive(),
+      maxRpm: z.number().positive(),
+      // Degrees relative to the exported needles at rest.
+      tilt: z.number().optional(),
+      speedOffset: z.number().optional(),
+      rpmOffset: z.number().optional(),
+      speedSweep: z.number().positive().max(360).optional(),
+      rpmSweep: z.number().positive().max(360).optional(),
+      maskedTexture: z.string().toLowerCase().optional(),
+    })
+    .optional(),
   lamp: point.optional(),
+  popups: z.strictObject({ LIGHT_L: point, LIGHT_R: point }).optional(),
   exhausts: z.array(point).optional(),
   materials: z
     .record(
@@ -38,7 +52,9 @@ export const settings = z.strictObject({
               "lens_red",
               "lamp_brake",
               "lamp_head",
+              "lamp_beam",
               "lamp_reverse",
+              "gauge_ink",
               "needle",
               "mirror",
             ])

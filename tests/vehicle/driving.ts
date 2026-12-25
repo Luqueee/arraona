@@ -5,12 +5,10 @@
  *
  * With a mod that has a `reference.json` beside its model, every figure is printed against its reference.
  */
-import RAPIER from "@dimforge/rapier3d-compat";
 import { CARS, type CarId, type CarMod } from "@arraona/shared";
 import { specOf, type CarSpec } from "@arraona/vehicles";
-import { type CellPhysics, STEP, Simulation, idleControls, type Controls } from "@arraona/simulation";
-import { packStreets } from "@arraona/world";
-import { rasterSurfaces } from "@arraona/physics";
+import { STEP, type Simulation, idleControls, type Controls } from "@arraona/simulation";
+import { track } from "./track";
 
 const G = 9.81;
 const KMH = 3.6;
@@ -42,29 +40,6 @@ const reference: Reference | null = tests && {
   japanese: tests.japanese_280hp_final_3_266,
   rolling: tests.japanese_280hp_final_3_266.rolling_s,
 };
-
-await RAPIER.init();
-
-/** A square of asphalt of 16 km without walls. */
-function track(car: CarSpec): Simulation {
-  const far = 8000;
-  const ground = {
-    positions: new Float32Array([-far, 0, -far, -far, 0, far, far, 0, far, far, 0, -far]),
-    indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
-  };
-  const physics: CellPhysics = {
-    tiles: [{ ground, walls: null, shapes: new Float32Array(0), bounds: [-far, far, -far, far] }],
-    props: { kinds: new Uint8Array(0), places: new Float32Array(0), variants: new Uint8Array(0) },
-    surfaces: rasterSurfaces([]),
-    streets: packStreets([]),
-    parked: [],
-    start: null,
-    lowest: 0,
-  };
-  // A map without cells has no end.
-  const map = { cells: [], loaded: [{ id: "0_0" as const, x: 0, z: 0, physics }], groundHeight: () => 0 };
-  return new Simulation(RAPIER, map, { x: 0, z: 0, heading: 0 }, car);
-}
 
 type Driver = (controls: Controls, t: number) => boolean | void;
 
@@ -233,7 +208,7 @@ function homeMarket(car: CarSpec): CarSpec {
   const power = 280;
   const full = 1 + engine.boostGain * engine.maxBoost;
   // Finely enough for the curve of constant power.
-  const torque = Array.from({ length: 72 }, (_, i): readonly [number, number] => {
+  const torque = Array.from({ length: 72 }, (_, i): [number, number] => {
     const rpm = i * 100;
     const after = Math.max(
       1,
@@ -245,6 +220,24 @@ function homeMarket(car: CarSpec): CarSpec {
     return [rpm, Math.min(most, t0 + ((t1 - t0) * (rpm - r0)) / (r1 - r0))];
   });
   return { ...car, engine: { ...engine, power, torque }, gearbox: { ...gearbox, finalDrive: 3.266 } };
+}
+
+function topSpeed(car: CarSpec) {
+  const sim = track(car);
+  let top = 0;
+  drive(sim, 75, (c) => {
+    straight(sim, c);
+    squeeze(sim, c);
+    top = Math.max(top, sim.vehicle.speed);
+  });
+  sim.dispose();
+  return top * KMH;
+}
+
+if (only === "performance") {
+  const { times } = sprint(spec, [100 / KMH]);
+  console.log(JSON.stringify({ sprint: Number(times[0]!.toFixed(2)), top: Number(topSpeed(spec).toFixed(2)) }));
+  process.exit(0);
 }
 
 console.log(`${mod?.name ?? which}: ${spec.size.mass} kg and a driver of 75, ${spec.engine.power} CV\n`);
@@ -263,15 +256,7 @@ if (runs("sprint")) {
   report({ name: "Quarter mile, speed", measured: trap, unit: "km/h", wanted: reference?.export.quarter_mile?.kmh });
 }
 if (runs("top")) {
-  const sim = track(spec);
-  let top = 0;
-  drive(sim, 75, (c) => {
-    straight(sim, c);
-    squeeze(sim, c);
-    top = Math.max(top, sim.vehicle.speed);
-  });
-  report({ name: "Top speed", measured: top * KMH, unit: "km/h", wanted: wanted("top_speed_kmh") });
-  sim.dispose();
+  report({ name: "Top speed", measured: topSpeed(spec), unit: "km/h", wanted: wanted("top_speed_kmh") });
 }
 if (runs("brake")) {
   report({

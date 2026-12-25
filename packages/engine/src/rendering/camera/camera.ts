@@ -4,6 +4,8 @@ import type { PerspectiveCamera } from "three";
 import type { CarSize, Runtime } from "@arraona/shared";
 import { GROUPS, type Rapier, type Vehicle } from "@arraona/physics";
 import { lookDownLimit, smoothstep } from "./look";
+import { HeadMotion } from "./head-motion";
+import { CameraShake } from "./shake";
 
 /** Where the lenses fixed to a car sit, in the car's frame. */
 export interface Lenses {
@@ -74,16 +76,8 @@ const TOO_CLOSE = 0.65;
 const PITCH_MIN = -1.25;
 const PITCH_MAX = 0.65;
 
-/** Shake at full effect, radians. Trauma builds up with knocks and counts squared. */
-const SPEED_SHAKE = 0.0016;
-const RUMBLE_SHAKE = 0.0026;
-const TRAUMA_SHAKE = 0.045;
-
 const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
 const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt);
-
-/** Smooth noise in [-1, 1] from sines that never line up. */
-const wobble = (t: number) => (Math.sin(t * 2.1) + Math.sin(t * 3.7 + 1.3) + Math.sin(t * 6.3 + 0.7)) / 3;
 
 export class CameraRig {
   yaw = 0;
@@ -97,9 +91,8 @@ export class CameraRig {
   private fov = FOV_SLOW;
   private mode: Runtime["mode"] = "car";
   private lookingBack = false;
-  private trauma = 0;
-  private time = 0;
-  private beat = 0;
+  private readonly head = new HeadMotion();
+  private readonly shake = new CameraShake();
   private anchorY = 0;
   private started = false;
   private readonly anchor = new Vector3();
@@ -149,6 +142,7 @@ export class CameraRig {
 
   /** The player changed cars. */
   setCar(size: CarSize, { eye, bonnet, cockpitPitch = -0.087 }: Lenses) {
+    this.head.reset();
     this.size = size;
     this.bonnet.eye.fromArray(bonnet);
     this.cockpit.eye.fromArray(eye);
@@ -157,6 +151,7 @@ export class CameraRig {
 
   /** Jumps behind the subject without easing, after a teleport or a reset. */
   snap(heading: number) {
+    this.head.reset();
     this.yaw = heading;
     this.pitch = this.mode === "car" ? CHASE.near.pitch : ON_FOOT.pitch;
     this.lookingBack = false;
@@ -179,7 +174,7 @@ export class CameraRig {
 
   /** Velocity lost in a knock, m/s. */
   jolt(impact: number) {
-    if (impact > 0.6) this.trauma = Math.min(1, this.trauma + impact / 11);
+    this.shake.jolt(impact);
   }
 
   /** Looks behind the car for as long as it is held. */
@@ -229,12 +224,12 @@ export class CameraRig {
       : FOV_SLOW;
     this.fov += (target - this.fov) * ease(3, dt);
 
-    const { view } = this;
-    const outside = !driving || this.lookingBack || view === "near" || view === "far";
-    const mount = outside ? null : view === "bonnet" ? this.bonnet : this.cockpit;
+    const mount = this.inside ? (this.view === "bonnet" ? this.bonnet : this.cockpit) : null;
+    if (mount === this.cockpit) this.head.update(dt, vehicle);
+    else this.head.reset();
     if (mount) this.ride(dt, camera, runtime, mount);
     else this.chase(dt, camera, runtime, vehicle, speed, sliding, switched);
-    this.shake(dt, camera, vehicle, driving, mount !== null);
+    this.shake.update(dt, camera, driving ? vehicle : null, mount !== null);
 
     runtime.viewHeading = mount || !driving ? this.yaw : wrap(this.yaw + this.swing);
     const near = mount?.near ?? NEAR;
@@ -245,27 +240,6 @@ export class CameraRig {
     }
   }
 
-  /** Turns the finished view by a hair: engine and road at speed, the texture of the surface, and knocks. */
-  private shake(dt: number, camera: PerspectiveCamera, vehicle: Vehicle, driving: boolean, mounted: boolean) {
-    this.time += dt;
-    this.trauma = Math.max(0, this.trauma - dt * 1.7);
-    // Above some 12 Hz a frame rate of 60 would alias, so fast surfaces shake at their limit.
-    this.beat += Math.min(12, vehicle.rumbleRate) * 2 * Math.PI * dt;
-    const pace = driving ? Math.min(1, Math.abs(vehicle.speed) / 44) : 0;
-    // A camera bolted to the car already moves with it.
-    const share = mounted ? 0.6 : 1;
-    const speed = SPEED_SHAKE * pace * pace * share;
-    const rumble = driving ? RUMBLE_SHAKE * vehicle.rumble * share : 0;
-    const knock = TRAUMA_SHAKE * this.trauma * this.trauma;
-    if (speed + rumble + knock < 1e-5) return;
-    const { time: t, beat } = this;
-    const x = speed * wobble(t * 7.3) + rumble * Math.sin(beat) + knock * wobble(t * 11 + 40);
-    const y = speed * wobble(t * 6.1 + 9) + rumble * 0.4 * Math.sin(beat * 0.73 + 1) + knock * wobble(t * 10 + 80);
-    const z =
-      speed * 0.7 * wobble(t * 5.2 + 21) + rumble * 0.6 * Math.sin(beat * 0.61 + 2) + knock * 0.8 * wobble(t * 9 + 5);
-    camera.quaternion.multiply(this.lookRotation.setFromEuler(this.euler.set(x, y, z)));
-  }
-
   private ride(dt: number, camera: PerspectiveCamera, { car }: Runtime, mount: Mount) {
     if (this.sinceLook > RECENTRE_AFTER) {
       const recenter = ease(4, dt);
@@ -273,12 +247,20 @@ export class CameraRig {
       this.lookPitch -= this.lookPitch * recenter;
     }
     this.carRotation.fromArray(car.quaternion);
-    camera.position.copy(mount.eye).applyQuaternion(this.carRotation);
+    camera.position.copy(mount.eye);
+    if (mount === this.cockpit) camera.position.add(this.head.offset);
+    camera.position.applyQuaternion(this.carRotation);
     camera.position.x += car.position[0];
     camera.position.y += car.position[1];
     camera.position.z += car.position[2];
+    camera.quaternion.copy(this.carRotation);
+    if (mount === this.cockpit) {
+      // Stabilize the gaze against body roll before applying the driver's own look.
+      const { x, z } = this.head.offset;
+      camera.quaternion.multiply(this.lookRotation.setFromEuler(this.euler.set(z * 0.45, 0, x * 0.6)));
+    }
     this.lookRotation.setFromEuler(this.euler.set(this.lookPitch + mount.pitch, this.lookYaw, 0));
-    camera.quaternion.copy(this.carRotation).multiply(this.lookRotation);
+    camera.quaternion.multiply(this.lookRotation);
     camera.getWorldDirection(this.direction);
     this.yaw = Math.atan2(-this.direction.x, -this.direction.z);
     this.started = false;

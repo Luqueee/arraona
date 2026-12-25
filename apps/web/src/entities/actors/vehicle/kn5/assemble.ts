@@ -1,6 +1,6 @@
 import { Matrix4, Vector3 } from "three";
 
-import { ATLAS_SIZE, PADDING, makeAtlas } from "./atlas";
+import { ATLAS_SIZE, makeAtlas } from "./atlas";
 import type { Finish, Part, Point, Vehicle } from "./model";
 import type { Kn5File, Kn5Material, Kn5Node } from "./parse";
 import type { Settings } from "./settings";
@@ -67,6 +67,11 @@ function extraPoints(points: Record<string, Point>, config: Settings, nodes: Map
     points.gear_knob = config.shifter.knob;
   }
   if (config.lamp) points.lamp = config.lamp;
+  for (const name of Object.keys(config.popups ?? {})) {
+    const node = nodes.get(name);
+    if (!node) throw new Error(`Missing KN5 headlight pivot: ${name}`);
+    points[name] = position(node).applyMatrix4(frame).toArray();
+  }
   config.exhausts?.forEach((p, i) => {
     points[`exhaust_${i}`] = p;
   });
@@ -76,10 +81,19 @@ function extraPoints(points: Record<string, Point>, config: Settings, nodes: Map
   }
 }
 
+// A dial may contain a nested transform with the same name as its rotation pivot.
+function outerTransforms(source: Kn5File) {
+  const nodes = new Map<string, Kn5Node>();
+  for (const n of source.nodes) {
+    if (!n.mesh && n.active && !nodes.has(n.name)) nodes.set(n.name, n);
+  }
+  return nodes;
+}
+
 /** KN5 uses metres, +Z forward and +X left. The suspension expects a ground
  * origin half way between axles; hub heights need not equal tyre radii. */
 function fittings(source: Kn5File, config: Settings) {
-  const nodes = new Map(source.nodes.filter((n) => !n.mesh && n.active).map((n) => [n.name, n]));
+  const nodes = outerTransforms(source);
   const hub = (corner: string) => {
     const node = nodes.get(`WHEEL_${corner}`);
     if (!node) throw new Error(`Missing KN5 wheel ${corner}`);
@@ -143,6 +157,13 @@ function collection(source: Kn5File, config: Settings): Collection {
   };
 }
 
+function alignNeedle(matrix: Matrix4, group: string, dials: Settings["dials"]) {
+  const offset = group === "needle_speed" ? dials?.speedOffset : dials?.rpmOffset;
+  // Undo the dial's tilt before spinning; the parent restores it after rotation.
+  if (dials?.tilt) matrix.premultiply(new Matrix4().makeRotationX((-dials.tilt * Math.PI) / 180));
+  matrix.premultiply(new Matrix4().makeRotationZ((((offset ?? 0) - 130) * Math.PI) / 180));
+}
+
 function partMatrix(node: Kn5Node, group: string, context: Collection) {
   const { frame, points, tilt } = context;
   const matrix = new Matrix4().multiplyMatrices(frame, node.world);
@@ -153,21 +174,20 @@ function partMatrix(node: Kn5Node, group: string, context: Collection) {
     matrix.elements[14] -= pivot[2];
     // KN5 needles already rest at zero; CarRig starts at +130 degrees.
     if (group === "steering_wheel") matrix.premultiply(new Matrix4().makeRotationX(tilt));
-    if (group.startsWith("needle_")) matrix.premultiply(new Matrix4().makeRotationZ((-130 * Math.PI) / 180));
+    if (group.startsWith("needle_")) alignNeedle(matrix, group, context.config.dials);
   }
   return matrix;
 }
 
 function meshGroup(node: Kn5Node, material: { name: string; pane: boolean }, mode: Mode, config: Settings) {
-  const shifter = mode === "near" && config.shifter?.meshes.includes(node.name) ? config.shifter : null;
-  const group = shifter
-    ? "gear_lever"
-    : mode === "shadow"
-      ? "shadow"
-      : mode === "near" && material.pane
-        ? "glass"
-        : groupFor(node.path, material.name, mode === "far");
-  return { group, shifter };
+  if (mode === "shadow") return { group: "shadow" };
+  if (mode === "near") {
+    if (config.shifter?.meshes.includes(node.name)) return { group: "gear_lever", shifter: config.shifter };
+    const popup = config.popups && node.path.match(/\/(LIGHT_[LR])\//)?.[1];
+    if (popup) return { group: popup };
+    if (material.pane) return { group: "glass" };
+  }
+  return { group: groupFor(node.path, material.name, mode === "far") };
 }
 
 function usableMesh(node: Kn5Node) {
@@ -205,13 +225,10 @@ function collect(file: Kn5File, mode: Mode, context: Collection) {
   }
 }
 
-function mapUvs(slots: Map<string, number>, mapped: Map<Part, number>) {
-  const cols = Math.ceil(Math.sqrt(slots.size));
-  const tile = Math.floor(ATLAS_SIZE / cols);
+function mapUvs(tiles: Awaited<ReturnType<typeof makeAtlas>>["tiles"], mapped: Map<Part, number>) {
   for (const [part, slot] of mapped) {
     const { uv } = part.mesh;
-    const x = (slot % cols) * tile + PADDING,
-      y = Math.floor(slot / cols) * tile + PADDING;
+    const { x, y, width, height } = tiles[slot]!;
     // AC exports commonly use [-1,0] for V. Shift the whole island, not
     // individual vertices: wrapping the upper endpoint would invert seams.
     let u = 0,
@@ -222,10 +239,9 @@ function mapUvs(slots: Map<string, number>, mapped: Map<Part, number>) {
     }
     u = Math.floor((u * 2) / uv.length);
     v = Math.floor((v * 2) / uv.length);
-    const span = tile - 2 * PADDING;
     for (let i = 0; i < uv.length; i += 2) {
-      uv[i] = (x + Math.min(1, Math.max(0, uv[i]! - u)) * span) / ATLAS_SIZE;
-      uv[i + 1] = (y + Math.min(1, Math.max(0, uv[i + 1]! - v)) * span) / ATLAS_SIZE;
+      uv[i] = (x + Math.min(1, Math.max(0, uv[i]! - u)) * width) / ATLAS_SIZE;
+      uv[i + 1] = (y + Math.min(1, Math.max(0, uv[i + 1]! - v)) * height) / ATLAS_SIZE;
     }
   }
 }
@@ -245,7 +261,10 @@ export async function assemble(
     if (!parts.some((p) => p.group === group)) throw new Error(`Missing KN5 geometry: ${group}`);
   if (config.shifter && !parts.some((part) => part.group === "gear_lever"))
     throw new Error("Missing KN5 shifter geometry");
-  if (!slots.size) return { parts, points, tilt };
-  mapUvs(slots, mapped);
-  return { parts, points, tilt, atlas: await makeAtlas(source.textures, [...slots.keys()]) };
+  const vehicle: Vehicle = { parts, points, tilt, dials: config.dials, popups: config.popups };
+  if (!slots.size) return vehicle;
+  const { atlas, tiles } = await makeAtlas(source.textures, [...slots.keys()], config.dials?.maskedTexture);
+  mapUvs(tiles, mapped);
+  vehicle.atlas = atlas;
+  return vehicle;
 }

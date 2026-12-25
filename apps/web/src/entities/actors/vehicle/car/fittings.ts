@@ -203,6 +203,11 @@ function measureRim(steering: Object3D) {
   return { wheelRadius: outer - rimThickness / 2, rimThickness, rimOffset: (front + back) / 2 };
 }
 
+function instrumentLimits(scene: Object3D, base: CarFittings) {
+  const dials = scene.userData.dials;
+  return { maxKmh: dials?.maxKmh ?? base.maxKmh, maxRpm: dials?.maxRpm ?? base.maxRpm };
+}
+
 /** A mod says where things are with named points in its model; what it leaves out it shares with its base. */
 function readFittings(scene: Object3D, base: CarFittings, { dynamics, id }: CarMod): CarFittings {
   const point = (name: string): Point | null => {
@@ -230,6 +235,7 @@ function readFittings(scene: Object3D, base: CarFittings, { dynamics, id }: CarM
     gearKnob: point("gear_knob"),
     ...readControls(scene),
     gears: dynamics?.gearbox?.gears.length ?? base.gears,
+    ...instrumentLimits(scene, base),
     lamp: point("lamp") ?? base.lamp,
     rearTyre: 1,
     exhausts,

@@ -1,0 +1,186 @@
+{
+  "id": "honda-nsx",
+  "variant": "Honda NSX (preparación de circuito)",
+  "year": null,
+  "market": "track",
+  "preparation": "race",
+  "sources": [
+    {
+      "reference": "Arraona vehicle specification (pre-migration): honda-nsx",
+      "fields": [
+        "variant",
+        "name",
+        "power",
+        "idle",
+        "redline",
+        "torque",
+        "turbos"
+      ]
+    }
+  ],
+  "estimates": [
+    "Unverified factory specifications and market assumptions",
+    "Drivetrain and boost calibration",
+    "Synthesis geometry, timing and acoustic response",
+    "Release valve, ECU cuts, mixture, catalysts and silencing"
+  ],
+  "layout": "v",
+  "displacementCc": 3493,
+  "aspiration": "parallel",
+  "release": "vented",
+  "torqueBasis": "unboosted-nm-at-rpm",
+  "name": "V6 biturbo de competición, 3,5 litros",
+  "power": 560,
+  "idle": 1000,
+  "redline": 8000,
+  "torque": [
+    [
+      0,
+      100
+    ],
+    [
+      1000,
+      190
+    ],
+    [
+      2500,
+      268
+    ],
+    [
+      4000,
+      283
+    ],
+    [
+      5500,
+      317
+    ],
+    [
+      6500,
+      311
+    ],
+    [
+      7500,
+      291
+    ],
+    [
+      8000,
+      256
+    ],
+    [
+      8300,
+      0
+    ]
+  ],
+  "boostGain": 0.8,
+  "maxBoost": 1,
+  "turbos": [
+    {
+      "pressure": 0.5,
+      "from": 1700,
+      "to": 3800,
+      "lag": 0.36
+    },
+    {
+      "pressure": 0.5,
+      "from": 1700,
+      "to": 3800,
+      "lag": 0.36
+    }
+  ],
+  "friction": [
+    28,
+    0.012
+  ],
+  "inertia": 0.25,
+  "exhaust": {
+    "limiter": "ignition",
+    "shift": "ignition",
+    "overrunFuel": 0.34,
+    "retard": 0.42,
+    "antilag": 0,
+    "catalyst": 0.12,
+    "muffler": 0.15
+  },
+  "synthesis": {
+    "tone": [
+      1450,
+      2700,
+      0.48
+    ],
+    "level": [
+      0.33,
+      0.46,
+      0.45,
+      0.09
+    ],
+    "fallback": {
+      "tone": [
+        700,
+        1500,
+        0.22
+      ],
+      "level": [
+        0.24,
+        0.85,
+        0.16,
+        0.08
+      ],
+      "firingsPerRevolution": 3
+    },
+    "native": {
+      "kind": "piston",
+      "cylinders": 6,
+      "boreM": 0.091,
+      "strokeM": 0.0895,
+      "rodM": 0.153,
+      "compressionRatio": 10,
+      "intakeLiftM": 0.0105,
+      "exhaustLiftM": 0.01,
+      "inletValves": 2,
+      "inletDiameterM": 0.035,
+      "exhaustDiameterM": 0.03,
+      "camDurationDeg": 256,
+      "inletCenterDeg": 120,
+      "exhaustCenterDeg": 112,
+      "ignitionAdvanceDeg": [
+        10,
+        12,
+        16,
+        20,
+        18,
+        21,
+        24,
+        27
+      ],
+      "throttleDiameterM": 0,
+      "camTravelDeg": 20,
+      "firingOrder": [
+        0,
+        3,
+        1,
+        4,
+        2,
+        5
+      ],
+      "headerLengthsM": [
+        0.31,
+        0.19,
+        0.26,
+        0.24,
+        0.16,
+        0.29
+      ],
+      "runnerLengthM": 0.26,
+      "primaryLengthM": 0.21,
+      "tailLengthM": 1.43,
+      "mechanicalGain": 0.014,
+      "exhaustResponse": 0.36,
+      "bankBias": 0.37,
+      "oddFireDeg": 0,
+      "crossBankExhaust": false,
+      "intakeControl": "continuous-cam",
+      "compressorPrimaryHz": 2700,
+      "compressorSecondaryHz": 3900
+    }
+  }
+}

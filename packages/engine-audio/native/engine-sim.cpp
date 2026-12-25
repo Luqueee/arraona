@@ -126,7 +126,7 @@ static void configureCylinder(int slot) {
     inletCam.setLobeCenterline(i, offsets[i] + (360 + motor->ports.inletCenter) * degree);
     outletCam.setLobeCenterline(i, offsets[i] + (360 - motor->ports.exhaustCenter) * degree);
     // The S63 routes alternating firings across the V to its two turbines.
-    const bool second = motor == &s63 ? slot % 2 : motor->count > 4 && i >= motor->count / 2;
+    const bool second = motor->crossBankExhaust ? slot % 2 : motor->count > 4 && i >= motor->count / 2;
     auto &pipe = exhaust[second];
     head.setExhaustSystem(i, &pipe);
     head.setHeaderPrimaryLength(i, motor->headers[i]);
@@ -151,31 +151,44 @@ static float *initialize(float rate, const Motor &profile) {
     return audio.initialize(rate, hz);
 }
 
-// One instance per active car. Use stable garage ids, not array positions.
-#define PROFILE(id, spec) extern "C" __attribute__((export_name(id))) \
-    float *init_##spec(float rate) { return initialize(rate, spec); }
-PROFILE("vallesa", ae86)
-PROFILE("toyota-corolla-bz", blacktop)
-PROFILE("toyota-sera", sera)
-PROFILE("bmw-m4-modified", s58)
-PROFILE("bmw-m8-competition", s63)
-PROFILE("nissan-skyline-r34", rb26)
-PROFILE("toyota-supra-rz", jzGte)
-PROFILE("honda-nsx", nsx)
-PROFILE("mercedes-amg-gt3", m159)
-PROFILE("lamborghini-gallardo-lp560", gallardo)
-PROFILE("ferrari-599xx", f140xx)
-PROFILE("ferrari-daytona-sp3", f140hc)
+// Configuration is copied once per worklet instance, in the order written by
+// engine-worklet.js. The simulation owns the resulting structures for its lifetime.
+static double config[80];
+static Motor configuredMotor;
+static RotarySpec configuredRotary;
+EXPORT(configuration) double *configuration() { return config; }
 
-static float *initializeRotary(float rate, const RotarySpec &profile) {
-    rotary.initialize(profile, hz);
-    compressors = profile.turbos;
-    return audio.initialize(rate, hz);
-}
-
-EXPORT(garbi) float *initRx7(float rate) { return initializeRotary(rate, rew); }
-extern "C" __attribute__((export_name("mazda-787b"))) float *init787(float rate) {
-    return initializeRotary(rate, r26b);
+EXPORT(initialize) float *initializeConfigured(float rate) {
+    const double *p = config;
+    const bool isRotary = *p++ != 0;
+    Compressors pair{float(*p++), float(*p++), float(*p++), float(*p++)};
+    if (isRotary) {
+        auto &r = configuredRotary;
+        r.rotors = int(*p++); r.compression = *p++; r.intakeEnd = *p++;
+        r.burnTurns = *p++; r.exhaustStart = *p++; r.inletCfm = *p++; r.outletCfm = *p++;
+        for (double &length : r.lengths) length = *p++;
+        r.variableIntake = *p++ != 0; r.exhaustResponse = *p++;
+        r.turbos = pair;
+        motor = nullptr;
+        rotary.initialize(r, hz);
+        compressors = pair;
+        return audio.initialize(rate, hz);
+    }
+    auto &m = configuredMotor;
+    m.count = int(*p++); m.bore = *p++; m.stroke = *p++; m.rod = *p++;
+    m.compression = *p++; m.intakeLift = *p++; m.exhaustLift = *p++;
+    auto &v = m.ports;
+    v.inletValves = int(*p++); v.inletDiameter = *p++; v.exhaustDiameter = *p++;
+    v.duration = *p++; v.inletCenter = *p++; v.exhaustCenter = *p++;
+    for (double &advance : v.advance) advance = *p++;
+    v.throttleDiameter = *p++; v.camTravel = *p++;
+    for (int &cylinder : m.firing) cylinder = int(*p++);
+    for (double &length : m.headers) length = *p++;
+    m.runner = *p++; m.primary = *p++; m.tail = *p++; m.mechanical = *p++;
+    m.exhaustResponse = *p++; m.bankBias = *p++; m.oddFireDegrees = *p++;
+    m.crossBankExhaust = *p++ != 0; m.intakeControl = int(*p++);
+    m.turbos = pair;
+    return initialize(rate, m);
 }
 
 static double step() {

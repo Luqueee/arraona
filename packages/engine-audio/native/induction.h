@@ -4,7 +4,7 @@
 // areas in series. Engine Simulator accepts standard cubic feet per minute.
 static double portFlow(const Ports &ports, double lift, bool inlet) {
     const double diameter = inlet ? ports.inletDiameter : ports.exhaustDiameter;
-    const double valves = inlet ? ports.inletValves : 2;
+    const double valves = inlet ? ports.inletValves : std::min(ports.inletValves, 2);
     const double curtain = constants::pi * diameter * lift;
     const double throat = constants::pi * .25 * std::pow(.86 * diameter, 2);
     const double area = valves * curtain * throat / std::hypot(curtain, throat);
@@ -34,18 +34,18 @@ public:
         count = diameter > 0 ? spec.count : 1;
         for (int i = 0; i < count; ++i) throttles[i].initialize(port);
         for (int i = 0; i < spec.count; ++i) head.setIntake(i, &throttles[count == 1 ? 0 : i]);
-        if (&spec == &ae86) runnerFlow = GasSystem::k_carb(220);
+        if (spec.intakeControl == 1) runnerFlow = GasSystem::k_carb(220);
     }
 
     void control(const Motor &spec, double rpm, double pedal, double dt, Camshaft &cam,
                  const double *offsets, DrivenChamber *chambers) {
-        if (&spec == &ae86) {
+        if (spec.intakeControl == 1) {
             // T-VIS closes one of two parallel runners, not an intake valve.
             actuator += (double(rpm > 4400) - actuator) * (dt / .06);
             for (int i = 0; i < 4; ++i) chambers[i].setRunnerFlow(runnerFlow * (.5 + .5 * actuator));
         } else if (spec.ports.camTravel > 0) {
             // Two-position VVT on the Blacktop, estimated continuous phasing elsewhere.
-            const double target = &spec == &blacktop ? double(pedal > .2 && rpm > 1600 && rpm < 6500)
+            const double target = spec.intakeControl == 2 ? double(pedal > .2 && rpm > 1600 && rpm < 6500)
                 : std::clamp(std::min((rpm - 900) / 1700, (7000 - rpm) / 2500), 0., 1.) * pedal;
             actuator += (target - actuator) * (dt / .06);
             const double center = (360 + spec.ports.inletCenter - spec.ports.camTravel * actuator) * constants::pi / 180;

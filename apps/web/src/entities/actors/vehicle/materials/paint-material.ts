@@ -3,7 +3,15 @@ import { type DataTexture, type Matrix4, MeshPhysicalMaterial, type MeshStandard
 import * as Engine from "@arraona/engine";
 
 /** Moving parts share the body draws. Each vertex stores a control index and a weight. */
-export const CONTROLS = ["gear_lever", "gear_boot", "pedal_clutch", "pedal_brake", "pedal_throttle"] as const;
+export const CONTROLS = [
+  "gear_lever",
+  "gear_boot",
+  "pedal_clutch",
+  "pedal_brake",
+  "pedal_throttle",
+  "LIGHT_L",
+  "LIGHT_R",
+] as const;
 
 export const CONTROL_NORMAL = `#include <beginnormal_vertex>
 mat4 control = uMove[ max( int( aPart.y + 0.5 ) - 1, 0 ) ];

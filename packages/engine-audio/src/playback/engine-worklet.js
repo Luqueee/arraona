@@ -38,21 +38,6 @@ class EngineSource extends AudioWorkletProcessor {
   }
 }
 
-// Fallback firing rate per shaft revolution: two per 13B, four per R26B.
-const firings = {
-  garbi: 2,
-  "mazda-787b": 4,
-  "bmw-m4-modified": 3,
-  "bmw-m8-competition": 4,
-  "honda-nsx": 3,
-  "nissan-skyline-r34": 3,
-  "toyota-supra-rz": 3,
-  "mercedes-amg-gt3": 4,
-  "lamborghini-gallardo-lp560": 5,
-  "ferrari-599xx": 6,
-  "ferrari-daytona-sp3": 6,
-};
-
 class EngineProcessor extends EngineSource {
   static get parameterDescriptors() {
     return [
@@ -64,7 +49,7 @@ class EngineProcessor extends EngineSource {
 
   constructor({ processorOptions }) {
     super();
-    this.firings = Object.hasOwn(firings, processorOptions.id) ? firings[processorOptions.id] : 2;
+    this.firings = processorOptions.firings;
     this.phase = 0;
     this.cylinder = 0;
     this.jitter = 1;
@@ -148,8 +133,68 @@ class SimulatedEngine extends EngineSource {
     const { exports } = new WebAssembly.Instance(processorOptions.module, imports);
     exports._initialize();
     this.render = exports.render;
-    const output = exports[processorOptions.profile](sampleRate);
+    const { native } = processorOptions.synthesis;
+    const turbos = processorOptions.turbos;
+    const values = [
+      native.kind === "rotary" ? 1 : 0,
+      turbos[0]?.pressure ?? 0,
+      turbos[1]?.pressure ?? 0,
+      native.compressorPrimaryHz,
+      native.compressorSecondaryHz,
+    ];
+    const pad = (array, length) => Array.from({ length }, (_, i) => array[i] ?? 0);
+    this.configure(values, native, pad);
+    new Float64Array(exports.memory.buffer, exports.configuration(), values.length).set(values);
+    const output = exports.initialize(sampleRate);
     this.samples = new Float32Array(exports.memory.buffer, output, 128);
+  }
+
+  configure(values, native, pad) {
+    if (native.kind === "rotary") {
+      values.push(
+        native.rotors,
+        native.compressionRatio,
+        native.intakeEndTurns,
+        native.burnTurns,
+        native.exhaustStartTurns,
+        native.inletCfm,
+        native.outletCfm,
+        ...pad(native.exhaustLengthsM, 4),
+        Number(native.variableIntake),
+        native.exhaustResponse,
+      );
+    } else {
+      const control = { none: 0, "two-stage-runner": 1, "two-position-cam": 2, "continuous-cam": 3 };
+      values.push(
+        native.cylinders,
+        native.boreM,
+        native.strokeM,
+        native.rodM,
+        native.compressionRatio,
+        native.intakeLiftM,
+        native.exhaustLiftM,
+        native.inletValves,
+        native.inletDiameterM,
+        native.exhaustDiameterM,
+        native.camDurationDeg,
+        native.inletCenterDeg,
+        native.exhaustCenterDeg,
+        ...native.ignitionAdvanceDeg,
+        native.throttleDiameterM,
+        native.camTravelDeg,
+        ...pad(native.firingOrder, 12),
+        ...pad(native.headerLengthsM, 12),
+        native.runnerLengthM,
+        native.primaryLengthM,
+        native.tailLengthM,
+        native.mechanicalGain,
+        native.exhaustResponse,
+        native.bankBias,
+        native.oddFireDeg,
+        Number(native.crossBankExhaust),
+        control[native.intakeControl],
+      );
+    }
   }
 
   process(_inputs, [output], { rpm, load, throttle, boost, primary, secondary, pop }) {

@@ -1,0 +1,173 @@
+{
+  "id": "lamborghini-gallardo-lp560",
+  "variant": "Lamborghini Gallardo LP 560-4",
+  "year": null,
+  "market": "unspecified",
+  "preparation": "stock",
+  "sources": [
+    {
+      "reference": "Arraona vehicle specification (pre-migration): lamborghini-gallardo-lp560",
+      "fields": [
+        "variant",
+        "name",
+        "power",
+        "idle",
+        "redline",
+        "torque",
+        "turbos"
+      ]
+    }
+  ],
+  "estimates": [
+    "Unverified factory specifications and market assumptions",
+    "Drivetrain and boost calibration",
+    "Synthesis geometry, timing and acoustic response",
+    "Release valve, ECU cuts, mixture, catalysts and silencing"
+  ],
+  "layout": "v",
+  "displacementCc": 5204,
+  "aspiration": "natural",
+  "release": "none",
+  "torqueBasis": "unboosted-nm-at-rpm",
+  "name": "V10 atmosférico, 5,2 litros",
+  "power": 560,
+  "idle": 800,
+  "redline": 8000,
+  "torque": [
+    [
+      0,
+      100
+    ],
+    [
+      800,
+      170
+    ],
+    [
+      2000,
+      340
+    ],
+    [
+      4000,
+      450
+    ],
+    [
+      6500,
+      540
+    ],
+    [
+      8000,
+      492
+    ],
+    [
+      8300,
+      0
+    ]
+  ],
+  "boostGain": 0,
+  "maxBoost": 0,
+  "turbos": [],
+  "friction": [
+    24,
+    0.012
+  ],
+  "inertia": 0.24,
+  "exhaust": {
+    "limiter": "fuel",
+    "shift": "fuel",
+    "overrunFuel": 0.06,
+    "retard": 0.08,
+    "antilag": 0,
+    "catalyst": 0.78,
+    "muffler": 0.56
+  },
+  "synthesis": {
+    "tone": [
+      1250,
+      2900,
+      0.5
+    ],
+    "level": [
+      0.31,
+      0.42,
+      0.41,
+      0.09
+    ],
+    "fallback": {
+      "tone": [
+        700,
+        1500,
+        0.22
+      ],
+      "level": [
+        0.24,
+        0.85,
+        0.16,
+        0.08
+      ],
+      "firingsPerRevolution": 5
+    },
+    "native": {
+      "kind": "piston",
+      "cylinders": 10,
+      "boreM": 0.0845,
+      "strokeM": 0.0928,
+      "rodM": 0.154,
+      "compressionRatio": 12.5,
+      "intakeLiftM": 0.011,
+      "exhaustLiftM": 0.0105,
+      "inletValves": 2,
+      "inletDiameterM": 0.0325,
+      "exhaustDiameterM": 0.028,
+      "camDurationDeg": 268,
+      "inletCenterDeg": 118,
+      "exhaustCenterDeg": 110,
+      "ignitionAdvanceDeg": [
+        9,
+        12,
+        18,
+        23,
+        26,
+        28,
+        30,
+        32
+      ],
+      "throttleDiameterM": 0,
+      "camTravelDeg": 18,
+      "firingOrder": [
+        0,
+        5,
+        4,
+        9,
+        1,
+        6,
+        2,
+        7,
+        3,
+        8
+      ],
+      "headerLengthsM": [
+        0.49,
+        0.41,
+        0.35,
+        0.43,
+        0.53,
+        0.47,
+        0.39,
+        0.34,
+        0.41,
+        0.51
+      ],
+      "runnerLengthM": 0.23,
+      "primaryLengthM": 0.28,
+      "tailLengthM": 1.38,
+      "mechanicalGain": 0.018,
+      "exhaustResponse": 0.41,
+      "bankBias": 0.18,
+      "oddFireDeg": 18,
+      "crossBankExhaust": false,
+      "intakeControl": "continuous-cam",
+      "compressorPrimaryHz": 0,
+      "compressorSecondaryHz": 0
+    }
+  }
+}

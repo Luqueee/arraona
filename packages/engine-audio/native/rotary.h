@@ -10,9 +10,9 @@ struct RotarySpec {
     double compression, intakeEnd, burnTurns, exhaustStart, inletCfm, outletCfm;
     double lengths[4];
     Compressors turbos;
+    bool variableIntake;
+    double exhaustResponse;
 };
-static constexpr RotarySpec rew{2, 9, .76, .2, 2.13, 320, 390, {2.86, 2.75}, {.38f, .38f, 2600, 3300}};
-static constexpr RotarySpec r26b{4, 10, .83, .16, 2.05, 430, 520, {.83, .74, .77, .87}, {}};
 
 class Rotary {
     static constexpr double swept = 654 * units::cc;
@@ -71,7 +71,7 @@ public:
         double pulse = 0;
         const double turns = rpm * dt / 60;
         double intake = inlet * (.04 + .96 * throttle);
-        if (spec == &r26b) {
+        if (spec->variableIntake) {
             // Approximate ram filling: the telescopic trumpets track the second
             // intake harmonic within the available quarter-wave length range.
             const double length = std::clamp(343 * 7.5 / rpm, .30, .56);
@@ -86,7 +86,7 @@ public:
             pulse += branches[rotor].fast_f(flow);
         }
         // Turbines and the road silencer absorb more of the exhaust edge.
-        exhaust += (spec == &rew ? .22 : .56) * (pulse - exhaust);
+        exhaust += spec->exhaustResponse * (pulse - exhaust);
         return exhaust * 12000;
     }
 };

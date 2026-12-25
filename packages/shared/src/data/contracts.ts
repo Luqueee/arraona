@@ -1,4 +1,6 @@
-// Shared by the Bun pipeline (tools/) and the game (app/). Keep it free of imports.
+import type { EngineProfile } from "./engine-profile";
+
+// Shared by the Bun pipeline and the game. Keep runtime dependencies out.
 //
 // Map coordinates, metres, three.js right-handed Y-up:
 //   x = E - ORIGIN.e (east), z = ORIGIN.n - N (south), y = altitude - ORIGIN.alt   (EPSG:25831)
@@ -402,42 +404,7 @@ export type Axles = readonly [front: number, rear: number];
 
 /** Everything but its size that makes one car drive differently from another. */
 export interface CarDynamics {
-  engine: {
-    /** In a few Spanish words, for the menu. */
-    name: string;
-    /** Peak power, CV. */
-    power: number;
-    idle: number;
-    redline: number;
-    /** Crank torque with the throttle wide open and no boost, friction already taken off: [rpm, N m]. */
-    torque: readonly (readonly [number, number])[];
-    /** Extra torque for every bar of boost, as a share. */
-    boostGain: number;
-    /** Gauge pressure of all turbos together, bar. */
-    maxBoost: number;
-    /** Each adds its pressure, bar, between two engine speeds, and takes `lag` seconds to spool up at 3,000 rpm. */
-    turbos: readonly { pressure: number; from: number; to: number; lag: number }[];
-    /** Between these revs the second turbo takes its share of the exhaust before it gives anything back, bar. */
-    handOver?: { from: number; to: number; loss: number };
-    /** Friction and pumping on a closed throttle, N m: a constant and a part per rpm. */
-    friction: readonly [number, number];
-    /** Crankshaft, flywheel and clutch, kg m². */
-    inertia: number;
-    /** Unburnt fuel that goes off in the exhaust. */
-    backfire: {
-      /** Revs from which lifting off or changing up can set it off. */
-      from: number;
-      /** How often lifting off does, 0-1, how many pops that gives, and how strong they are. */
-      chance: number;
-      pops: readonly [least: number, most: number];
-      strength: readonly [least: number, most: number];
-      /** The bang of a full-throttle upshift and the pops at the limiter. 0 for none. */
-      upshift: number;
-      limiter: number;
-      /** Whether it can be seen. */
-      flames: boolean;
-    };
-  };
+  engine: EngineProfile;
   gearbox: {
     /** Physical selector, independent of automatic driving assistance. */
     selector?: "automatic" | "manual";
@@ -533,7 +500,7 @@ export interface CarMod {
   /** Side view for the menu under /mods/, nose to the left on a transparent background. Its colour does not follow the paint. */
   picture?: string;
   size: CarSize;
-  /** Built-in car whose voice it takes, and its dynamics as far as it does not bring its own. */
+  /** Built-in car supplying chassis defaults. */
   base: CarId;
   dynamics?: Partial<CarDynamics>;
   /** Shown in the credits, as the licence of the model asks. */

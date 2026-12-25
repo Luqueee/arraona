@@ -23,6 +23,20 @@ describe("DDS decoding", () => {
     expect([...decodeDds(data).rgba]).toEqual([255, 0, 0, 255, 0, 0, 0, 255]);
   });
 
+  test("keeps DXT5 dial markings and masks their background without changing opaque maps", () => {
+    const data = header(4, 4, 16);
+    const view = new DataView(data.buffer);
+    view.setUint32(84, 0x35545844, true);
+    view.setUint16(136, 0xffff, true);
+    data.set([0, 200, 0b11010000, 0b00001111, 0, 0, 0, 0xe0], 128);
+    const alpha = () => decodeDds(data, true).rgba.filter((_, i) => i % 4 === 3);
+    expect([...alpha().slice(0, 4)]).toEqual([0, 40, 255, 255]);
+    expect(alpha()[15]).toBe(255);
+    expect([...decodeDds(data).rgba.slice(0, 4)]).toEqual([255, 255, 255, 255]);
+    data.set([210, 0], 128);
+    expect([...alpha().slice(0, 4)]).toEqual([210, 180, 30, 30]);
+  });
+
   test("decodes luminance with alpha and padded rows", () => {
     const data = header(1, 2, 6);
     const view = new DataView(data.buffer);

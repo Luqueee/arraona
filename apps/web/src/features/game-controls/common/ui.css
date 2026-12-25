@@ -591,6 +591,84 @@
 
 /* ---------- car ---------- */
 
+.sheet.quick-garage {
+  @apply inset-0 m-auto max-w-[96vw] w-[65rem] h-[39rem] max-h-[94dvh];
+}
+.quick-garage .key-help {
+  @apply px-7 pt-3;
+}
+.quick-layout {
+  @apply grid grid-cols-[40%_60%] min-h-0 flex-1;
+}
+.quick-cars {
+  @apply px-4 py-2 [border-right:1px_solid_var(--ink-line)];
+}
+.quick-cars button {
+  @apply flex items-center justify-between gap-2 w-full text-left px-3 py-2 cursor-pointer rounded-sm;
+  @apply bg-transparent text-inherit [font:700_1.35rem_/_1.2_var(--display)] [border:0];
+  @apply [border-bottom:1px_solid_var(--ink-raised)] [scroll-margin:0.5rem];
+}
+.quick-cars button[aria-current="true"] {
+  @apply text-[var(--weld)];
+}
+.quick-cars button:focus {
+  @apply bg-[var(--ink-raised)] [outline:2px_solid_var(--weld)] [outline-offset:-2px];
+}
+.quick-preview {
+  @apply flex flex-col min-h-0 px-6 py-3 bg-[image:var(--twill)];
+}
+.quick-preview h3 {
+  @apply m-0 text-[1.85rem];
+}
+.quick-preview p,
+.quick-preview small {
+  @apply text-[var(--chalk-soft)];
+}
+.quick-preview .car-profile {
+  @apply flex-1 min-h-0 object-contain py-2;
+}
+.quick-preview .car-facts {
+  @apply grid-cols-3 w-full gap-x-4 gap-y-2 mb-3;
+}
+.quick-preview .car-facts span {
+  @apply flex-col [border-top:1px_solid_var(--ink-line)] pt-1;
+}
+.quick-preview .car-facts b {
+  @apply [font:700_1.55rem_/_1.2_var(--display)] tabular-nums;
+}
+@media (max-height: 490px) and (min-width: 651px) {
+  .quick-garage .sheet-head {
+    @apply pb-1;
+  }
+  .quick-preview {
+    @apply py-0;
+  }
+  .quick-preview .car-facts {
+    @apply mb-0 gap-y-0;
+  }
+  .quick-preview .car-facts b {
+    @apply text-[1.1rem];
+  }
+  .quick-preview small {
+    @apply hidden;
+  }
+}
+@media (max-width: 650px) {
+  .quick-layout {
+    @apply grid-cols-1 grid-rows-[34%_66%];
+  }
+  .quick-preview {
+    @apply px-4 py-1;
+  }
+  .quick-preview .car-facts b,
+  .quick-preview h3 {
+    @apply text-[1.15rem];
+  }
+  .quick-garage .sheet-head h2 {
+    @apply text-[1.5rem];
+  }
+}
+
 .garage-search {
   @apply sticky top-[-1.25rem] z-[3] flex items-center gap-2;
   @apply [background:var(--ink)] py-3 text-[var(--chalk-soft)] whitespace-nowrap;

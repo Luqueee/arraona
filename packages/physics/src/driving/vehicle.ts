@@ -15,6 +15,7 @@ import type { Rapier } from "../bodies";
 import type { SurfaceFeel, SurfaceMap } from "../surfaces";
 import { Wading } from "../surfaces";
 import type { WaterLevel } from "../surfaces";
+import { springForce } from "./suspension";
 
 export interface DriveControls {
   /** 0-1 each. Which pedal they press depends on the direction of travel. */
@@ -37,12 +38,6 @@ const SUBSTEPS = 8;
 /** Vertical spring and damper of a tyre, N/m and N s/m. */
 const TYRE_SPRING = 230_000;
 const TYRE_DAMPER = 500;
-/** Bump stop and the end of the damper, N/m. */
-const BUMP_STOP = 160_000;
-const DROOP_STOP = 60_000;
-/** Dampers give way above this speed, m/s, to this share of their rate: a kerb must not lift the car. */
-const DAMPER_KNEE = 0.25;
-const DAMPER_FADE = 0.35;
 /** The probes that feel the ground sit this share of the radius ahead of the hub and behind it. */
 const PROBE = 0.6;
 /** Height above the hub from which they look down, metres. */
@@ -466,7 +461,7 @@ export class Vehicle {
     if (!this.present) return;
     if (this.occupied) this.body.wakeUp();
     else if (this.body.isSleeping()) {
-      this.drivetrain.control(dt, 0, 0, 0, 0, false, true, 1);
+      this.drivetrain.control(dt, 0, 0, 0, 0, "rolling", true, 1);
       this.squeal = this.scrabble = this.rumble = 0;
       return;
     }
@@ -591,6 +586,11 @@ export class Vehicle {
     return dot(this.velocity, this.right) - this.yawRate * this.size.wheelbase * (1 - this.spec.frontShare);
   }
 
+  private shiftCondition() {
+    if (this.brake > 0) return "braking";
+    return Math.abs(this.slide) > 0.17 ? "sliding" : "rolling";
+  }
+
   private gears(dt: number, { steer, keys }: DriveControls, handbrake: boolean) {
     const { drivetrain, corners, situation: s, spec, throttle } = this;
     let driven = 0;
@@ -617,16 +617,7 @@ export class Vehicle {
     const rolling = Math.hypot(this.velocity.x, this.velocity.z) / radius;
     // The handbrake needs the clutch pressed, or it would stall the engine.
     const pressed = handbrake || this.held;
-    drivetrain.control(
-      dt,
-      throttle,
-      driven,
-      rolling,
-      this.steer,
-      Math.abs(this.slide) > 0.17 || handbrake,
-      pressed,
-      allowed,
-    );
+    drivetrain.control(dt, throttle, driven, rolling, this.steer, this.shiftCondition(), pressed, allowed);
     // The gear ratio stays fixed through all wheel substeps.
     for (const corner of corners) {
       const { share } = corner;
@@ -720,7 +711,6 @@ export class Vehicle {
     const anti = Math.abs(this.speed) > ANTI_LOCK_FROM;
     const helped = this.easy ? rearGrip(this.situation) : 1;
     const moment = this.easy && this.occupied && this.grounded() > 2 ? slideMoment(spec, this.situation) : 0;
-    const [travelUp, travelDown] = suspension.travel;
     const biased = (spec.torqueBias - 1) / (spec.torqueBias + 1) / 2;
     for (const corner of corners) {
       corner.lift = speedAlong(v, w, corner.arm, up) - corner.dropRate;
@@ -739,24 +729,18 @@ export class Vehicle {
       force.z -= v.z * air * spec.dragArea;
 
       let driven = 0;
+      // Read both ends before integrating either wheel: the bar cannot add net lift.
+      const frontBar = suspension.antiRoll[0] * (corners[1]!.wheel.drop - corners[0]!.wheel.drop);
+      const rearBar = suspension.antiRoll[1] * (corners[3]!.wheel.drop - corners[2]!.wheel.drop);
       for (let i = 0; i < 4; i++) {
         const corner = corners[i]!;
         const { wheel, axle, tyre, arm, reach, normal: n, ahead: f, aside: s } = corner;
         const { surface } = wheel;
-        const opposite = corners[i ^ 1]!.wheel;
         const rising = speedAlong(v, w, arm, up);
         const dropping = rising - corner.lift;
-        const pace = Math.abs(dropping);
-        const damped =
-          Math.sign(dropping) * (Math.min(pace, DAMPER_KNEE) + DAMPER_FADE * Math.max(0, pace - DAMPER_KNEE));
         const { drop } = wheel;
-        let spring =
-          corner.rest -
-          corner.spring * drop -
-          (dropping < 0 ? corner.bump : corner.rebound) * damped +
-          suspension.antiRoll[axle] * (opposite.drop - drop);
-        if (drop < -travelUp) spring += BUMP_STOP * (-travelUp - drop);
-        else if (drop > travelDown) spring -= DROOP_STOP * (drop - travelDown);
+        const bar = wheel.front ? frontBar : rearBar;
+        const spring = springForce(corner, drop, dropping, suspension.travel) - wheel.side * bar;
 
         let load = 0;
         const closing = corner.gap === Infinity ? 0 : speedAlong(v, w, arm, n) / dot(up, n);

@@ -1,0 +1,1214 @@
+[
+  {
+    "id": "bmw-m4-modified",
+    "name": "BMW M4 Competition Modified",
+    "description": "Deportivo alemán de seis cilindros biturbo, ensanchado y preparado visualmente para circuito.",
+    "base": "garbi",
+    "credit": {
+      "author": "Seatla Morake",
+      "license": "CC0 1.0",
+      "url": "https://www.blenderkit.com/asset-gallery-detail/7bfdea2a-0f40-4f82-80bf-e6e0ac12e8e9/",
+      "changes": "Carrocería adaptada, materiales y niveles de detalle; ruedas del Mercedes-AMG GT3 Evo CC0 de Seatla Morake (https://www.blendkit.com/asset-gallery-detail/a169eb32-117d-4d53-9215-ff39983d9335/), en lugar de los neumáticos originales de procedencia no especificada; habitáculo y mandos del juego. Dinámica estimada a partir del M4 Competition de calle, no del kit visual."
+    },
+    "size": {
+      "mass": 1725,
+      "length": 5,
+      "width": 2.124,
+      "height": 1.47,
+      "wheelbase": 2.861,
+      "track": 1.626,
+      "wheelRadius": 0.378,
+      "wheelWidth": 0.281
+    },
+    "model": "/race-cars/bmw-m4-modified/car.glb",
+    "picture": "/race-cars/bmw-m4-modified/side.webp",
+    "dynamics": {
+      "gearbox": {
+        "gears": [
+          5,
+          3.2,
+          2.14,
+          1.72,
+          1.31,
+          1,
+          0.82,
+          0.64
+        ],
+        "reverse": 3.46,
+        "finalDrive": 3.15,
+        "efficiency": 0.9,
+        "inertia": [
+          0.01,
+          0.025
+        ],
+        "clutch": 750,
+        "shiftTime": 0.18,
+        "launchRevs": 3000,
+        "upshift": 7000,
+        "liftHold": 1,
+        "kickdown": [
+          2500,
+          5800
+        ],
+        "slideKickdown": [
+          2500,
+          5500
+        ]
+      },
+      "frontDrive": 0,
+      "frontShare": 0.52,
+      "comHeight": 0.47,
+      "dragArea": 0.76,
+      "liftArea": [
+        -0.08,
+        -0.15
+      ],
+      "topSpeed": 77.8,
+      "tyres": {
+        "width": [
+          0.281,
+          0.281
+        ],
+        "radius": [
+          0.378,
+          0.378
+        ],
+        "grip": [
+          1.12,
+          1.15
+        ],
+        "along": 1.04,
+        "loadSensitivity": 0.12,
+        "peakAngle": [
+          7,
+          7
+        ],
+        "peakSlip": 0.1,
+        "relaxation": [
+          0.17,
+          0.38
+        ]
+      },
+      "suspension": {
+        "frequency": [
+          1.8,
+          1.9
+        ],
+        "bump": 0.3,
+        "rebound": 0.6,
+        "antiRoll": [
+          24000,
+          20000
+        ],
+        "rollCentre": [
+          0.06,
+          0.1
+        ],
+        "antiPitch": [
+          0.08,
+          0.12
+        ],
+        "travel": [
+          0.1,
+          0.11
+        ],
+        "unsprung": 45
+      },
+      "brakes": {
+        "pedal": 30500,
+        "handbrake": 7000,
+        "frontShare": 0.62
+      }
+    }
+  },
+  {
+    "id": "bmw-m8-competition",
+    "name": "BMW M8 Competition",
+    "description": "Gran turismo de calle con V8 biturbo y tracción total.",
+    "base": "garbi",
+    "credit": {
+      "author": "Seatla Morake",
+      "license": "CC0 1.0",
+      "url": "https://www.blenderkit.com/asset-gallery-detail/b5914359-c013-413d-a50f-1ac808dedd3f/",
+      "changes": "Carrocería y ruedas adaptadas a los ejes de Arraona, materiales, niveles de detalle e integración con el habitáculo y los mandos del juego."
+    },
+    "size": {
+      "mass": 1885,
+      "length": 4.867,
+      "width": 1.907,
+      "height": 1.362,
+      "wheelbase": 2.827,
+      "track": 1.68,
+      "wheelRadius": 0.38,
+      "wheelWidth": 0.26
+    },
+    "model": "/race-cars/bmw-m8-competition/car.glb",
+    "picture": "/race-cars/bmw-m8-competition/side.webp",
+    "dynamics": {
+      "gearbox": {
+        "gears": [
+          5,
+          3.2,
+          2.14,
+          1.72,
+          1.31,
+          1,
+          0.82,
+          0.64
+        ],
+        "reverse": 3.46,
+        "finalDrive": 3.15,
+        "efficiency": 0.88,
+        "inertia": [
+          0.01,
+          0.025
+        ],
+        "clutch": 850,
+        "shiftTime": 0.18,
+        "launchRevs": 3000,
+        "upshift": 7000,
+        "liftHold": 1,
+        "kickdown": [
+          2500,
+          5800
+        ],
+        "slideKickdown": [
+          2500,
+          5500
+        ]
+      },
+      "frontDrive": 0.35,
+      "frontShare": 0.53,
+      "comHeight": 0.5,
+      "dragArea": 0.75,
+      "liftArea": [
+        0.05,
+        0.04
+      ],
+      "topSpeed": 83.3,
+      "tyres": {
+        "width": [
+          0.275,
+          0.285
+        ],
+        "radius": [
+          0.38,
+          0.38
+        ],
+        "grip": [
+          1.1,
+          1.13
+        ],
+        "along": 1.04,
+        "loadSensitivity": 0.12,
+        "peakAngle": [
+          7,
+          7
+        ],
+        "peakSlip": 0.1,
+        "relaxation": [
+          0.17,
+          0.38
+        ]
+      },
+      "suspension": {
+        "frequency": [
+          1.7,
+          1.8
+        ],
+        "bump": 0.3,
+        "rebound": 0.6,
+        "antiRoll": [
+          24000,
+          20000
+        ],
+        "rollCentre": [
+          0.06,
+          0.1
+        ],
+        "antiPitch": [
+          0.08,
+          0.12
+        ],
+        "travel": [
+          0.1,
+          0.11
+        ],
+        "unsprung": 45
+      },
+      "brakes": {
+        "pedal": 30500,
+        "handbrake": 7000,
+        "frontShare": 0.62
+      }
+    }
+  },
+  {
+    "id": "ferrari-599xx",
+    "name": "Ferrari 599XX Evoluzione",
+    "description": "Prototipo de circuito con V12 atmosférico, gran alerón y aerodinámica extrema.",
+    "base": "garbi",
+    "credit": {
+      "author": "Seatla Morake",
+      "license": "CC0 1.0",
+      "url": "https://www.blenderkit.com/asset-gallery-detail/2624e146-d2a2-4b8d-9a8f-af464bdf4be6/",
+      "changes": "Carrocería adaptada a los ejes, materiales y niveles de detalle; ruedas del Mercedes-AMG GT3 Evo CC0 de Seatla Morake (https://www.blenderkit.com/asset-gallery-detail/a169eb32-117d-4d53-9215-ff39983d9335/) y habitáculo y mandos del juego. Se excluyeron las ruedas del modelo original, de procedencia no especificada."
+    },
+    "size": {
+      "mass": 1350,
+      "length": 4.76,
+      "width": 2.13,
+      "height": 1.38,
+      "wheelbase": 2.674,
+      "track": 1.64,
+      "wheelRadius": 0.37,
+      "wheelWidth": 0.33
+    },
+    "model": "/race-cars/ferrari-599xx/car.glb",
+    "picture": "/race-cars/ferrari-599xx/preview.webp",
+    "dynamics": {
+      "gearbox": {
+        "gears": [
+          2.9,
+          2.12,
+          1.65,
+          1.34,
+          1.12,
+          0.98
+        ],
+        "reverse": 3.2,
+        "finalDrive": 3.5,
+        "efficiency": 0.9,
+        "inertia": [
+          0.01,
+          0.025
+        ],
+        "clutch": 800,
+        "shiftTime": 0.12,
+        "launchRevs": 4500,
+        "upshift": 8700,
+        "liftHold": 1,
+        "kickdown": [
+          4200,
+          6500
+        ],
+        "slideKickdown": [
+          3500,
+          5500
+        ]
+      },
+      "frontDrive": 0,
+      "frontShare": 0.47,
+      "comHeight": 0.38,
+      "dragArea": 0.88,
+      "liftArea": [
+        -1,
+        -1.2
+      ],
+      "topSpeed": 90,
+      "tyres": {
+        "width": [
+          0.33,
+          0.33
+        ],
+        "radius": [
+          0.37,
+          0.37
+        ],
+        "grip": [
+          1.35,
+          1.38
+        ],
+        "along": 1.12,
+        "loadSensitivity": 0.12,
+        "peakAngle": [
+          6.5,
+          6.2
+        ],
+        "peakSlip": 0.1,
+        "relaxation": [
+          0.17,
+          0.38
+        ]
+      },
+      "suspension": {
+        "frequency": [
+          2.4,
+          2.6
+        ],
+        "bump": 0.3,
+        "rebound": 0.6,
+        "antiRoll": [
+          31000,
+          25000
+        ],
+        "rollCentre": [
+          0.06,
+          0.1
+        ],
+        "antiPitch": [
+          0.08,
+          0.12
+        ],
+        "travel": [
+          0.06,
+          0.07
+        ],
+        "unsprung": 42
+      },
+      "brakes": {
+        "pedal": 30500,
+        "handbrake": 7000,
+        "frontShare": 0.62
+      }
+    }
+  },
+  {
+    "id": "honda-nsx",
+    "name": "Honda NSX (preparación de circuito)",
+    "description": "Deportivo japonés de motor central, preparado para carreras con V6 biturbo y tracción trasera.",
+    "base": "garbi",
+    "credit": {
+      "author": "Lexyc16",
+      "license": "CC BY 4.0",
+      "url": "https://sketchfab.com/3d-models/1cc15628a00a4739a6b6c01128927c8d",
+      "changes": "Carrocería del NSX de calle adaptada como preparación de circuito, ruedas, materiales, niveles de detalle e integración del habitáculo y mandos del juego. Licencia: https://creativecommons.org/licenses/by/4.0/"
+    },
+    "size": {
+      "mass": 1250,
+      "length": 4.48,
+      "width": 1.99,
+      "height": 1.17,
+      "wheelbase": 2.58,
+      "track": 1.59,
+      "wheelRadius": 0.33,
+      "wheelWidth": 0.24
+    },
+    "model": "/race-cars/honda-nsx/car.glb",
+    "picture": "/race-cars/honda-nsx/side.webp",
+    "dynamics": {
+      "gearbox": {
+        "gears": [
+          3.066,
+          2.136,
+          1.517,
+          1.147,
+          0.921,
+          0.738
+        ],
+        "reverse": 3.2,
+        "finalDrive": 4.235,
+        "efficiency": 0.9,
+        "inertia": [
+          0.01,
+          0.025
+        ],
+        "clutch": 800,
+        "shiftTime": 0.12,
+        "launchRevs": 5500,
+        "upshift": 7800,
+        "liftHold": 1,
+        "kickdown": [
+          4200,
+          6500
+        ],
+        "slideKickdown": [
+          3500,
+          5500
+        ]
+      },
+      "frontDrive": 0,
+      "frontShare": 0.43,
+      "comHeight": 0.36,
+      "dragArea": 0.8,
+      "liftArea": [
+        -0.8,
+        -1
+      ],
+      "topSpeed": 84,
+      "tyres": {
+        "width": [
+          0.24,
+          0.24
+        ],
+        "radius": [
+          0.33,
+          0.33
+        ],
+        "grip": [
+          1.35,
+          1.38
+        ],
+        "along": 1.12,
+        "loadSensitivity": 0.12,
+        "peakAngle": [
+          6.5,
+          6.2
+        ],
+        "peakSlip": 0.1,
+        "relaxation": [
+          0.17,
+          0.38
+        ]
+      },
+      "suspension": {
+        "frequency": [
+          2.4,
+          2.6
+        ],
+        "bump": 0.3,
+        "rebound": 0.6,
+        "antiRoll": [
+          31000,
+          25000
+        ],
+        "rollCentre": [
+          0.06,
+          0.1
+        ],
+        "antiPitch": [
+          0.08,
+          0.12
+        ],
+        "travel": [
+          0.06,
+          0.07
+        ],
+        "unsprung": 42
+      },
+      "brakes": {
+        "pedal": 30500,
+        "handbrake": 7000,
+        "frontShare": 0.62
+      }
+    }
+  },
+  {
+    "id": "lamborghini-gallardo-lp560",
+    "name": "Lamborghini Gallardo LP 560-4",
+    "description": "Deportivo italiano con V10 atmosférico y tracción total.",
+    "base": "garbi",
+    "credit": {
+      "author": "Artem P (@temp0.crazy)",
+      "license": "CC BY 4.0",
+      "url": "https://sketchfab.com/3d-models/lamborghini-gallardo-2010-ff0eb2242d0e42eb8b7034b4db639e56",
+      "changes": "Carrocería y ruedas adaptadas a los ejes, materiales sin texturas, niveles de detalle y anclajes para Arraona. Se han excluido los discos y pinzas de Velstyde y la textura de neumático de young-chief por no poder verificar sus licencias. Licencia: https://creativecommons.org/licenses/by/4.0/."
+    },
+    "size": {
+      "mass": 1500,
+      "length": 4.345,
+      "width": 1.9,
+      "height": 1.165,
+      "wheelbase": 2.56,
+      "track": 1.618,
+      "wheelRadius": 0.3235,
+      "wheelWidth": 0.24
+    },
+    "model": "/race-cars/lamborghini-gallardo-lp560/car.glb",
+    "picture": "/race-cars/lamborghini-gallardo-lp560/side.webp",
+    "dynamics": {
+      "gearbox": {
+        "gears": [
+          3.15,
+          2.05,
+          1.48,
+          1.14,
+          0.94,
+          0.81
+        ],
+        "reverse": 2.9,
+        "finalDrive": 3.73,
+        "efficiency": 0.87,
+        "inertia": [
+          0.01,
+          0.025
+        ],
+        "clutch": 700,
+        "shiftTime": 0.18,
+        "launchRevs": 3500,
+        "upshift": 7900,
+        "liftHold": 1,
+        "kickdown": [
+          2500,
+          6500
+        ],
+        "slideKickdown": [
+          2500,
+          6000
+        ]
+      },
+      "frontDrive": 0.3,
+      "frontShare": 0.43,
+      "comHeight": 0.43,
+      "dragArea": 0.75,
+      "liftArea": [
+        0.05,
+        0.04
+      ],
+      "topSpeed": 90.3,
+      "tyres": {
+        "width": [
+          0.235,
+          0.295
+        ],
+        "radius": [
+          0.3235,
+          0.3235
+        ],
+        "grip": [
+          1.12,
+          1.15
+        ],
+        "along": 1.04,
+        "loadSensitivity": 0.12,
+        "peakAngle": [
+          7,
+          7
+        ],
+        "peakSlip": 0.1,
+        "relaxation": [
+          0.17,
+          0.38
+        ]
+      },
+      "suspension": {
+        "frequency": [
+          1.8,
+          1.9
+        ],
+        "bump": 0.3,
+        "rebound": 0.6,
+        "antiRoll": [
+          24000,
+          22000
+        ],
+        "rollCentre": [
+          0.06,
+          0.1
+        ],
+        "antiPitch": [
+          0.08,
+          0.12
+        ],
+        "travel": [
+          0.09,
+          0.1
+        ],
+        "unsprung": 42
+      },
+      "brakes": {
+        "pedal": 30000,
+        "handbrake": 7000,
+        "frontShare": 0.62
+      }
+    }
+  },
+  {
+    "id": "mazda-787b",
+    "name": "Mazda 787B",
+    "description": "Prototipo japonés de resistencia con motor rotativo de cuatro rotores y carrocería de competición.",
+    "base": "garbi",
+    "credit": {
+      "author": "Seatla Morake",
+      "license": "CC0 1.0",
+      "url": "https://www.blenderkit.com/asset-gallery-detail/adade96d-3171-4f16-b85d-ac9235ad810c/",
+      "changes": "Carrocería y ruedas adaptadas a los ejes de Arraona, materiales, niveles de detalle e integración con el habitáculo y los mandos del juego."
+    },
+    "size": {
+      "mass": 830,
+      "length": 4.67,
+      "width": 2.13,
+      "height": 1.02,
+      "wheelbase": 2.66,
+      "track": 1.67,
+      "wheelRadius": 0.33,
+      "wheelWidth": 0.31
+    },
+    "model": "/race-cars/mazda-787b/car.glb",
+    "picture": "/race-cars/mazda-787b/side.webp",
+    "dynamics": {
+      "gearbox": {
+        "gears": [
+          2.74,
+          1.88,
+          1.39,
+          1.09,
+          0.88
+        ],
+        "reverse": 3.2,
+        "finalDrive": 3.63,
+        "efficiency": 0.9,
+        "inertia": [
+          0.01,
+          0.025
+        ],
+        "clutch": 800,
+        "shiftTime": 0.12,
+        "launchRevs": 5500,
+        "upshift": 8800,
+        "liftHold": 1,
+        "kickdown": [
+          4200,
+          6500
+        ],
+        "slideKickdown": [
+          3500,
+          5500
+        ]
+      },
+      "frontDrive": 0,
+      "frontShare": 0.45,
+      "comHeight": 0.32,
+      "dragArea": 0.84,
+      "liftArea": [
+        -1.3,
+        -1.6
+      ],
+      "topSpeed": 95,
+      "tyres": {
+        "width": [
+          0.3,
+          0.31
+        ],
+        "radius": [
+          0.33,
+          0.33
+        ],
+        "grip": [
+          1.35,
+          1.38
+        ],
+        "along": 1.12,
+        "loadSensitivity": 0.12,
+        "peakAngle": [
+          6.5,
+          6.2
+        ],
+        "peakSlip": 0.1,
+        "relaxation": [
+          0.17,
+          0.38
+        ]
+      },
+      "suspension": {
+        "frequency": [
+          2.4,
+          2.6
+        ],
+        "bump": 0.3,
+        "rebound": 0.6,
+        "antiRoll": [
+          31000,
+          25000
+        ],
+        "rollCentre": [
+          0.06,
+          0.1
+        ],
+        "antiPitch": [
+          0.08,
+          0.12
+        ],
+        "travel": [
+          0.06,
+          0.07
+        ],
+        "unsprung": 42
+      },
+      "brakes": {
+        "pedal": 30500,
+        "handbrake": 7000,
+        "frontShare": 0.62
+      }
+    }
+  },
+  {
+    "id": "mercedes-amg-gt3",
+    "name": "Mercedes-AMG GT3 Evo",
+    "description": "GT3 de competición: V8 atmosférico, morro largo y aerodinámica de circuito.",
+    "base": "garbi",
+    "credit": {
+      "author": "Seatla Morake",
+      "license": "CC0 1.0",
+      "url": "https://www.blendkit.com/asset-gallery-detail/a169eb32-117d-4d53-9215-ff39983d9335/",
+      "changes": "Carrocería y ruedas adaptadas a los ejes de Arraona, materiales, niveles de detalle e integración con el habitáculo y los mandos del juego."
+    },
+    "size": {
+      "mass": 1285,
+      "length": 4.73,
+      "width": 2.04,
+      "height": 1.28,
+      "wheelbase": 2.63,
+      "track": 1.7,
+      "wheelRadius": 0.33,
+      "wheelWidth": 0.31
+    },
+    "model": "/race-cars/mercedes-amg-gt3/car.glb",
+    "picture": "/race-cars/mercedes-amg-gt3/preview.webp",
+    "dynamics": {
+      "gearbox": {
+        "gears": [
+          2.9,
+          2.12,
+          1.65,
+          1.34,
+          1.12,
+          0.98
+        ],
+        "reverse": 3.2,
+        "finalDrive": 3.5,
+        "efficiency": 0.9,
+        "inertia": [
+          0.01,
+          0.025
+        ],
+        "clutch": 800,
+        "shiftTime": 0.12,
+        "launchRevs": 4500,
+        "upshift": 7300,
+        "liftHold": 1,
+        "kickdown": [
+          4200,
+          6500
+        ],
+        "slideKickdown": [
+          3500,
+          5500
+        ]
+      },
+      "frontDrive": 0,
+      "frontShare": 0.48,
+      "comHeight": 0.38,
+      "dragArea": 0.88,
+      "liftArea": [
+        -1,
+        -1.2
+      ],
+      "topSpeed": 80,
+      "tyres": {
+        "width": [
+          0.3,
+          0.31
+        ],
+        "radius": [
+          0.33,
+          0.33
+        ],
+        "grip": [
+          1.35,
+          1.38
+        ],
+        "along": 1.12,
+        "loadSensitivity": 0.12,
+        "peakAngle": [
+          6.5,
+          6.2
+        ],
+        "peakSlip": 0.1,
+        "relaxation": [
+          0.17,
+          0.38
+        ]
+      },
+      "suspension": {
+        "frequency": [
+          2.4,
+          2.6
+        ],
+        "bump": 0.3,
+        "rebound": 0.6,
+        "antiRoll": [
+          31000,
+          25000
+        ],
+        "rollCentre": [
+          0.06,
+          0.1
+        ],
+        "antiPitch": [
+          0.08,
+          0.12
+        ],
+        "travel": [
+          0.06,
+          0.07
+        ],
+        "unsprung": 42
+      },
+      "brakes": {
+        "pedal": 30500,
+        "handbrake": 7000,
+        "frontShare": 0.62
+      }
+    }
+  },
+  {
+    "id": "nissan-skyline-r34",
+    "name": "Nissan Skyline GT-R R34 (preparación de circuito)",
+    "description": "Seis cilindros en línea biturbo, tracción total y puesta a punto de circuito.",
+    "base": "garbi",
+    "credit": {
+      "author": "Lexyc16",
+      "license": "CC BY 4.0",
+      "url": "https://sketchfab.com/3d-models/ff8fb2251dfa4bb9979e7022c5a6666c",
+      "changes": "Carrocería del Skyline de calle adaptada como preparación de circuito, ruedas, materiales, niveles de detalle e integración del habitáculo y mandos del juego. Licencia: https://creativecommons.org/licenses/by/4.0/"
+    },
+    "size": {
+      "mass": 1350,
+      "length": 4.51,
+      "width": 1.85,
+      "height": 1.31,
+      "wheelbase": 2.565,
+      "track": 1.364,
+      "wheelRadius": 0.33,
+      "wheelWidth": 0.3
+    },
+    "model": "/race-cars/nissan-skyline-r34/car.glb",
+    "picture": "/race-cars/nissan-skyline-r34/side.webp",
+    "dynamics": {
+      "gearbox": {
+        "gears": [
+          3.827,
+          2.36,
+          1.685,
+          1.312,
+          1,
+          0.793
+        ],
+        "reverse": 3.2,
+        "finalDrive": 3.545,
+        "efficiency": 0.9,
+        "inertia": [
+          0.01,
+          0.025
+        ],
+        "clutch": 800,
+        "shiftTime": 0.12,
+        "launchRevs": 5500,
+        "upshift": 8200,
+        "liftHold": 1,
+        "kickdown": [
+          4200,
+          6500
+        ],
+        "slideKickdown": [
+          3500,
+          5500
+        ]
+      },
+      "frontDrive": 0.25,
+      "frontShare": 0.52,
+      "comHeight": 0.39,
+      "dragArea": 0.85,
+      "liftArea": [
+        -0.7,
+        -0.9
+      ],
+      "topSpeed": 85,
+      "tyres": {
+        "width": [
+          0.3,
+          0.3
+        ],
+        "radius": [
+          0.33,
+          0.33
+        ],
+        "grip": [
+          1.35,
+          1.38
+        ],
+        "along": 1.12,
+        "loadSensitivity": 0.12,
+        "peakAngle": [
+          6.5,
+          6.2
+        ],
+        "peakSlip": 0.1,
+        "relaxation": [
+          0.17,
+          0.38
+        ]
+      },
+      "suspension": {
+        "frequency": [
+          2.4,
+          2.6
+        ],
+        "bump": 0.3,
+        "rebound": 0.6,
+        "antiRoll": [
+          31000,
+          25000
+        ],
+        "rollCentre": [
+          0.06,
+          0.1
+        ],
+        "antiPitch": [
+          0.08,
+          0.12
+        ],
+        "travel": [
+          0.06,
+          0.07
+        ],
+        "unsprung": 42
+      },
+      "brakes": {
+        "pedal": 30500,
+        "handbrake": 7000,
+        "frontShare": 0.62
+      }
+    }
+  },
+  {
+    "id": "ferrari-daytona-sp3",
+    "name": "Ferrari Daytona SP3",
+    "description": "Superdeportivo de motor central V12, inspirado en los prototipos de resistencia de Ferrari. La dinámica es una aproximación.",
+    "base": "garbi",
+    "credit": {
+      "author": "Seatla Morake",
+      "license": "CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)",
+      "url": "https://www.blendkit.com/asset-gallery-detail/631a6f95-fb33-4102-8053-14904c8d1b83/",
+      "changes": "Carrocería, materiales y niveles de detalle adaptados; ruedas del Mercedes-AMG GT3 Evo CC0 1.0 de Seatla Morake (https://www.blendkit.com/asset-gallery-detail/a169eb32-117d-4d53-9215-ff39983d9335/), con banda circular nueva; interior y mandos adaptados del habitáculo del juego. Se excluyeron las ruedas del modelo original, de procedencia no especificada."
+    },
+    "size": {
+      "mass": 1560,
+      "length": 4.686,
+      "width": 2.05,
+      "height": 1.14,
+      "wheelbase": 2.68,
+      "track": 1.75,
+      "wheelRadius": 0.37,
+      "wheelWidth": 0.29
+    },
+    "model": "/race-cars/ferrari-daytona-sp3/car.glb",
+    "picture": "/race-cars/ferrari-daytona-sp3/side.webp",
+    "dynamics": {
+      "gearbox": {
+        "gears": [
+          2.83,
+          2.19,
+          1.63,
+          1.29,
+          1.06,
+          0.89,
+          0.76
+        ],
+        "reverse": 3.2,
+        "finalDrive": 3.4,
+        "efficiency": 0.9,
+        "inertia": [
+          0.01,
+          0.025
+        ],
+        "clutch": 850,
+        "shiftTime": 0.12,
+        "launchRevs": 4000,
+        "upshift": 9200,
+        "liftHold": 1,
+        "kickdown": [
+          4200,
+          6500
+        ],
+        "slideKickdown": [
+          3500,
+          5500
+        ]
+      },
+      "frontDrive": 0,
+      "frontShare": 0.44,
+      "comHeight": 0.4,
+      "dragArea": 0.8,
+      "liftArea": [
+        -0.28,
+        -0.36
+      ],
+      "topSpeed": 95,
+      "tyres": {
+        "width": [
+          0.29,
+          0.34
+        ],
+        "radius": [
+          0.37,
+          0.37
+        ],
+        "grip": [
+          1.18,
+          1.2
+        ],
+        "along": 1.1,
+        "loadSensitivity": 0.12,
+        "peakAngle": [
+          7,
+          6.8
+        ],
+        "peakSlip": 0.1,
+        "relaxation": [
+          0.17,
+          0.38
+        ]
+      },
+      "suspension": {
+        "frequency": [
+          2.1,
+          2.3
+        ],
+        "bump": 0.3,
+        "rebound": 0.6,
+        "antiRoll": [
+          28000,
+          24000
+        ],
+        "rollCentre": [
+          0.06,
+          0.1
+        ],
+        "antiPitch": [
+          0.08,
+          0.12
+        ],
+        "travel": [
+          0.07,
+          0.08
+        ],
+        "unsprung": 42
+      },
+      "brakes": {
+        "pedal": 30000,
+        "handbrake": 7000,
+        "frontShare": 0.62
+      }
+    }
+  },
+  {
+    "id": "toyota-supra-rz",
+    "name": "Toyota Supra RZ (A80)",
+    "base": "garbi",
+    "description": "Japón, agosto de 1997. 2JZ-GTE VVT-i, seis cilindros en línea, doble turbo secuencial, 280 CV y 451 Nm. Propulsión trasera y cambio manual de seis marchas.",
+    "model": "/race-cars/toyota-supra-rz/car.glb",
+    "picture": "/race-cars/toyota-supra-rz/side.webp",
+    "paint": "#e8e7e2",
+    "credit": {
+      "author": "OUTPISTON",
+      "license": "CC BY-NC-SA 4.0 · https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "url": "https://sketchfab.com/3d-models/1997-toyota-supra-rz-d6ed1376d91e4fd3b8e6fc061065c44f",
+      "changes": "Adaptación para Arraona del modelo 1997 Toyota Supra RZ: materiales, pivotes, cuadro, cámaras, sombras, nivel de detalle y vista lateral. Modelo adaptado y vista lateral bajo la misma licencia. Dinámica y sonido estimados a partir de la ficha japonesa de 1997."
+    },
+    "size": {
+      "length": 4.52,
+      "width": 1.81,
+      "height": 1.275,
+      "wheelbase": 2.55,
+      "track": 1.52,
+      "wheelRadius": 0.322,
+      "wheelWidth": 0.235,
+      "mass": 1510
+    },
+    "dynamics": {
+      "gearbox": {
+        "gears": [
+          3.724,
+          2.246,
+          1.541,
+          1.205,
+          1,
+          0.818
+        ],
+        "reverse": 3.192,
+        "finalDrive": 3.266,
+        "efficiency": 0.89,
+        "inertia": [
+          0.012,
+          0.025
+        ],
+        "clutch": 610,
+        "shiftTime": 0.35,
+        "launchRevs": 3100,
+        "upshift": 6400,
+        "liftHold": 1.1,
+        "kickdown": [
+          2600,
+          5200
+        ],
+        "slideKickdown": [
+          3000,
+          5100
+        ]
+      },
+      "frontDrive": 0,
+      "torqueBias": 2.5,
+      "frontShare": 0.53,
+      "comHeight": 0.49,
+      "inertia": {
+        "x": 2380,
+        "y": 2650,
+        "z": 590
+      },
+      "tyres": {
+        "width": [
+          0.235,
+          0.255
+        ],
+        "radius": [
+          0.322,
+          0.318
+        ],
+        "grip": [
+          1.01,
+          1.04
+        ],
+        "along": 1.04,
+        "loadSensitivity": 0.13,
+        "peakAngle": [
+          7.6,
+          7.3
+        ],
+        "peakSlip": 0.11,
+        "relaxation": [
+          0.21,
+          0.35
+        ]
+      },
+      "suspension": {
+        "frequency": [
+          1.56,
+          1.7
+        ],
+        "bump": 0.32,
+        "rebound": 0.56,
+        "antiRoll": [
+          20500,
+          15300
+        ],
+        "rollCentre": [
+          0.072,
+          0.124
+        ],
+        "antiPitch": [
+          0.11,
+          0.13
+        ],
+        "travel": [
+          0.091,
+          0.095
+        ],
+        "unsprung": 42
+      },
+      "brakes": {
+        "pedal": 23500,
+        "handbrake": 7800,
+        "frontShare": 0.65
+      },
+      "turningCircle": 10.8,
+      "dragArea": 0.62,
+      "liftArea": [
+        0.022,
+        -0.04
+      ],
+      "topSpeed": 50
+    }
+  }
+]

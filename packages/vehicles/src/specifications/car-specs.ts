@@ -1,4 +1,14 @@
-import { CARS, type Axles, type CarDynamics, type CarId, type CarMod, type CarSize } from "@arraona/shared";
+import {
+  CARS,
+  engineProfile,
+  type Axles,
+  type CarDynamics,
+  type CarId,
+  type CarMod,
+  type CarSize,
+} from "@arraona/shared";
+import vallesa from "../../engines/vallesa.json";
+import garbi from "../../engines/garbi.json";
 
 /** Underside of the body between the wheels, and the glasshouse seen from the side, metres. */
 interface Shape {
@@ -41,32 +51,7 @@ export interface CarSpec extends CarDynamics, Shape {
 const CARS_DYNAMICS: Record<CarId, CarDynamics> = {
   /** 1983 Sprinter Trueno GT Apex, 4A-GEU, five-speed manual. */
   vallesa: {
-    engine: {
-      name: "4A-GEU, 4 en línea, 1,6 litros",
-      power: 130,
-      idle: 850,
-      redline: 7500,
-      torque: [
-        [0, 65],
-        [850, 90],
-        [1500, 110],
-        [2500, 125],
-        [3500, 137],
-        [4400, 145],
-        [5200, 149],
-        [6000, 145],
-        [6600, 138.3],
-        [7000, 128],
-        [7500, 112],
-        [7800, 0],
-      ],
-      boostGain: 0,
-      maxBoost: 0,
-      turbos: [],
-      friction: [12, 0.0062],
-      inertia: 0.13,
-      backfire: { from: 4300, chance: 0, pops: [1, 1], strength: [0, 0], upshift: 0, limiter: 0, flames: false },
-    },
+    engine: engineProfile.parse(vallesa),
     gearbox: {
       gears: [3.587, 2.022, 1.384, 1, 0.861],
       reverse: 3.484,
@@ -114,37 +99,7 @@ const CARS_DYNAMICS: Record<CarId, CarDynamics> = {
   },
   /** 1993 US RX-7 base, 13B-REW sequential twin turbo, five-speed manual. */
   garbi: {
-    engine: {
-      name: "13B-REW, rotativo biturbo secuencial",
-      power: 259,
-      idle: 850,
-      redline: 8000,
-      torque: [
-        [0, 70],
-        [850, 95],
-        [1500, 115],
-        [2500, 150],
-        [3500, 175],
-        [4000, 179],
-        [5000, 183],
-        [5600, 180],
-        [6500, 174],
-        [7000, 159],
-        [7500, 144],
-        [8000, 125],
-        [8300, 0],
-      ],
-      boostGain: 0.8,
-      maxBoost: 0.76,
-      turbos: [
-        { pressure: 0.38, from: 1700, to: 3000, lag: 0.32 },
-        { pressure: 0.38, from: 3800, to: 4500, lag: 0.3 },
-      ],
-      handOver: { from: 3500, to: 4300, loss: 0.1 },
-      friction: [22, 0.011],
-      inertia: 0.19,
-      backfire: { from: 4500, chance: 0.2, pops: [1, 2], strength: [0.1, 0.25], upshift: 0, limiter: 0, flames: false },
-    },
+    engine: engineProfile.parse(garbi),
     gearbox: {
       gears: [3.483, 2.015, 1.391, 1, 0.719],
       reverse: 3.288,
