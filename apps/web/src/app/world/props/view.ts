@@ -1,29 +1,17 @@
-import {
-  BufferGeometry,
-  Float32BufferAttribute,
-  type Camera,
-  type Group,
-  MathUtils,
-  Matrix4,
-  Mesh,
-  Quaternion,
-  Vector3,
-} from "three";
+import { type Camera, type Group, MathUtils } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { type CellId, type Quality, onTrack, runtime } from "@arraona/shared";
-import { FURNITURE } from "./furniture";
+
 import { createBits, disposeBits } from "@arraona/engine";
-import { hideCell, setStreetView, showCell } from "../../engine/stage";
-import { urbanNight } from "../../engine/env/night";
+import { type CellId, type Quality, onTrack, runtime } from "@arraona/shared";
 import { PIECES, type StreetView, worldClock } from "@arraona/simulation";
-import { plateSheet } from "../../signs/plate-art";
-import { trafficSignals } from "../../engine/traffic/traffic";
-import { updateLamps } from "./signals";
 import * as World from "~/shared/world";
+
+import { urbanNight } from "../../engine/env/night";
+import { hideCell, setStreetView, showCell } from "../../engine/stage";
+import { trafficSignals } from "../../engine/traffic/traffic";
+import { plateSheet } from "../../signs/plate-art";
 import { GroundLighting } from "../ground/lighting";
-import { lightTrees } from "./tree-lighting";
-import { PropField, type Level } from "./field";
+import { PropField } from "./field";
 import { LooseCopies } from "./loose";
 import {
   createBillboardMaterials,
@@ -32,99 +20,21 @@ import {
   createTreeMaterials,
   type PropUniforms,
 } from "./materials";
-import { createPlateMaterials, plateGeometry } from "./plates";
+import { createPlateMaterials } from "./plates";
+import { updateLamps } from "./signals";
 import { FURNITURE_LAYERS, TREE_LAYERS, loadSurfaces } from "./textures";
+import { lightTrees } from "./tree-lighting";
+import { defineProps, GLASS } from "./view/definitions";
+import { axis, collect, crossedCards, matrix, spin, upright } from "./view/geometry";
 
-/** Metres at which each tree level has given way to the next: 12 k, 3 k and 300 triangles, then crossed cards. */
-const TREE_REACH = [32, 78, 165] as const;
-const HORIZON = 1600;
 /** Each time the drone climbs this much, metres, trees keep their detail for as much again. */
 const FULL_LIFT = 130;
-const SHADOW_REACH = [42, 165, 420] as const;
 const DISTANCE_SCALE: Record<Quality, number> = { low: 0.6, medium: 0.8, high: 1, ultra: 1.25 };
 
-/** The panes of the bus shelters, drawn apart because light goes through them. */
-const GLASS = "bus_shelter_glass";
-/** Metres to which the pieces of broken things are seen. */
-const PIECE_REACH = { near: 14, far: 150, shadow: 45 } as const;
 /** Something hidden is this many times as tall, which puts its middle out of everybody's reach. The factor is exact. */
 const HIDDEN = 2 ** 20;
 const HIDDEN_HEIGHT = 1e4;
 const WHITE = [1, 1, 1] as const;
-
-function collect(root: Group): Map<string, Mesh<BufferGeometry>> {
-  const meshes = new Map<string, Mesh<BufferGeometry>>();
-  root.traverse((node) => {
-    if (node instanceof Mesh) meshes.set(node.name, node as Mesh<BufferGeometry>);
-  });
-  return meshes;
-}
-
-/** Two unit cards at right angles, base at the origin, and a level one in the crown. uv.x is 2 to 3 on the second and 4 to 5 on the third. */
-function crossedCards(): BufferGeometry {
-  const geometry = new BufferGeometry();
-  geometry.setAttribute(
-    "position",
-    new Float32BufferAttribute(
-      [
-        -0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0, 0, 0, 0.5, 0, 0, -0.5, 0, 1, -0.5, 0, 1, 0.5, -0.5, 0.62, 0.5,
-        0.5, 0.62, 0.5, 0.5, 0.62, -0.5, -0.5, 0.62, -0.5,
-      ],
-      3,
-    ),
-  );
-  geometry.setAttribute(
-    "normal",
-    new Float32BufferAttribute(
-      [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0],
-      3,
-    ),
-  );
-  geometry.setAttribute(
-    "uv",
-    new Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1, 2, 0, 3, 0, 3, 1, 2, 1, 4, 0, 5, 0, 5, 1, 4, 1], 2),
-  );
-  geometry.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11]);
-  return geometry;
-}
-
-const UP = new Vector3(0, 1, 0);
-const matrix = new Matrix4();
-const spin = new Matrix4();
-const axis = new Vector3();
-const quaternion = new Quaternion();
-
-/** The matrix of a copy that stands upright again, without its place. */
-function upright(matrices: Float32Array, i: number): Matrix4 {
-  matrix.fromArray(matrices, i * 16).setPosition(0, 0, 0);
-  axis.setFromMatrixColumn(matrix, 1).normalize();
-  // It leant over a level axis, so the shortest way back undoes just that.
-  return matrix.premultiply(spin.makeRotationFromQuaternion(quaternion.setFromUnitVectors(axis, UP)));
-}
-
-/** Retain the lamp's paint and emissive lens, extending the arm but not the luminaire. */
-function twinLamp(source: BufferGeometry) {
-  const post = source.clone();
-  const p = post.getAttribute("position");
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i);
-    const reach = -p.getZ(i);
-    p.setY(i, y * 1.45 + Math.min(1, Math.max(0, (y - 5.35) / 0.31)) * 1.2);
-    p.setZ(i, -reach - Math.min(1, Math.max(0, (reach - 0.04) / 0.74)) * 2.1);
-  }
-  post.computeVertexNormals();
-  const arm = post.clone().rotateY(Math.PI);
-  const index = post.index!;
-  const upper: number[] = [];
-  for (let i = 0; i < index.count; i += 3) {
-    const a = index.getX(i),
-      b = index.getX(i + 1),
-      c = index.getX(i + 2);
-    if (Math.min(p.getY(a), p.getY(b), p.getY(c)) > 7.6) upper.push(a, b, c);
-  }
-  arm.setIndex(upper);
-  return mergeGeometries([post, arm]);
-}
 
 /** Every tree and piece of street furniture of the loaded cells. */
 export class PropsView implements StreetView {
@@ -163,75 +73,17 @@ export class PropsView implements StreetView {
     const cards = crossedCards();
     const pieces = collect(broken.scene);
     const meshes = new Map([...collect(trees.scene), ...collect(furniture.scene), ...pieces]);
-    /** What can lie about. */
-    const movable = ["cards"];
-    const level = (name: string, from: number, until: number): Level => ({
-      geometry: meshes.get(name)!.geometry,
-      from,
-      until,
-    });
-
-    for (const name of meshes.keys()) {
-      if (!name.endsWith("_lod2")) continue;
-      const model = name.slice(0, -5);
-      field.define(
-        `tree:${model}`,
-        TREE_REACH.map((until, lod) => level(`${model}_lod${lod}`, TREE_REACH[lod - 1] ?? 0, until)),
-        treeMaterials,
-        [level(`${model}_lod1`, 0, SHADOW_REACH[0]), level(`${model}_lod2`, SHADOW_REACH[0], SHADOW_REACH[1])],
-        true,
-      );
-      movable.push(`tree:${model}`);
-    }
-    field.define(
-      "cards",
-      [{ geometry: cards, from: TREE_REACH[2], until: HORIZON }],
+    const movable = defineProps({
+      field,
+      meshes,
+      pieces,
+      cards,
+      treeMaterials,
       cardMaterials,
-      [{ geometry: cards, from: SHADOW_REACH[1], until: SHADOW_REACH[2] }],
-      true,
-    );
-    for (const [type, { near, far, shadow }] of Object.entries(FURNITURE)) {
-      field.define(type, [level(`${type}_lod0`, 0, near), level(`${type}_lod1`, near, far)], itemMaterials, [
-        level(`${type}_lod1`, 0, shadow),
-      ]);
-      movable.push(type);
-    }
-    field.define("lamp_eix", [level("lamp_eix_lod0", 0, 40), level("lamp_eix_lod1", 40, 420)], itemMaterials, [
-      level("lamp_eix_lod1", 0, 110),
-    ]);
-    movable.push("lamp_eix");
-    const twin = twinLamp(meshes.get("lamp_post_lod1")!.geometry);
-    field.define(
-      "paraires",
-      [
-        { geometry: twinLamp(meshes.get("lamp_post_lod0")!.geometry), from: 0, until: 32 },
-        { geometry: twin, from: 32, until: FURNITURE.lamp_post.far },
-      ],
       itemMaterials,
-      [{ geometry: twin, from: 0, until: FURNITURE.lamp_post.shadow }],
-    );
-    movable.push("paraires");
-    for (const name of pieces.keys()) {
-      if (!name.endsWith("_lod0")) continue;
-      const model = name.slice(0, -5);
-      const { near, far, shadow } = PIECE_REACH;
-      field.define(`piece:${model}`, [level(name, 0, near), level(`${model}_lod1`, near, far)], itemMaterials, [
-        level(`${model}_lod1`, 0, shadow),
-      ]);
-      movable.push(`piece:${model}`);
-    }
-    field.define(
-      GLASS,
-      [level("bus_shelter_glass_lod0", 0, FURNITURE.bus_shelter.far)],
-      { lit: glass, depth: null },
-      [],
-    );
-    const plates = plateGeometry();
-    field.define("plates", [{ geometry: plates, from: 0, until: FURNITURE.sign.far }], plateMaterials, [
-      { geometry: plates, from: 0, until: FURNITURE.sign.shadow },
-    ]);
-    movable.push("plates");
-    field.define("pit", [level("tree_pit_lod0", 0, 90)], { lit: itemMaterials.lit, depth: null }, []);
+      plateMaterials,
+      glass,
+    });
 
     const bits = createBits(World.groundHeight);
     parent.add(bits.mesh);

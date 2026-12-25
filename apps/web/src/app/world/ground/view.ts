@@ -13,7 +13,8 @@ import { symbolSheet } from "../../signs/symbol-art";
 import type { ChunkOptions } from "../chunk-mesh";
 import { nextFrame } from "@arraona/world";
 import { LAYERS, type GroundLayer as Layer } from "@arraona/engine";
-import { type Photo, TEXTURE_NAMES, TEXTURES, type TextureSet, createMaterial } from "./materials";
+import { createMaterial } from "./materials/surface";
+import { type Photo, TEXTURE_NAMES, TEXTURES, type TextureSet } from "./materials/textures";
 
 /** Decodes off the main thread, which an <img> would only do on upload. */
 async function loadTexture(name: keyof typeof TEXTURES, signal: AbortSignal): Promise<Texture<ImageBitmap>> {

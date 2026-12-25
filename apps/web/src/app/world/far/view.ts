@@ -10,7 +10,7 @@ import {
 } from "three";
 import type { CellId } from "@arraona/shared";
 import { type ChunkOptions, ChunkMesh } from "../chunk-mesh";
-import type { Photo } from "../ground/materials";
+import type { Photo } from "../ground/materials/textures";
 import type { PropsView } from "../props/view";
 import type { Uploader } from "../upload";
 import type { Far } from "~/shared/world";

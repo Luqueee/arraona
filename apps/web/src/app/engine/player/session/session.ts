@@ -16,7 +16,7 @@ import { capture } from "../../frame-capture";
 import { setStreet } from "../../stage";
 import { createTraffic } from "../../traffic/traffic";
 import { Input } from "../input";
-import { Crowd } from "../pedestrians";
+import { Crowd } from "../pedestrians/crowd";
 import { PeerBodies } from "../peer-bodies";
 import { playerCar } from "./car";
 import { REFUSALS, START_CELL, openHeight, asMapCell, type Trip } from "./common";
