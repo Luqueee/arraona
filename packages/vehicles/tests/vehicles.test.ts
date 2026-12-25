@@ -1,5 +1,23 @@
 import { expect, test } from "bun:test";
-import { Tyre, tyreSpec, specOf } from "@arraona/vehicles";
+import { Drivetrain, Tyre, tyreSpec, specOf } from "@arraona/vehicles";
+
+test("braking blocks automatic upshifts but still allows downshifts and reacceleration", () => {
+  const { engine, gearbox } = specOf("vallesa", null);
+  const drive = new Drivetrain(engine, gearbox);
+  drive.start();
+  drive.gear = 2;
+  const speed = (rpm: number) => (rpm * Math.PI) / (30 * gearbox.finalDrive * gearbox.gears[1]!);
+  for (let i = 0; i < 240; i++) {
+    const wheels = speed(4000 - i * 5);
+    drive.control(1 / 120, 0, wheels, wheels, 0, "braking", false, 1);
+    expect(drive.gear).toBe(2);
+  }
+  drive.control(1 / 120, 0, speed(800), speed(800), 0, "braking", false, 1);
+  expect(drive.gear).toBe(1);
+  const fast = ((gearbox.upshift + 100) * Math.PI) / (30 * gearbox.finalDrive * gearbox.gears[0]!);
+  for (let i = 0; i < 120; i++) drive.control(1 / 120, 1, fast, fast, 0, "rolling", false, 1);
+  expect(drive.gear).toBe(2);
+});
 
 test("Tyre forces oppose lateral slip and change sign under braking", () => {
   const tyre = new Tyre(tyreSpec(specOf("vallesa", null), 1));

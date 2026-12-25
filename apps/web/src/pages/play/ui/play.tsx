@@ -67,7 +67,7 @@ export default function Play({ children }: { children: ReactNode }) {
       {phase === "paused" && (
         <PauseMenu
           notice={notice}
-          onResume={() => useGame.setState({ phase: "playing" })}
+          onResume={() => useGame.setState({ phase: "playing", quickGarage: false })}
           onQuit={() => useGame.setState({ phase: "menu" })}
         />
       )}

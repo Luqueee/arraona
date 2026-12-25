@@ -3,15 +3,12 @@ import { Backfire } from "./backfire";
 import { GearHand } from "./gear-hand";
 
 type EngineSpec = CarDynamics["engine"];
+type ShiftCondition = "rolling" | "sliding" | "braking";
 
 const RPM_PER_RADS = 60 / (2 * Math.PI);
 
-/** Pedal positions that count as driving hard and as having lifted off. */
+/** Pedal position that counts as driving hard. */
 const HARD = 0.6;
-const LIFTED = 0.1;
-/** Share of the full boost needed for a backfire, and how long the exhaust stays rich once it is gone, seconds. */
-const RICH_BOOST = 0.3;
-const RICH_TIME = 0.35;
 
 /** With no exhaust to drive them the turbos run down in this many seconds. */
 const RUN_DOWN = 0.9;
@@ -82,6 +79,15 @@ export class Drivetrain {
   /** Changing up: the engine falls silent for an instant. */
   upshifting = false;
   readonly backfire: Backfire;
+  private readonly exhaust = {
+    rpm: 0,
+    redline: 0,
+    throttle: 0,
+    plate: 0,
+    boost: 0,
+    limiting: false,
+    upshifting: false,
+  };
   readonly hand: GearHand;
   /** Engine speed over that of the driven wheels, and what the gearbox itself weighs seen from them, kg m². */
   ratio = 0;
@@ -101,11 +107,6 @@ export class Drivetrain {
   /** Torque with the plate wide open and shut, N m. */
   private open = 0;
   private shut = 0;
-  /** Pedal position in the last step. */
-  private pedal = 0;
-  /** The driver has been on the throttle and has not lifted off yet. */
-  private pushing = false;
-  private richness = 0;
   private shiftTimer = 0;
   private timeInGear = 0;
   private sinceHard = Infinity;
@@ -127,7 +128,7 @@ export class Drivetrain {
     private readonly box: CarDynamics["gearbox"],
   ) {
     this.spooled = engine.turbos.map(() => 0);
-    this.backfire = new Backfire(engine.backfire);
+    this.backfire = new Backfire(engine.exhaust);
     this.hand = new GearHand(box.gears.length, box.selector === "automatic");
     this.peakTorque = Math.max(...engine.torque.map(([, torque]) => torque)) * (1 + engine.boostGain * engine.maxBoost);
   }
@@ -176,8 +177,7 @@ export class Drivetrain {
   private calm() {
     this.spooled.fill(0);
     this.backfire.quiet();
-    this.pushing = false;
-    this.pedal = this.richness = this.plate = 0;
+    this.plate = 0;
   }
 
   selectReverse(reverse: boolean) {
@@ -207,7 +207,7 @@ export class Drivetrain {
    * @param wheelSpeed mean speed of the driven wheels, rad/s.
    * @param roadSpeed what they would turn at without slip: the automatic shifts by it, so wheelspin does not fool it.
    * @param steer angle of the front wheels, radians.
-   * @param sliding the automatic keeps its gear, or takes a lower one to stay in the torque band.
+   * @param condition braking and sliding inhibit upshifts; only sliding uses drift kickdown.
    * @param pressed the driver keeps the clutch pressed.
    * @param allowed share of the throttle that the car's electronics let through.
    */
@@ -217,13 +217,12 @@ export class Drivetrain {
     wheelSpeed: number,
     roadSpeed: number,
     steer: number,
-    sliding: boolean,
+    condition: ShiftCondition,
     pressed: boolean,
     allowed: number,
   ) {
     const { engine, box } = this;
     const { idle, redline, torque, boostGain, friction } = engine;
-    this.pedal = throttle;
     if (!this.running) {
       this.omega = Math.max(0, this.omega - 190 * dt);
       this.rpm = this.omega * RPM_PER_RADS;
@@ -233,7 +232,6 @@ export class Drivetrain {
     }
     const { rpm } = this;
     if (rpm > redline) {
-      if (!this.limiting && throttle > HARD) this.backfire.cut();
       this.limiting = true;
     } else if (rpm < redline - LIMITER_BAND) this.limiting = false;
 
@@ -253,7 +251,7 @@ export class Drivetrain {
           dt,
           throttle,
           roadSpeed * this.gearRatio() * RPM_PER_RADS,
-          sliding,
+          condition,
           Math.abs(steer) > BUSY_HANDS,
         );
     }
@@ -289,10 +287,22 @@ export class Drivetrain {
     this.hand.update(dt, shifting ? 1 - this.shiftTimer / this.shiftTime : 1, pedal, this.next);
     this.spool(dt, pressed ? throttle * UNLOADED_BOOST : this.plate);
     const boost = this.boost;
-    this.fire(dt, boost);
+    this.updateExhaust(dt, throttle, boost, shifting);
     this.open = torqueAt(torque, rpm) * (1 + boostGain * boost);
     this.shut = -(friction[0] + friction[1] * rpm);
     this.load = clamp((this.open * this.plate) / this.peakTorque, 0, 1) * (pressed ? 0.5 : 1);
+  }
+
+  private updateExhaust(dt: number, throttle: number, boost: number, shifting: boolean) {
+    const { exhaust, engine } = this;
+    exhaust.rpm = this.rpm;
+    exhaust.redline = engine.redline;
+    exhaust.throttle = throttle;
+    exhaust.plate = this.plate;
+    exhaust.boost = engine.maxBoost > 0 ? boost / engine.maxBoost : 0;
+    exhaust.limiting = this.limiting;
+    exhaust.upshifting = shifting && this.upshifting && !this.movingOff;
+    this.backfire.update(dt, exhaust);
   }
 
   /**
@@ -343,21 +353,9 @@ export class Drivetrain {
     }
   }
 
-  private fire(dt: number, boost: number) {
-    const { backfire, pedal, rpm } = this;
-    const { maxBoost } = this.engine;
-    const pressure = maxBoost > 0 ? boost / maxBoost : 1;
-    this.richness = Math.max(pressure, this.richness * Math.exp(-dt / RICH_TIME));
-    if (pedal > HARD) this.pushing = true;
-    else if (pedal < LIFTED && this.pushing) {
-      this.pushing = false;
-      if (this.richness > RICH_BOOST) backfire.lift(rpm);
-    }
-    backfire.update(dt, rpm, pedal);
-  }
-
   /** @param rpm what the engine would turn at with the wheels rolling. */
-  private autoShift(dt: number, throttle: number, rpm: number, sliding: boolean, busy: boolean) {
+  private autoShift(dt: number, throttle: number, rpm: number, condition: ShiftCondition, busy: boolean) {
+    const sliding = condition === "sliding";
     const { gear } = this;
     const { gears, upshift, liftHold, kickdown, slideKickdown } = this.box;
     const rate = this.freshGear ? 0 : (rpm - this.roadRpm) / dt;
@@ -368,7 +366,7 @@ export class Drivetrain {
     if (this.timeInGear < (eager ? KICKDOWN_AFTER : MIN_TIME_IN_GEAR)) return;
     const up = LAZY_UPSHIFT + (upshift - LAZY_UPSHIFT) * throttle ** 1.5;
     const held = throttle < 0.1 && this.sinceHard < liftHold;
-    const higher = !sliding && !held && gear < gears.length;
+    const higher = condition === "rolling" && !held && gear < gears.length;
     if (rpm > up) {
       if (higher && !(busy && rpm < this.engine.redline * BUSY_REVS)) this.shift(gear + 1);
       return;
@@ -391,7 +389,6 @@ export class Drivetrain {
 
   private shift(gear: number) {
     this.upshifting = gear > this.gear && this.gear > 0;
-    if (this.upshifting && this.pedal > 0.85 && this.richness > RICH_BOOST) this.backfire.upshift(this.rpm);
     this.movingOff = this.gear === 0 || this.still;
     this.shiftTime = this.movingOff ? Math.min(OFF_THE_MARK, this.box.shiftTime) : this.box.shiftTime;
     this.gear = gear;

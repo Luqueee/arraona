@@ -44,7 +44,14 @@ class NearFadeAO extends N8AOPostPass {
       throw new Error("n8ao no longer has the line that the near fade of the occlusion goes before");
     material.fragmentShader = material.fragmentShader.replace(
       FOG_LINE,
-      `finalAo = mix(1.0, finalAo, smoothstep(1.2, 2.4, -getWorldPos(depth, vUv).z));\n${FOG_LINE}`,
+      `// At grazing angles road pixels occlude each other in a screen-fixed pattern.
+       // Use the full-resolution depth plane so the fade follows the surface as the camera tilts.
+       vec3 viewPoint = getWorldPos(depth, vUv);
+       vec3 plane = cross(dFdx(viewPoint), dFdy(viewPoint));
+       float facing = abs(dot(plane, viewPoint)) * inversesqrt(max(dot(plane, plane) * dot(viewPoint, viewPoint), 1e-24));
+       float visibility = smoothstep(1.2, 2.4, -viewPoint.z) * smoothstep(0.18, 0.35, facing);
+       finalAo = mix(1.0, finalAo, visibility);
+       ${FOG_LINE}`,
     );
   }
 }

@@ -1,6 +1,9 @@
 import { dashboardPage, DIAL_START, DIAL_SWEEP, MAX_BOOST, PAGE, PAGE_HEIGHT, PAGE_WIDTH } from "./dashboard-page";
 import { dressBody, flakeTexture, type FleetUniforms } from "./fleet-material";
 import { headlights } from "./headlights";
+import { CONTROLS, CONTROL_NORMAL, CONTROL_POSITION, createPaint, OUTSIDE, shelter } from "./paint-material";
+import { GRAIN, SURFACE_DETAIL } from "./surface-detail";
+import { WINDOW_GLASS } from "./window-glass";
 import { useFrame, useLoader } from "@react-three/fiber";
 import { Component, type ReactNode, Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo } from "react";
 import {
@@ -10,7 +13,6 @@ import {
   type Camera,
   CanvasTexture,
   Color,
-  DataTexture,
   DoubleSide,
   DynamicDrawUsage,
   Euler,
@@ -24,7 +26,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  MeshPhysicalMaterial,
+  type MeshPhysicalMaterial,
   MeshStandardMaterial,
   type Object3D,
   Quaternion,
@@ -286,6 +288,8 @@ function readFittings(scene: Object3D, base: CarFittings, { dynamics, id }: CarM
     gearKnob: point("gear_knob"),
     ...readControls(scene),
     gears: dynamics?.gearbox?.gears.length ?? base.gears,
+    maxKmh: scene.userData.dials?.maxKmh ?? base.maxKmh,
+    maxRpm: scene.userData.dials?.maxRpm ?? base.maxRpm,
     lamp: point("lamp") ?? base.lamp,
     rearTyre: 1,
     exhausts,
@@ -293,17 +297,6 @@ function readFittings(scene: Object3D, base: CarFittings, { dynamics, id }: CarM
 }
 
 const NEEDLES = ["needle_speed", "needle_rpm", "needle_boost"] as const;
-
-/** Strength of the fine surface grain, for materials seen from the driver's seat. */
-const GRAIN: Record<string, number> = {
-  carpet: 0.7,
-  fabric: 0.5,
-  fabric_light: 0.5,
-  cabin: 0.16,
-  dash: 0.2,
-  leather: 0.3,
-  headliner: 0.18,
-};
 
 /** Trim that only the cabin has. The eye settles on the street, so next to it a true cabin would be a black hole:
  * it gets this many times its share of daylight. */
@@ -330,87 +323,15 @@ const GLOW: Record<string, readonly [color: string, intensity: number]> = {
 /** Opacity of the see-through materials and the strength of their reflections, which stay however clear the pane is.
  * In drawing order: panes seen from inside the car lie behind the ones seen from outside. */
 const PANES: Record<string, readonly [opacity: number, reflection: number]> = {
-  glass_inside: [0.13, 0.55],
-  glass: [0.34, 0.8],
+  glass_inside: [0.075, 0.32],
+  glass: [0.22, 1],
   lens_clear: [0.1, 0.45],
   lens_red: [0.62, 0.45],
 };
 const LIT_INK = Object.keys(GLOW).filter((name) => name.startsWith("gauge_"));
 const PANE_ORDER = Object.keys(PANES);
 
-/** Nodes the cabin moves without a mesh of their own: the vertices know which one they belong to and how far they follow. */
-const CONTROLS = ["gear_lever", "gear_boot", "pedal_clutch", "pedal_brake", "pedal_throttle"] as const;
-
 type Shader = Parameters<MeshStandardMaterial["onBeforeCompile"]>[0];
-
-/** Light that reaches a point the sky does not, bounced off everything around it. */
-const BOUNCE = 0.6;
-
-/** The environment's façades are bare walls. Real ones, with their windows, balconies and shade, reflect far less light. */
-const STREET = `vec3 mirrored = inverseTransformDirection( reflect( - geometryViewDir, geometryClearcoatNormal ), viewMatrix );
-clearcoatSpecularIndirect *= mix( 0.3, 1.0, smoothstep( 0.1, 0.6, mirrored.y ) );`;
-
-/** aSky is the share of sky each point sees: it dims ambient light, never sunlight. */
-const shelter = (open: string) => `float open = ${open};
-reflectedLight.indirectDiffuse *= open;
-reflectedLight.indirectSpecular *= open;
-#ifdef USE_CLEARCOAT
-  clearcoatSpecularIndirect *= smoothstep( 0.05, 0.6, open );
-#endif`;
-const OUTSIDE = `mix( ${BOUNCE.toFixed(2)}, 1.0, vSky )`;
-
-function createPaint(flakes: DataTexture) {
-  const paint = new MeshPhysicalMaterial({
-    metalness: 0.65,
-    roughness: 0.22,
-    clearcoat: 1,
-    clearcoatRoughness: 0.075,
-    normalMap: flakes,
-  });
-  paint.normalScale.set(0.1, 0.1);
-  paint.onBeforeCompile = (shader: Shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-attribute float aSky;
-varying float vSky;
-varying vec3 vSpot;
-${Engine.HURT_VERTEX.common}`,
-      )
-      .replace(
-        "#include <begin_vertex>",
-        `#include <begin_vertex>
-vSky = aSky;
-vSpot = position;
-${Engine.HURT_VERTEX.begin}`,
-      );
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        "#include <common>",
-        `#include <common>
-varying float vSky;
-varying vec3 vSpot;
-${Engine.NOISE}
-${Engine.HURT_FRAGMENT}`,
-      )
-      .replace(
-        "#include <color_fragment>",
-        `float bare = bareMetal();
-diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.125, 0.12 ), bare );`,
-      )
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = mix( roughness, 0.55, bare );")
-      .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\nnormal = creased( normal );")
-      .replace("#include <clearcoat_normal_fragment_begin>", "vec3 clearcoatNormal = creased( nonPerturbedNormal );")
-      .replace(
-        "#include <lights_physical_fragment>",
-        "#include <lights_physical_fragment>\nmaterial.clearcoat *= 1.0 - bare;",
-      )
-      .replace("#include <aomap_fragment>", `${shelter(OUTSIDE)}\n${STREET}`);
-  };
-  paint.customProgramCacheKey = () => "car-paint";
-  return paint;
-}
 
 // Blender suffixes duplicate donor materials. Keep unrelated names such as Material.009 distinct.
 function trimName(name: string) {
@@ -432,6 +353,17 @@ class Palette {
   readonly backlight = { value: 0 };
   private readonly lamps = new Map<string, { color: Color; shown: Color }>();
 
+  private surface(name: string, map: Texture | null) {
+    if (name in PAGE) return -1;
+    if (!map) return GRAIN[name] ?? (name.endsWith("_carbon") ? 1 : 0);
+    let index = this.decals.indexOf(map);
+    if (index < 0) {
+      map.anisotropy = 8;
+      index = this.decals.push(map) - 1;
+    }
+    return -2 - index;
+  }
+
   index(material: MeshStandardMaterial) {
     const { color, roughness, metalness, map } = material;
     const name = trimName(material.name);
@@ -445,13 +377,7 @@ class Palette {
     // Keep the cabin side cool and dark rather than adding a milky veil over the road.
     if (name === "glass_inside") tint.set(color.r * 0.06, color.g * 0.16, color.b * 0.18, roughness);
     this.tint.value.push(tint);
-    let grain = GRAIN[name] ?? 0;
-    if (name in PAGE) grain = -1;
-    else if (map && !pane) {
-      let index = this.decals.indexOf(map);
-      if (index < 0) index = this.decals.push(map) - 1;
-      grain = -2 - index;
-    }
+    const grain = pane ? 0 : this.surface(name, map);
     this.finish.value.push(
       pane
         ? new Vector3(...pane, 0)
@@ -491,16 +417,10 @@ varying vec2 vPartUv;
 varying float vSky;
 ${Engine.HURT_VERTEX.common}`,
       )
-      .replace(
-        "#include <beginnormal_vertex>",
-        `#include <beginnormal_vertex>
-mat4 control = uMove[ max( int( aPart.y + 0.5 ) - 1, 0 ) ];
-if ( aPart.y > 0.5 ) objectNormal = normalize( mix( objectNormal, mat3( control ) * objectNormal, aPart.z / 255.0 ) );`,
-      )
+      .replace("#include <beginnormal_vertex>", CONTROL_NORMAL)
       .replace(
         "#include <begin_vertex>",
-        `#include <begin_vertex>
-if ( aPart.y > 0.5 ) transformed = mix( transformed, ( control * vec4( transformed, 1.0 ) ).xyz, aPart.z / 255.0 );
+        `${CONTROL_POSITION}
 int part = int( aPart.x + 0.5 );
 vTint = uTint[ part ];
 vFinish = uFinish[ part ];
@@ -554,15 +474,12 @@ ${maps.join("\n")}
 if ( vFinish.z == 0.0 ) diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.16 ), 0.8 * bareMetal() );`,
         )
         .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vFinish.x;")
+        .replace("#include <normal_fragment_maps>", SURFACE_DETAIL)
         .replace(
-          "#include <normal_fragment_maps>",
-          `#include <normal_fragment_maps>
-vec3 cell = vSpot * 850.0;
-// Fades out once a grain is smaller than a pixel.
-float graininess = vFinish.y * 2.0 * ( 1.0 - smoothstep( 0.4, 1.1, length( fwidth( cell ) ) ) );
-if ( graininess > 0.0 ) normal = normalize( normal + graininess * grainAt( cell ) );`,
+          "#include <emissivemap_fragment>",
+          `vec3 mask = vFinish.y < -1.5 ? diffuseColor.rgb : page;
+totalEmissiveRadiance = vGlow * mask * ( 1.0 - vHurt.z );`,
         )
-        .replace("#include <emissivemap_fragment>", "totalEmissiveRadiance = vGlow * page * ( 1.0 - vHurt.z );")
         .replace(
           "#include <aomap_fragment>",
           `${shelter(`max( vFinish.z, 1.0 ) * ${OUTSIDE}`)}
@@ -608,12 +525,15 @@ ${shader.fragmentShader}`.replace(
           "#include <common>",
           `#include <common>
 uniform bool uSeated;
-varying vec3 vCabinRay;`,
+varying vec3 vCabinRay;
+varying float vWindow;`,
         )
         .replace(
           "#include <project_vertex>",
           `#include <project_vertex>
 vCabinRay = vec3( 0.0 );
+float tint = max( smoothstep( 0.55, 0.85, abs( objectNormal.x ) ), smoothstep( 0.25, 0.95, position.z ) );
+vWindow = part == ${outside} ? 1.0 + tint : ( part == ${inside} ? -1.0 : 0.0 );
 // Both skins can face the driver on imported models. Keep door glass and lamp lenses.
 bool windscreen = position.z < 0.0 && abs( objectNormal.z ) > abs( objectNormal.x );
 if ( uSeated && windscreen && ( part == ${inside} || part == ${outside} ) ) {
@@ -630,40 +550,17 @@ if ( uSeated && windscreen && ( part == ${inside} || part == ${outside} ) ) {
         .replace(
           "#include <common>",
           `#include <common>
-varying vec3 vCabinRay;`,
+varying vec3 vCabinRay;
+varying float vWindow;`,
         )
         .replace(
           "#include <color_fragment>",
           `if ( vFinish.x == 0.0 && vHurt.z <= 0.01 ) discard;
-diffuseColor = vec4( vTint.rgb, vFinish.x );
+// Glass absorbs transmitted light, but scatters very little of it.
+diffuseColor = vec4( vTint.rgb * (abs(vWindow) > 0.5 ? 0.035 : 1.0), vFinish.x );
 if ( vHurt.z > 0.01 ) diffuseColor = mix( diffuseColor, vec4( 0.7, 0.76, 0.76, 0.85 ), cracked( vHurt.z ).x * smoothstep( 0.05, 0.4, vHurt.z ) );`,
         )
-        .replace(
-          "#include <opaque_fragment>",
-          `totalSpecular *= vFinish.y;
-// Approximate the opposite aperture in car space. The reflected sightline
-// moves across the glass with the viewer, without another scene render.
-if ( dot( vCabinRay, vCabinRay ) > 0.01 ) {
-  vec3 ray = normalize( vCabinRay );
-  float side = smoothstep( 0.38, 0.63, abs( vSpot.x ) );
-  float grazing = 1.0 - abs( dot( normal, normalize( vViewPosition ) ) );
-  vec3 farSide = vSpot + ray * ( 2.0 * abs( vSpot.x ) / max( abs( ray.x ), 0.25 ) );
-  float opening = smoothstep( 0.77, 0.86, farSide.y ) * ( 1.0 - smoothstep( 1.16, 1.31, farSide.y ) );
-  opening *= smoothstep( 0.025, 0.095, abs( farSide.z - 0.35 ) );
-  opening *= 1.0 - smoothstep( 0.76, 0.95, abs( farSide.z - 0.25 ) );
-  float light = clamp( 2.4 * dot( totalDiffuse, vec3( 0.3, 0.6, 0.1 ) ), 0.055, 0.16 );
-  // On steeply curved windows the opposite pane falls below the reflection.
-  // Catch a softer strip of light along the near pillar as well.
-  float pillar = vSpot.z - 0.56 * ( vSpot.y - 1.0 ) + 0.12 * ray.z;
-  float edge = smoothstep( -0.22, -0.20, pillar ) * ( 1.0 - smoothstep( -0.20, -0.065, pillar ) );
-  edge += 0.32 * ( 1.0 - smoothstep( 0.0, 0.009, abs( pillar + 0.235 ) ) );
-  float sheen = opening * ( 0.8 + grazing ) + edge * ( 0.85 + grazing );
-  totalSpecular += vec3( 0.68, 0.88, 1.0 ) * light * side * sheen;
-  diffuseColor.a += side * ( 0.085 + 0.18 * grazing * grazing );
-}
-float glint = min( 1.0, max( totalSpecular.r, max( totalSpecular.g, totalSpecular.b ) ) );
-gl_FragColor = vec4( totalDiffuse * diffuseColor.a + totalSpecular, diffuseColor.a + ( 1.0 - diffuseColor.a ) * glint * 0.6 );`,
-        )
+        .replace("#include <opaque_fragment>", WINDOW_GLASS)
         .replace("#include <premultiplied_alpha_fragment>", "");
     };
     material.customProgramCacheKey = () => `car-panes-${this.names.length}-${inside}-${outside}`;
@@ -823,6 +720,8 @@ class CarRig {
   private readonly page: CanvasTexture;
   private readonly palette = new Palette();
   private readonly paneTable = new Palette();
+  private readonly popups: { control: number; pivot: Vector3; open: Quaternion }[] = [];
+  private opening = 0;
   readonly rear?: RearView;
   private readonly materials: Material[] = [];
   private readonly geometries: BufferGeometry[] = [];
@@ -834,6 +733,7 @@ class CarRig {
   private readonly steering: Pivot[];
   /** In the order of NEEDLES; each list is empty when the dashboard lacks that dial. */
   private readonly needles: Pivot[][];
+  private readonly dialSweeps: number[];
   private readonly turn = new Quaternion();
   private readonly euler = new Euler(0, 0, 0, "YXZ");
   private readonly at = new Vector3();
@@ -912,6 +812,19 @@ class CarRig {
     return { cabin: inside, glass: windows, nose, pose: bonnetPose(cockpit, z, y) };
   }
 
+  private addControls(source: Object3D, fixed: Piece[]) {
+    CONTROLS.forEach((name, control) => {
+      const node = source.getObjectByName(name);
+      if (!node) return;
+      const angles = node.userData.openAngles;
+      if (angles) {
+        const open = new Quaternion().setFromEuler(new Euler(...angles));
+        this.popups.push({ control, pivot: node.position, open });
+      }
+      for (const piece of pieces([node])) fixed.push({ ...piece, control });
+    });
+  }
+
   constructor(
     source: Object3D,
     private readonly fittings: CarFittings,
@@ -932,15 +845,14 @@ class CarRig {
     const present = (names: string[]) =>
       names.map((name) => source.getObjectByName(name)).filter((node) => node !== undefined);
     const fixed = pieces(present(["body", "interior", "light_head", "light_tail", "light_brake", "light_reverse"]));
-    CONTROLS.forEach((name, control) => {
-      for (const piece of pieces(present([name]))) fixed.push({ ...piece, control });
-    });
+    this.addControls(source, fixed);
     const isPaint = ({ mesh }: Piece) => mesh.material.name === "paint";
     const glass = pieces([find("glass")]);
     const rank = ({ mesh }: Piece) => PANE_ORDER.indexOf(mesh.material.name);
     glass.sort((a, b) => rank(a) - rank(b));
 
-    const body = merge(fixed.filter(isPaint), null);
+    const painted = fixed.filter(isPaint);
+    const body = merge(painted, null);
     const rest = merge(
       fixed.filter((piece) => !isPaint(piece)),
       palette,
@@ -964,7 +876,7 @@ class CarRig {
     wheel.node.traverse((node) => {
       if (node instanceof Mesh) tread ??= (node.material as MeshStandardMaterial).normalMap;
     });
-    this.paint = createPaint(this.flakes);
+    this.paint = createPaint(this.flakes, palette.moves, model, painted);
     const mirrors = palette.names.includes("mirror") || !!cabin;
     if (!remote) this.rear = new RearView(this.root, size, fittings.eye, mirrors);
     const solid = palette.solid(this.page, null, mirrors ? this.rear : undefined);
@@ -1011,6 +923,12 @@ class CarRig {
       });
     this.steering = pivot(steering);
     this.needles = needles.map(pivot);
+    const dials = source.userData.dials;
+    this.dialSweeps = [
+      dials?.speedSweep ? MathUtils.degToRad(dials.speedSweep) : DIAL_SWEEP,
+      dials?.rpmSweep ? MathUtils.degToRad(dials.rpmSweep) : DIAL_SWEEP,
+      DIAL_SWEEP,
+    ];
 
     this.hubs = ["FL", "FR", "RL", "RR"].map((corner) => find(`wheel_${corner}`).position.clone());
     this.wheels = add(new InstancedMesh(wheel.geometry, rolling, 4), true, this.root);
@@ -1081,7 +999,7 @@ class CarRig {
   }
 
   private point(dial: number, share: number) {
-    this.spin(this.needles[dial]!, DIAL_START - DIAL_SWEEP * MathUtils.clamp(share, 0, 1));
+    this.spin(this.needles[dial]!, DIAL_START - this.dialSweeps[dial]! * MathUtils.clamp(share, 0, 1));
   }
 
   private updateCockpit(camera: Camera) {
@@ -1159,11 +1077,18 @@ class CarRig {
     this.palette.backlight.value = lit ? BACKLIGHT : 0;
   }
 
-  private updateLights(state: CarState) {
+  private updateLights(state: CarState, dt: number) {
     const { palette } = this;
     const lit = state.headlights;
     palette.light("lamp_head", lit ? 5 : 1.2);
-    palette.light("lamp_beam", lit ? 18 : 0);
+    if (this.popups.length && this.opening !== Number(lit)) {
+      this.opening = MathUtils.clamp(this.opening + (lit ? 1 : -1) * dt * 2.5, 0, 1);
+      for (const { control, pivot, open } of this.popups) {
+        this.turn.identity().slerp(open, MathUtils.smoothstep(this.opening, 0, 1));
+        this.move(control, pivot);
+      }
+    }
+    palette.light("lamp_beam", lit ? (this.popups.length ? 6 * this.opening : 18) : 0);
     palette.light("lamp_tail", lit ? 1.4 : 0.1);
     palette.light("lamp_brake", state.brake > 0.02 ? 3.5 : lit ? 0.4 : 0);
     palette.light("lamp_reverse", state.gear < 0 ? 4 : 0);
@@ -1216,7 +1141,7 @@ class CarRig {
     this.updateControls(state);
 
     this.updatePaint(state.paint);
-    this.updateLights(state);
+    this.updateLights(state, dt);
   }
 
   dispose() {

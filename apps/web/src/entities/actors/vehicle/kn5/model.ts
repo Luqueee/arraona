@@ -1,4 +1,5 @@
 import type { Kn5Mesh } from "./parse";
+import type { Settings } from "./settings";
 
 export type Point = [number, number, number];
 
@@ -25,6 +26,8 @@ export interface Vehicle {
   tilt: number;
   parts: Part[];
   atlas?: ImageBitmap;
+  dials?: Settings["dials"];
+  popups?: Record<string, Point>;
 }
 
 export type Reply = Vehicle | { error: string };

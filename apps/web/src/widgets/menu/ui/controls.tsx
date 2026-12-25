@@ -22,6 +22,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
       { action: "Cambiar de cámara", keys: ["C"], pad: ["circle"] },
       { action: "Mirar atrás", keys: ["B"], pad: ["r3"], how: "pulsar el stick" },
       { action: "Luces", keys: ["H"], pad: ["up"] },
+      { action: "Cambiar de coche", keys: ["K"], pad: ["down"], how: "dar un toque" },
       { action: "Volver a la calzada", keys: ["R"], pad: ["down"], how: "mantener" },
       { action: "Radio: emisora siguiente", keys: ["N"], pad: ["right"] },
       { action: "Radio: emisora anterior", pad: ["left"] },

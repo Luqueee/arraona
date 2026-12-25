@@ -10,8 +10,9 @@ import {
 } from "three";
 import type { Finish, Reply, Vehicle } from "./model";
 
-function mount({ points, tilt, atlas, parts }: Vehicle) {
+function mount({ points, tilt, atlas, parts, popups, dials }: Vehicle) {
   const scene = new Group();
+  if (dials) scene.userData.dials = dials;
   const groups = new Map<string, Group>();
   function group(name: string) {
     let node = groups.get(name);
@@ -23,7 +24,12 @@ function mount({ points, tilt, atlas, parts }: Vehicle) {
     }
     return node;
   }
-  for (const [name, point] of Object.entries(points)) group(name).position.fromArray(point);
+  for (const [name, point] of Object.entries(points)) {
+    const node = group(name);
+    node.position.fromArray(point);
+    if (dials?.tilt && name.startsWith("needle_")) node.rotation.x = (dials.tilt * Math.PI) / 180;
+  }
+  for (const [name, angles] of Object.entries(popups ?? {})) group(name).userData.openAngles = angles;
   group("steering_wheel").rotation.x = -tilt;
   group("glass");
   const texture = atlas ? new Texture(atlas) : null;

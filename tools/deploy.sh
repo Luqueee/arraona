@@ -12,12 +12,15 @@ root=/srv/arraona
 client=apps/web/build/client
 expected=$(ssh websites 'sha256sum /srv/arraona/public/index.html' | cut -d' ' -f1)
 [[ $expected =~ ^[0-9a-f]{64}$ ]]
+bun run engines
 bun run check
 bun run build
-files=(cars.json toyota-{sera,corolla-bz}/{car.kn5,car.kn5.json,distant.kn5,side.webp} toyota-corolla-bz/shadow.kn5)
+files=(cars.json performance.json toyota-{sera,corolla-bz}/{car.kn5,car.kn5.json,distant.kn5,side.webp} toyota-corolla-bz/shadow.kn5)
 for file in "${files[@]}"; do test -s "mods/$file" || { echo "Missing mods/$file" >&2; exit 1; }; done
 bun -e 'import cars from "./mods/cars.json";
-  if (cars.map(car => car.id).sort().join(",") !== "toyota-corolla-bz,toyota-sera")
+  import performance from "./mods/performance.json";
+  const allowed = "toyota-corolla-bz,toyota-sera";
+  if (cars.map(car => car.id).sort().join(",") !== allowed || Object.keys(performance).sort().join(",") !== allowed)
     throw new Error("Deployment requires exactly the two authorized Toyota entries");'
 stage=$(ssh websites mktemp -d "$root/client-XXXXXXXX")
 [[ $stage =~ ^/srv/arraona/client-[a-zA-Z0-9]{8}$ ]]
@@ -26,6 +29,7 @@ echo "Staging in $stage"
   cd "$client"
   rsync -rc --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r --link-dest="$root/public" assets index.html "websites:$stage/"
   shasum -a 256 index.html assets/* | ssh websites cd "$stage" '&& sha256sum --quiet -c -'
+  rsync -rcR --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r race-cars/{cars.json,performance.json} race-cars/*/preview.webp "websites:$stage/"
 )
 (
   cd mods
@@ -56,6 +60,7 @@ rollback() {
   exit 1
 }
 rsync -rc "$stage/assets/" public/assets/
+rsync -rc "$stage/race-cars/" public/race-cars/
 mkdir -m 755 "$stage/catalog"
 cp -al "$stage/mods/"* "$stage/catalog/"
 trap rollback ERR

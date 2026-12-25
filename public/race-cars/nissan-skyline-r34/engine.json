@@ -1,0 +1,190 @@
+{
+  "id": "nissan-skyline-r34",
+  "variant": "Nissan Skyline GT-R R34 (preparación de circuito)",
+  "year": null,
+  "market": "track",
+  "preparation": "modified",
+  "sources": [
+    {
+      "reference": "Arraona vehicle specification (pre-migration): nissan-skyline-r34",
+      "fields": [
+        "variant",
+        "name",
+        "power",
+        "idle",
+        "redline",
+        "torque",
+        "turbos"
+      ]
+    }
+  ],
+  "estimates": [
+    "Unverified factory specifications and market assumptions",
+    "Drivetrain and boost calibration",
+    "Synthesis geometry, timing and acoustic response",
+    "Release valve, ECU cuts, mixture, catalysts and silencing"
+  ],
+  "layout": "inline",
+  "displacementCc": 2568,
+  "aspiration": "parallel",
+  "release": "vented",
+  "torqueBasis": "unboosted-nm-at-rpm",
+  "name": "Seis cilindros en línea biturbo, 2,6 litros",
+  "power": 570,
+  "idle": 1000,
+  "redline": 8500,
+  "torque": [
+    [
+      0,
+      100
+    ],
+    [
+      1000,
+      190
+    ],
+    [
+      2500,
+      245
+    ],
+    [
+      4000,
+      261
+    ],
+    [
+      5500,
+      311
+    ],
+    [
+      6500,
+      306
+    ],
+    [
+      7500,
+      290
+    ],
+    [
+      8000,
+      278
+    ],
+    [
+      8500,
+      239
+    ],
+    [
+      8800,
+      0
+    ]
+  ],
+  "boostGain": 0.8,
+  "maxBoost": 1,
+  "turbos": [
+    {
+      "pressure": 0.5,
+      "from": 1700,
+      "to": 3800,
+      "lag": 0.36
+    },
+    {
+      "pressure": 0.5,
+      "from": 1700,
+      "to": 3800,
+      "lag": 0.36
+    }
+  ],
+  "friction": [
+    28,
+    0.012
+  ],
+  "inertia": 0.25,
+  "exhaust": {
+    "limiter": "ignition",
+    "shift": "ignition",
+    "overrunFuel": 0.28,
+    "retard": 0.38,
+    "antilag": 0.1,
+    "catalyst": 0.85,
+    "muffler": 0.45
+  },
+  "synthesis": {
+    "tone": [
+      1450,
+      2700,
+      0.48
+    ],
+    "level": [
+      0.33,
+      0.46,
+      0.45,
+      0.09
+    ],
+    "fallback": {
+      "tone": [
+        700,
+        1500,
+        0.22
+      ],
+      "level": [
+        0.24,
+        0.85,
+        0.16,
+        0.08
+      ],
+      "firingsPerRevolution": 3
+    },
+    "native": {
+      "kind": "piston",
+      "cylinders": 6,
+      "boreM": 0.086,
+      "strokeM": 0.0737,
+      "rodM": 0.1215,
+      "compressionRatio": 8.5,
+      "intakeLiftM": 0.009,
+      "exhaustLiftM": 0.0087,
+      "inletValves": 2,
+      "inletDiameterM": 0.0345,
+      "exhaustDiameterM": 0.03,
+      "camDurationDeg": 256,
+      "inletCenterDeg": 113,
+      "exhaustCenterDeg": 113,
+      "ignitionAdvanceDeg": [
+        15,
+        15,
+        20,
+        24,
+        19,
+        20,
+        23,
+        25
+      ],
+      "throttleDiameterM": 0.045,
+      "camTravelDeg": 0,
+      "firingOrder": [
+        0,
+        4,
+        2,
+        5,
+        1,
+        3
+      ],
+      "headerLengthsM": [
+        0.24,
+        0.12,
+        0.21,
+        0.22,
+        0.13,
+        0.25
+      ],
+      "runnerLengthM": 0.29,
+      "primaryLengthM": 0.32,
+      "tailLengthM": 2.72,
+      "mechanicalGain": 0.016,
+      "exhaustResponse": 0.34,
+      "bankBias": 0.17,
+      "oddFireDeg": 0,
+      "crossBankExhaust": false,
+      "intakeControl": "none",
+      "compressorPrimaryHz": 3200,
+      "compressorSecondaryHz": 3650
+    }
+  }
+}

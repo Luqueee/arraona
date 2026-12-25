@@ -20,8 +20,11 @@ Append `?pista` to the URL printed by Vite, for example `http://localhost:5173/?
 | E or F | Interact, enter or exit the car |
 | C / B | Switch camera / look back |
 | H | Toggle headlights |
+| K | Quick car selector |
 | R | Reset the vehicle |
 | V | Drone mode |
+
+While driving, press **K** or tap **D-pad down** to compare cars. Use up/down to browse, Enter or A/Cross to drive, and Escape or B/Circle to cancel. Holding D-pad down still resets the car.
 
 In **Coche**, search by make or model. Filtering keeps your current selection. Press Escape to clear the search, then again to close the garage.
 
@@ -33,9 +36,11 @@ The public garage is available at `https://arraona.luqueee.dev/?pista`. For dire
 
 ## Local KN5 cars
 
-In `mods/cars.json`, set a local car's `model` to `/mods/<id>/car.kn5` instead of a GLB. Keep its size, dynamics, thumbnail and credits in the catalog. Use the dev server or `bun run play`. The normal build excludes `mods/`; the deployment script separately publishes the catalog and the two authorized Toyota models. Only use files you have permission to use.
+In `mods/catalog.json`, set a local car's `model` to `/mods/<id>/car.kn5` instead of a GLB. Keep its size, chassis, thumbnail and credits in the catalog. Use the dev server or `bun run play`. The normal build excludes `mods/`; the deployment script separately publishes the catalog and the two authorized Toyota models. Only use files you have permission to use.
 
-Set `"default": true` on one entry in `mods/cars.json` to select it when there is no saved car or the saved mod is missing. A saved car takes precedence.
+Edit `mods/<id>/engine.json` for a local car, `public/race-cars/<id>/engine.json` for a distributed car or `packages/vehicles/engines/<id>.json` for a built-in. Run `bun run engines` to validate and regenerate `cars.json`; never edit that output. For an older garage, move the non-engine entries to `catalog.json` and create one complete profile per car using the distributed examples. Power is in CV, torque in N·m before boost, speed in rpm, gauge pressure in bar and spool time in seconds. Intake relief is independent of exhaust combustion. The latter estimates unburnt fuel, oxygen and heat; catalyst and muffler losses can suppress a flame even when a pop is audible.
+
+Set `"default": true` on one entry in `mods/catalog.json` to select it when there is no saved car or the saved mod is missing. A saved car takes precedence.
 
 The browser reads unencrypted KN5 v5/v6 cars with embedded textures, four `WHEEL_RF/LF/RR/LR` hubs and `STEER_HR`. Skinned meshes are static. It does not load Assetto Corsa scripts, sound, physics or custom shaders.
 
@@ -92,6 +97,7 @@ The [web client](apps/web/src) uses Feature-Sliced Design. Imports flow from `ap
 | `bunx turbo run test --filter=@arraona/navigation` | Run one package from the root |
 | `bun run test:integration` | Run application and cross-domain tests in `tests/` |
 | `bun run test:driving` | Evaluate vehicle dynamics, not frame rate |
+| `bun run cars:performance` | Refresh simulated 0–100 km/h (one-foot rollout) and top speed in the garage after physics changes |
 | `bun run test:models` | Check vehicle models |
 
 To profile a session, open `/?pista&perfil` or `/?perfil`. Once in the game, inspect `window.__arraona.state().profile` in the browser console. `renderSubmission` measures CPU time spent submitting rendering commands, not GPU execution time.

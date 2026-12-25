@@ -1,4 +1,4 @@
-import { type CarId, useGame } from "@arraona/shared";
+import { type CarDynamics, useGame } from "@arraona/shared";
 import { live } from "~/shared/navigation";
 import type { HitMaterial } from "@arraona/simulation";
 import { radio } from "~/shared/radio";
@@ -9,8 +9,10 @@ export interface AudioFrame {
   playing: boolean;
   volume: number;
   driving: boolean;
-  /** Built-in car whose engine is heard. */
-  voice: CarId;
+  voice: string;
+  synthesis: CarDynamics["engine"]["synthesis"];
+  turbos: CarDynamics["engine"]["turbos"];
+  release: CarDynamics["engine"]["release"];
   engineOn: boolean;
   rpm: number;
   load: number;
@@ -40,7 +42,7 @@ export interface AudioFrame {
 /** Boost worth hearing when the throttle shuts on it, bar. */
 const BLOW_OFF = 0.25;
 /** An upshift lets off this share of what lifting the foot does. */
-const SHIFT_PUFF = 0.4;
+const SHIFT_PUFF = 0.6;
 
 /** Blades passing by at rest, Hz, of motors that never quite agree. */
 const ROTORS = [148, 151.5, 297] as const;
@@ -82,14 +84,13 @@ function noiseBuffer(context: BaseAudioContext, seconds: number, brown: boolean)
 export class Mixer {
   private readonly master: GainNode;
   private readonly world: GainNode;
+  private engineEffects: GainNode;
   private readonly white: AudioBuffer;
   private readonly brown: AudioBuffer;
   private readonly engine: EngineVoice;
   private readonly whistle: OscillatorNode;
   private readonly whistleGain: GainNode;
   private readonly intake: Loop;
-  /** Boost a moment ago: it is gone by the time the throttle has closed. */
-  private heldBoost = 0;
   private closed = true;
   private readonly engineGain: GainNode;
   private readonly squeal: Loop;
@@ -137,6 +138,8 @@ export class Mixer {
     this.master = Mixer.output(context);
     this.world = context.createGain();
     this.world.connect(this.master);
+    this.engineEffects = context.createGain();
+    this.engineEffects.connect(this.world);
     this.radio = context.createGain();
     this.radio.connect(this.master);
 
@@ -204,18 +207,27 @@ export class Mixer {
     return { gain, filter };
   }
 
-  private turbo(now: number, { boost, throttle, upshifting, engineOn }: AudioFrame) {
+  changeCar() {
+    this.closed = true;
+    this.engineEffects.disconnect();
+    this.engineEffects = this.context.createGain();
+    this.engineEffects.connect(this.world);
+    for (const gain of [this.whistleGain.gain, this.intake.gain.gain]) {
+      gain.cancelScheduledValues(this.context.currentTime);
+      gain.setValueAtTime(0, this.context.currentTime);
+    }
+  }
+
+  private turbo(now: number, { boost, compressors, throttle, upshifting, engineOn, release }: AudioFrame) {
     const pressure = engineOn ? boost : 0;
     const external = this.engine.simulatesTurbos ? 0 : pressure;
     this.whistle.frequency.setTargetAtTime(2500 + 4300 * Math.sqrt(pressure), now, 0.05);
     this.whistleGain.gain.setTargetAtTime(0.036 * external ** 1.5, now, 0.05);
     this.intake.filter.frequency.setTargetAtTime(2200 + 3000 * pressure, now, 0.05);
     this.intake.gain.gain.setTargetAtTime(0.11 * external, now, 0.05);
-    const closed = throttle < 0.2 || upshifting;
-    if (closed && !this.closed && this.heldBoost > BLOW_OFF)
-      this.blowOff(this.heldBoost * (upshifting ? SHIFT_PUFF : 1));
+    const closed = !engineOn || throttle < 0.2 || upshifting;
+    if (engineOn && closed && !this.closed) this.blowOff(compressors, release, upshifting);
     this.closed = closed;
-    this.heldBoost = Math.max(pressure, this.heldBoost * 0.97);
   }
 
   private hum(now: number, work: number) {
@@ -248,35 +260,24 @@ export class Mixer {
     rotors.gain.gain.setTargetAtTime(0.02 + 0.05 * work, now, 0.25);
   }
 
-  /** The valve opens and the pressure rushes out, fluttering as it runs low. */
-  private blowOff(pressure: number) {
-    const { context } = this;
-    const start = context.currentTime;
-    const length = 0.22 + 0.3 * pressure;
-    const source = context.createBufferSource();
-    source.buffer = this.white;
-    const filter = context.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.Q.value = 1.1;
-    filter.frequency.setValueAtTime(5200, start);
-    filter.frequency.exponentialRampToValueAtTime(1300, start + length);
-    const gain = context.createGain();
-    gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(0.95 * pressure, start + 0.018);
-    gain.gain.linearRampToValueAtTime(0.4 * pressure, start + length * 0.55);
-    gain.gain.linearRampToValueAtTime(0, start + length);
-    const flutter = context.createOscillator();
-    flutter.frequency.value = 27;
-    const depth = context.createGain();
-    depth.gain.setValueAtTime(0, start);
-    depth.gain.linearRampToValueAtTime(0.16 * pressure, start + length * 0.5);
-    depth.gain.linearRampToValueAtTime(0, start + length);
-    flutter.connect(depth).connect(gain.gain);
-    source.connect(filter).connect(gain).connect(this.world);
-    source.start(start, Math.random());
-    source.stop(start + length);
-    flutter.start(start);
-    flutter.stop(start + length);
+  /** Recirculation returns air to the inlet rather than venting it to atmosphere. */
+  private blowOff(compressors: readonly number[], release: AudioFrame["release"], upshifting: boolean) {
+    if (release === "none") return;
+    // Manifold boost has already dropped, but the compressors are still spinning.
+    let trapped = 0;
+    for (const bar of compressors) trapped += bar;
+    if (trapped <= BLOW_OFF) return;
+    const pressure = trapped * (upshifting ? SHIFT_PUFF : 1);
+    const closed = release === "recirculating";
+    this.burst(
+      "bandpass",
+      (closed ? 950 : 2400) + 850 * pressure,
+      closed ? 0.85 : 1.4,
+      pressure * (closed ? 0.19 : 0.72),
+      0.009,
+      (closed ? 0.14 : 0.29) * Math.sqrt(pressure),
+      { output: this.engineEffects, delay: 0 },
+    );
   }
 
   /** One pop of the exhaust, strength 0-1. */
@@ -284,10 +285,14 @@ export class Mixer {
     const now = this.context.currentTime;
     this.engine.pop(strength, now);
     if (strength < 0.25) return;
-    this.burst("bandpass", random(380, 620), 0.7, 2.5 * strength, 0.001, 0.045 + 0.07 * strength);
-    this.thump(random(150, 190), 58, 1.3 * strength, 0.07 + 0.06 * strength);
+    this.burst("bandpass", random(380, 620), 0.7, 2.5 * strength, 0.001, 0.045 + 0.07 * strength, {
+      output: this.engineEffects,
+      delay: 0,
+    });
+    this.thump(random(150, 190), 58, 1.3 * strength, 0.07 + 0.06 * strength, this.engineEffects);
     // The housefronts answer a real bang.
-    if (strength > 0.6) this.burst("lowpass", 1100, 0.5, 0.16 * strength, 0.012, 0.28, 0.07);
+    if (strength > 0.6)
+      this.burst("lowpass", 1100, 0.5, 0.16 * strength, 0.012, 0.28, { output: this.engineEffects, delay: 0.07 });
   }
 
   hush() {
@@ -306,7 +311,7 @@ export class Mixer {
     this.world.gain.setTargetAtTime(speaking ? UNDER_VOICE.world : 1, now, swell);
     this.radio.gain.setTargetAtTime(speaking ? UNDER_VOICE.radio : 1, now, swell);
 
-    const loud = this.engine.update(frame, now, useGame.getState().modId ?? frame.voice);
+    const loud = this.engine.update(frame, now, frame.voice);
     const engine = frame.engineOn ? loud * (speaking ? UNDER_VOICE.engine : 1) : 0;
     this.engineGain.gain.setTargetAtTime(engine, now, frame.engineOn ? 0.05 : 0.18);
     this.turbo(now, frame);
@@ -316,10 +321,11 @@ export class Mixer {
     this.squealTone.frequency.setTargetAtTime(700 + frame.squeal * 190, now, 0.08);
 
     this.hum(now, frame.rotors);
-    const rush = driving ? Math.min(1, speed / 46) : frame.rotors > 0 ? Math.min(1, frame.airspeed / 60) : 0;
+    // Open-air wind belongs to the drone. In the car keep the lower tyre noise.
+    const rush = !driving && frame.rotors > 0 ? Math.min(1, frame.airspeed / 60) : 0;
     this.wind.gain.gain.setTargetAtTime(rush * rush * 0.34, now, 0.15);
     this.wind.filter.frequency.setTargetAtTime(320 + rush * 900, now, 0.2);
-    this.road.gain.gain.setTargetAtTime(driving ? Math.min(1, speed / 25) * 0.5 : 0, now, 0.12);
+    this.road.gain.gain.setTargetAtTime(driving ? Math.min(1, speed / 25) * 0.22 : 0, now, 0.12);
     this.gravel.gain.gain.setTargetAtTime(frame.scrabble * 0.75, now, 0.05);
     this.wash.gain.gain.setTargetAtTime(frame.wash * 0.6, now, 0.1);
     this.wash.filter.frequency.setTargetAtTime(420 + frame.wash * 700, now, 0.15);
@@ -349,10 +355,11 @@ export class Mixer {
     level: number,
     attack: number,
     decay: number,
-    delay = 0,
+    timing: number | { output: GainNode; delay: number } = 0,
   ) {
     const { context } = this;
-    const start = context.currentTime + delay;
+    const output = typeof timing === "number" ? this.world : timing.output;
+    const start = context.currentTime + (typeof timing === "number" ? timing : timing.delay);
     const source = context.createBufferSource();
     source.buffer = this.white;
     const filter = context.createBiquadFilter();
@@ -363,22 +370,23 @@ export class Mixer {
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(level, start + attack);
     gain.gain.exponentialRampToValueAtTime(level * 0.001, start + attack + decay);
-    source.connect(filter).connect(gain).connect(this.world);
+    source.connect(filter).connect(gain).connect(output);
     source.start(start, Math.random() * 2);
     source.stop(start + attack + decay + 0.02);
   }
 
   /** A falling sine: the body of any thud. */
-  private thump(from: number, to: number, level: number, decay: number, delay = 0) {
+  private thump(from: number, to: number, level: number, decay: number, destination: number | GainNode = this.world) {
     const { context } = this;
-    const start = context.currentTime + delay;
+    const output = typeof destination === "number" ? this.world : destination;
+    const start = context.currentTime + (typeof destination === "number" ? destination : 0);
     const tone = context.createOscillator();
     tone.frequency.setValueAtTime(from, start);
     tone.frequency.exponentialRampToValueAtTime(to, start + decay);
     const gain = context.createGain();
     gain.gain.setValueAtTime(level, start);
     gain.gain.exponentialRampToValueAtTime(level * 0.001, start + decay);
-    tone.connect(gain).connect(this.world);
+    tone.connect(gain).connect(output);
     tone.start(start);
     tone.stop(start + decay + 0.02);
   }

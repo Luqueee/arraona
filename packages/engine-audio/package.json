@@ -5,6 +5,9 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "dependencies": {
+    "@arraona/shared": "workspace:*"
+  },
   "scripts": {
     "build:wasm": "sh native/build-engine.sh",
     "typecheck": "bun --bun tsc --noEmit"

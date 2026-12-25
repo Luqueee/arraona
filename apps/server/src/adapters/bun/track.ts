@@ -1,6 +1,6 @@
 import type { ServerWebSocket } from "bun";
 import RAPIER from "@dimforge/rapier3d-compat";
-import { type CarMod, CARS, launch } from "@arraona/shared";
+import { type CarMod, CARS, engineProfile, launch } from "@arraona/shared";
 import { type Drive, type Pose, RANGE, type Update } from "@arraona/protocol";
 import { specOf } from "@arraona/vehicles";
 import { idleControls, Simulation, STEP, makeTestTrack } from "@arraona/simulation";
@@ -29,7 +29,15 @@ export function prepareTrack(root: string) {
     track = await makeTestTrack(new AbortController().signal);
     for (const path of [`${root}/race-cars/cars.json`, "mods/cars.json"]) {
       const file = Bun.file(path);
-      if (await file.exists()) for (const mod of (await file.json()) as CarMod[]) mods.set(mod.id, mod);
+      if (!(await file.exists())) continue;
+      for (const mod of (await file.json()) as CarMod[]) {
+        const profile = engineProfile.safeParse(mod.dynamics?.engine);
+        if (!profile.success || profile.data.id !== mod.id || mods.has(mod.id)) {
+          console.warn(`${path}: invalid or duplicate engine ${mod.id}`);
+          continue;
+        }
+        mods.set(mod.id, mod);
+      }
     }
   })());
 }
@@ -100,6 +108,9 @@ function tick() {
       sim.vehicle.easy = d.easy;
       // Background tabs stop producing frames. Keep their cars visible with the brake on.
       sim.advance(dt, now - seat.received < 300 ? { ...idleControls, ...d } : parked);
+      // Only the local driver consumes exhaust effects.
+      const { pops, flames } = sim.vehicle.drivetrain.backfire;
+      pops.length = flames.length = 0;
     }
     if (!publish) continue;
     for (const socket of room) {

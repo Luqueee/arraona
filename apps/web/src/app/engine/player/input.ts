@@ -1,6 +1,7 @@
 import { runtime, useGame, type Runtime } from "@arraona/shared";
 import { inMenu, type PadButton, pads, usePad, withoutDeadZone } from "~/entities/input";
 import type { Controls } from "@arraona/simulation";
+import { KeyAxis } from "./key-axis";
 
 /** What `window.__arraona.input` accepts. Axes go from 0 to 1; actions fire once. */
 export interface InputState {
@@ -110,43 +111,6 @@ function steerLock(push: number, speed: number): number {
 
 const pedal = (travel: number) =>
   Math.min(1, Math.max(0, travel - TRIGGER_DEAD) / (0.97 - TRIGGER_DEAD)) ** TRIGGER_CURVE;
-
-/**
- * Turns a key into something like a foot or a hand: the first part of the travel comes at once, the rest takes
- * holding, so a tap is a small correction.
- */
-class KeyAxis {
-  value = 0;
-  private held = 0;
-
-  constructor(
-    private readonly quickTravel: number,
-    private readonly quickRate: number,
-    private readonly slowRate: number,
-    private readonly releaseRate: number,
-  ) {}
-
-  update(dt: number, target: number): number {
-    // Going over to the other side starts at once: how fast the wheel follows is up to the hands on it.
-    if (this.value * target < 0) this.value = this.held = 0;
-    const { value } = this;
-    if (target === 0) {
-      this.held = 0;
-      const step = this.releaseRate * dt;
-      this.value = Math.abs(value) <= step ? 0 : value - Math.sign(value) * step;
-    } else {
-      this.held += dt;
-      // Holding on commits to the full movement ever faster.
-      const rate = Math.abs(value) < this.quickTravel ? this.quickRate : this.slowRate * (1 + 2.5 * this.held);
-      this.value = Math.sign(target) * Math.min(Math.abs(target), Math.abs(value) + rate * dt);
-    }
-    return this.value;
-  }
-
-  reset() {
-    this.value = this.held = 0;
-  }
-}
 
 export class Input {
   private readonly steerKeys = new KeyAxis(0.22, 4, 1.3, 5.5);
@@ -329,9 +293,7 @@ export class Input {
       if (stick.x !== 0) controls.steer = -Math.sign(stick.x) * steerLock(Math.abs(stick.x), runtime.car.speed);
       controls.handbrake ||= pads.isHeld("cross");
       this.lookBack ||= pads.isHeld("r3");
-      const before = this.resetHeld;
-      this.resetHeld = pads.isHeld("down") ? before + dt : 0;
-      if (before < RESET_HOLD && this.resetHeld >= RESET_HOLD) this.pressed.reset = true;
+      this.readDown(dt);
     } else {
       if (push > 0) {
         // Walking and running have their own top speeds; together they make one range.
@@ -391,26 +353,38 @@ export class Input {
     pads.actuator?.reset().catch(() => undefined);
   }
 
-  private pause() {
-    if (useGame.getState().phase === "playing") useGame.setState({ phase: "paused" });
+  private readDown(dt: number) {
+    const before = this.resetHeld;
+    this.resetHeld = pads.isHeld("down") ? before + dt : 0;
+    if (before < RESET_HOLD && this.resetHeld >= RESET_HOLD) this.pressed.reset = true;
+    if (before > 0 && before < RESET_HOLD && !this.resetHeld) this.pause(true);
+  }
+
+  private pause(quickGarage = false) {
+    if (useGame.getState().phase === "playing") useGame.setState({ phase: "paused", quickGarage });
   }
 
   private readonly release = () => {
     for (const code in this.keys) this.keys[code] = false;
-    this.mouseX = this.mouseY = this.wheel = 0;
+    this.mouseX = this.mouseY = this.wheel = this.resetHeld = 0;
     this.steerKeys.reset();
     this.forwardKeys.reset();
     this.backKeys.reset();
   };
 
+  private openMenu(event: KeyboardEvent) {
+    const garage = event.code === "KeyK";
+    if (!garage && event.code !== "Escape") return false;
+    if (garage && (event.repeat || runtime.mode !== "car" || inMenu())) return true;
+    // Escape's default action would close the menu that this opens.
+    event.preventDefault();
+    this.pause(garage);
+    return true;
+  }
+
   private readonly onKeyDown = (event: KeyboardEvent) => {
     if (useGame.getState().phase !== "playing" || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.code === "Escape") {
-      // Its default action would close the menu that this opens.
-      event.preventDefault();
-      this.pause();
-      return;
-    }
+    if (this.openMenu(event)) return;
     const action = KEY_ACTIONS[event.code];
     if (action && !event.repeat) this.pressed[action] = true;
     if (!action && !HELD_KEYS[event.code]) return;

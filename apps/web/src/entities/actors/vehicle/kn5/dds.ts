@@ -51,16 +51,41 @@ function decodeBlock(
     }
 }
 
-function decodeCompressed(reader: DdsReader, dxt5: boolean) {
+// BC3 stores sixteen 3-bit indices in two little-endian 24-bit rows of eight.
+function decodeAlpha(reader: DdsReader, bx: number, by: number, pos: number, palette: Uint8Array) {
+  const { bytes, output } = reader;
+  const a = bytes[pos]!;
+  const b = bytes[pos + 1]!;
+  palette[0] = a;
+  palette[1] = b;
+  const steps = a > b ? 7 : 5;
+  for (let i = 1; i < steps; i++) palette[i + 1] = Math.round(((steps - i) * a + i * b) / steps);
+  if (a <= b) {
+    palette[6] = 0;
+    palette[7] = 255;
+  }
+  for (let row = 0; row < 4; row++) {
+    const y = by * 4 + row;
+    if (y >= output.height) break;
+    const start = pos + 2 + (row >> 1) * 3;
+    let bits = reader.view.getUint32(start, true) >>> ((row & 1) * 12);
+    for (let x = bx * 4; x < Math.min(output.width, bx * 4 + 4); x++, bits >>>= 3)
+      output.rgba[(y * output.width + x) * 4 + 3] = palette[bits & 7]!;
+  }
+}
+
+function decodeCompressed(reader: DdsReader, dxt5: boolean, preserveAlpha: boolean) {
   const blockSize = dxt5 ? 16 : 8;
   const columns = Math.ceil(reader.output.width / 4),
     rows = Math.ceil(reader.output.height / 4);
   if (columns * rows * blockSize > reader.bytes.length - 128) throw new Error("Truncated DDS pixels");
   const settings = { pos: 0, dxt5, colors: new Uint8Array(12) };
+  const alpha = dxt5 && preserveAlpha ? new Uint8Array(8) : null;
   for (let by = 0; by < rows; by++)
     for (let bx = 0; bx < columns; bx++) {
       settings.pos = 128 + (by * columns + bx) * blockSize + (dxt5 ? 8 : 0);
       decodeBlock(reader, bx, by, settings);
+      if (alpha) decodeAlpha(reader, bx, by, settings.pos - 8, alpha);
     }
 }
 
@@ -108,8 +133,8 @@ function validateDimensions(width: number, height: number) {
     throw new Error("DDS dimensions exceed the decoding limit");
 }
 
-/** Decode the top mip level to opaque RGB, as in the offline atlas converter. */
-export function decodeDds(bytes: Uint8Array): DecodedDds {
+/** Most KN5 maps use alpha for surface properties, not coverage. */
+export function decodeDds(bytes: Uint8Array, preserveDxt5Alpha = false): DecodedDds {
   if (bytes.length < 128) throw new Error("Truncated DDS header");
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const u32 = (offset: number) => view.getUint32(offset, true);
@@ -122,7 +147,8 @@ export function decodeDds(bytes: Uint8Array): DecodedDds {
     bits = u32(88);
   const output = { width, height, rgba: new Uint8ClampedArray(width * height * 4) };
   const reader = { bytes, view, output };
-  if (fourCC === 0x31545844 || fourCC === 0x35545844) decodeCompressed(reader, fourCC === 0x35545844);
+  if (fourCC === 0x31545844 || fourCC === 0x35545844)
+    decodeCompressed(reader, fourCC === 0x35545844, preserveDxt5Alpha);
   else decodeRaw(reader, { fourCC, flags, bits });
   return output;
 }

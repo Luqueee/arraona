@@ -304,7 +304,7 @@ function press(button: PadButton): boolean | void {
   else if (button === "circle") goBack();
   else if (button === "l1" || button === "r1") changeTab(button === "r1" ? 1 : -1);
   else if (button === "options") {
-    if (useGame.getState().phase === "paused") useGame.setState({ phase: "playing" });
+    if (useGame.getState().phase === "paused") useGame.setState({ phase: "playing", quickGarage: false });
     else goBack();
   }
 }

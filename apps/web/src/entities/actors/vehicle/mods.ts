@@ -1,17 +1,18 @@
 import { create } from "zustand";
-import { type CarMod, CARS, type CarSize, useGame } from "@arraona/shared";
+import { type CarMod, CARS, type CarSize, engineProfile, useGame } from "@arraona/shared";
 
 const MODS_URL = "/mods/cars.json";
 const RACE_CARS_URL = "/race-cars/cars.json";
 
 interface Mods {
-  mods: readonly (CarMod & { default?: boolean })[];
+  performance: Record<string, { sprint: number; top: number }>;
+  mods: readonly (CarMod & { default?: boolean; paint?: string })[];
   /** True once the request has ended, with or without cars. */
   ready: boolean;
 }
 
 /** Cars the player added on their own machine. */
-export const useMods = create<Mods>()(() => ({ mods: [], ready: false }));
+export const useMods = create<Mods>()(() => ({ mods: [], performance: {}, ready: false }));
 
 /** The mod with that id, or null when there is none or the list has not arrived. */
 export function findMod(id: string | null): CarMod | null {
@@ -27,11 +28,16 @@ export function playerCarSize(): CarSize {
 const SIZE_KEYS = Object.keys(CARS.vallesa) as (keyof CarSize)[];
 const CREDIT_KEYS: (keyof CarMod["credit"])[] = ["author", "license", "url", "changes"];
 
-/** The file is written by hand, so one bad entry must not take the game down with it. */
 function isComplete(mod: Partial<CarMod> | null): mod is CarMod {
+  if (!mod) return false;
+  const engine = engineProfile.safeParse(mod.dynamics?.engine);
+  if (!engine.success || engine.data.id !== mod.id) {
+    console.warn(`${mod.id}: invalid engine`);
+    return false;
+  }
   return (
-    [mod?.id, mod?.name, mod?.description, mod?.model].every((text) => typeof text === "string" && text !== "") &&
-    typeof mod?.base === "string" &&
+    [mod.id, mod.name, mod.description, mod.model].every((text) => typeof text === "string" && text !== "") &&
+    typeof mod.base === "string" &&
     Object.hasOwn(CARS, mod.base) &&
     SIZE_KEYS.every((key) => Number(mod.size?.[key]) > 0) &&
     CREDIT_KEYS.every((key) => typeof mod.credit?.[key] === "string")
@@ -49,7 +55,21 @@ async function load(url: string): Promise<CarMod[]> {
   return mods;
 }
 
+async function loadPerformance(url: string) {
+  const response = await fetch(url, { cache: "no-cache" });
+  if (!response.ok) return;
+  const entries = await response.json();
+  const measured: Mods["performance"] = {};
+  for (const id of Object.keys(entries)) {
+    const row = entries[id];
+    if (Number.isFinite(row?.sprint) && Number.isFinite(row?.top)) measured[id] = row;
+  }
+  useMods.setState(({ performance }) => ({ performance: { ...performance, ...measured } }));
+}
+
 if (typeof window !== "undefined")
-  Promise.all([RACE_CARS_URL, MODS_URL].map((url) => load(url).catch((): CarMod[] => []))).then(([raceCars, mods]) =>
-    useMods.setState({ mods: [...raceCars!, ...mods!], ready: true }),
-  );
+  Promise.all([RACE_CARS_URL, MODS_URL].map((url) => load(url).catch((): CarMod[] => []))).then(([raceCars, mods]) => {
+    useMods.setState({ mods: [...raceCars!, ...mods!], ready: true });
+    void loadPerformance("/race-cars/performance.json").catch(console.warn);
+    if (mods!.length) void loadPerformance("/mods/performance.json").catch(console.warn);
+  });

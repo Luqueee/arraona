@@ -28,7 +28,7 @@ export const workspaceDependencies: Record<string, readonly string[]> = {
     "packages/simulation",
     "packages/world",
   ],
-  "packages/engine-audio": [],
+  "packages/engine-audio": ["packages/shared"],
   "packages/navigation": ["packages/shared", "packages/world"],
   "packages/pedestrians": ["packages/physics", "packages/shared"],
   "packages/physics": ["packages/shared", "packages/vehicles"],

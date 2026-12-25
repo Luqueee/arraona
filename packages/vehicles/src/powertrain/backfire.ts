@@ -1,72 +1,86 @@
 import type { CarDynamics } from "@arraona/shared";
 
-type BackfireSpec = CarDynamics["engine"]["backfire"];
+type ExhaustSpec = CarDynamics["engine"]["exhaust"];
 
-/** Below these revs nothing is left to burn. */
-const COLD_REVS = 2200;
-const FIRST_POP = [0.05, 0.13] as const;
-/** Pops grow further apart along a burst, by up to this many seconds. */
-const LIFT_GAP = [0.045, 0.16] as const;
-const LIFT_SPREAD = 0.14;
-const LIMITER_GAP = [0.045, 0.08] as const;
+/** Signals sampled from the engine electronics, not requests to play an effect. */
+export interface ExhaustSignals {
+  rpm: number;
+  redline: number;
+  throttle: number;
+  plate: number;
+  boost: number;
+  limiting: boolean;
+  upshifting: boolean;
+}
 
-const between = ([least, most]: readonly [number, number]) => least + (most - least) * Math.random();
+const STEP = 1 / 120;
+const HEATING = 1 - Math.exp(-STEP / 2);
+const COOLING = 1 - Math.exp(-STEP / 5);
+const AIR_EXCHANGE = 1 - Math.exp(-STEP / 0.12);
+const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
-/** Decides every pop of the exhaust. Sound and flame both play what it leaves in `pops`. */
+/** A small exhaust reservoir: fuel and oxygen burn only after the pipes have heated up. */
 export class Backfire {
-  /** Strengths of the pops since the last frame. Whoever plays them empties it. */
   readonly pops: number[] = [];
-  private left = 0;
-  private planned = 1;
-  private wait = 0;
-  private kind: "lift" | "limiter" = "lift";
-  private revs = 1;
+  /** Visible flame for the corresponding pop; zero means combustion stayed inside the exhaust. */
+  readonly flames: number[] = [];
+  private elapsed = 0;
+  private heat = 0;
+  private fuel = 0;
+  private oxygen = 0;
+  private cooldown = 0;
 
-  constructor(readonly spec: BackfireSpec) {}
-
-  lift(rpm: number) {
-    const { from, chance, pops } = this.spec;
-    if (rpm < from || Math.random() > chance) return;
-    this.planned = this.left = Math.round(between(pops));
-    this.wait = between(FIRST_POP);
-    this.kind = "lift";
-    this.revs = rpm;
-  }
-
-  upshift(rpm: number) {
-    const { from, upshift } = this.spec;
-    if (upshift === 0 || rpm < from) return;
-    this.left = 0;
-    this.pops.push(upshift * (0.85 + 0.15 * Math.random()));
-  }
-
-  /** The limiter has just cut the ignition. */
-  cut() {
-    if (this.spec.limiter === 0) return;
-    this.planned = this.left = 2 + Math.floor(2 * Math.random());
-    this.wait = 0;
-    this.kind = "limiter";
-  }
+  constructor(private readonly spec: ExhaustSpec) {}
 
   quiet() {
-    this.left = 0;
-    this.pops.length = 0;
+    this.elapsed = this.heat = this.fuel = this.oxygen = this.cooldown = 0;
+    this.pops.length = this.flames.length = 0;
   }
 
-  update(dt: number, rpm: number, throttle: number) {
-    if (this.left === 0) return;
-    if (this.kind === "lift" && throttle > 0.3) this.left = 0;
-    this.wait -= dt;
-    if (this.left === 0 || this.wait > 0) return;
-    this.left--;
-    if (this.kind === "limiter") {
-      this.pops.push(this.spec.limiter * (0.6 + 0.4 * Math.random()));
-      this.wait = between(LIMITER_GAP);
-      return;
+  update(dt: number, signals: ExhaustSignals) {
+    this.elapsed += dt;
+    while (this.elapsed >= STEP) {
+      this.elapsed -= STEP;
+      this.step(signals);
     }
-    const hot = Math.min(1, Math.max(0, (rpm - COLD_REVS) / (this.revs - COLD_REVS)));
-    const strength = between(this.spec.strength) * hot;
-    if (strength > 0.04) this.pops.push(strength);
-    this.wait = between(LIFT_GAP) + LIFT_SPREAD * (1 - this.left / this.planned) * Math.random();
+  }
+
+  private step({ rpm, redline, throttle, plate, boost, limiting, upshifting }: ExhaustSignals) {
+    const { spec } = this;
+    const speed = clamp(rpm / redline);
+    const cut = limiting ? spec.limiter : upshifting ? spec.shift : null;
+    const load = clamp(plate * (0.65 + 0.35 * clamp(boost)));
+    const heatTarget = clamp(speed * (0.2 + 0.8 * load) + spec.antilag * (1 - plate) * speed);
+    this.heat += (heatTarget - this.heat) * (heatTarget > this.heat ? HEATING : COOLING);
+
+    // Closed throttle and misfires admit oxygen; normal combustion consumes it.
+    const air = clamp((1 - plate) * speed + (cut === "ignition" ? throttle * speed : 0));
+    this.oxygen += (air - this.oxygen) * AIR_EXCHANGE;
+
+    // A fuel cut adds no fuel. Ignition cuts pass the commanded mixture into the exhaust.
+    const injection =
+      cut === "fuel"
+        ? 0
+        : cut === "ignition"
+          ? throttle * speed * 1.8
+          : speed * (load * (0.025 + 0.12 * spec.retard) + (1 - plate) * (spec.overrunFuel + spec.antilag * throttle));
+    this.fuel = Math.max(0, this.fuel + injection * STEP - this.fuel * STEP * (0.7 + speed));
+    this.cooldown = Math.max(0, this.cooldown - STEP);
+
+    const mixture = Math.min(this.fuel, this.oxygen * 0.32);
+    const ignition = clamp((this.heat - 0.18) / 0.42);
+    if (this.cooldown > 0 || mixture * ignition < 0.025) return;
+
+    const burned = mixture * ignition;
+    this.fuel -= burned;
+    this.oxygen = Math.max(0, this.oxygen - burned * 2);
+    this.cooldown = 0.055 + 0.09 * (1 - speed);
+    const energy = clamp(burned * 7);
+    const transmitted = energy * (1 - 0.65 * spec.catalyst) * (1 - 0.8 * spec.muffler);
+    if (transmitted < 0.01) return;
+    this.pops.push(transmitted);
+    // Flame requires hot, energetic combustion surviving the exhaust hardware.
+    const escaping = energy * this.heat * (1 - spec.catalyst) * (1 - 0.7 * spec.muffler);
+    this.flames.push(clamp((escaping - 0.12) / 0.88));
   }
 }

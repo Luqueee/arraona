@@ -12,7 +12,7 @@
     },
     "size": {
       "mass": 1725,
-      "length": 5.0,
+      "length": 5,
       "width": 2.124,
       "height": 1.47,
       "wheelbase": 2.861,
@@ -23,86 +23,6 @@
     "model": "/race-cars/bmw-m4-modified/car.glb",
     "picture": "/race-cars/bmw-m4-modified/side.webp",
     "dynamics": {
-      "engine": {
-        "name": "6 en línea biturbo, 3,0 litros",
-        "power": 510,
-        "idle": 700,
-        "redline": 7200,
-        "torque": [
-          [
-            0,
-            100
-          ],
-          [
-            700,
-            160
-          ],
-          [
-            1800,
-            330
-          ],
-          [
-            2750,
-            361
-          ],
-          [
-            5500,
-            361
-          ],
-          [
-            6250,
-            318.4
-          ],
-          [
-            6800,
-            292
-          ],
-          [
-            7200,
-            270
-          ],
-          [
-            7500,
-            0
-          ]
-        ],
-        "boostGain": 0.8,
-        "maxBoost": 1,
-        "turbos": [
-          {
-            "pressure": 0.5,
-            "from": 1400,
-            "to": 2600,
-            "lag": 0.3
-          },
-          {
-            "pressure": 0.5,
-            "from": 1400,
-            "to": 2600,
-            "lag": 0.3
-          }
-        ],
-        "friction": [
-          25,
-          0.012
-        ],
-        "inertia": 0.25,
-        "backfire": {
-          "from": 4800,
-          "chance": 0.3,
-          "pops": [
-            1,
-            2
-          ],
-          "strength": [
-            0.1,
-            0.3
-          ],
-          "upshift": 0.3,
-          "limiter": 0.2,
-          "flames": false
-        }
-      },
       "gearbox": {
         "gears": [
           5,
@@ -198,6 +118,192 @@
         "pedal": 30500,
         "handbrake": 7000,
         "frontShare": 0.62
+      },
+      "engine": {
+        "id": "bmw-m4-modified",
+        "variant": "BMW M4 Competition Modified",
+        "year": null,
+        "market": "unspecified",
+        "preparation": "stock",
+        "sources": [
+          {
+            "reference": "Arraona vehicle specification (pre-migration): bmw-m4-modified",
+            "fields": [
+              "variant",
+              "name",
+              "power",
+              "idle",
+              "redline",
+              "torque",
+              "turbos"
+            ]
+          }
+        ],
+        "estimates": [
+          "Unverified factory specifications and market assumptions",
+          "Drivetrain and boost calibration",
+          "Synthesis geometry, timing and acoustic response",
+          "Release valve, ECU cuts, mixture, catalysts and silencing"
+        ],
+        "layout": "inline",
+        "displacementCc": 2993,
+        "aspiration": "parallel",
+        "release": "recirculating",
+        "name": "6 en línea biturbo, 3,0 litros",
+        "power": 510,
+        "idle": 700,
+        "redline": 7200,
+        "torqueBasis": "unboosted-nm-at-rpm",
+        "torque": [
+          [
+            0,
+            100
+          ],
+          [
+            700,
+            160
+          ],
+          [
+            1800,
+            330
+          ],
+          [
+            2750,
+            361
+          ],
+          [
+            5500,
+            361
+          ],
+          [
+            6250,
+            318.4
+          ],
+          [
+            6800,
+            292
+          ],
+          [
+            7200,
+            270
+          ],
+          [
+            7500,
+            0
+          ]
+        ],
+        "boostGain": 0.8,
+        "maxBoost": 1,
+        "turbos": [
+          {
+            "from": 1400,
+            "to": 2600,
+            "pressure": 0.5,
+            "lag": 0.3
+          },
+          {
+            "from": 1400,
+            "to": 2600,
+            "pressure": 0.5,
+            "lag": 0.3
+          }
+        ],
+        "friction": [
+          25,
+          0.012
+        ],
+        "inertia": 0.25,
+        "exhaust": {
+          "limiter": "fuel",
+          "shift": "fuel",
+          "overrunFuel": 0.08,
+          "retard": 0.12,
+          "antilag": 0,
+          "catalyst": 0.9,
+          "muffler": 0.65
+        },
+        "synthesis": {
+          "tone": [
+            1450,
+            2700,
+            0.48
+          ],
+          "level": [
+            0.33,
+            0.46,
+            0.45,
+            0.09
+          ],
+          "fallback": {
+            "tone": [
+              700,
+              1500,
+              0.22
+            ],
+            "level": [
+              0.24,
+              0.85,
+              0.16,
+              0.08
+            ],
+            "firingsPerRevolution": 3
+          },
+          "native": {
+            "compressionRatio": 9.3,
+            "exhaustResponse": 0.26,
+            "compressorPrimaryHz": 2900,
+            "compressorSecondaryHz": 3180,
+            "kind": "piston",
+            "cylinders": 6,
+            "boreM": 0.084,
+            "strokeM": 0.09,
+            "rodM": 0.145,
+            "intakeLiftM": 0.01,
+            "exhaustLiftM": 0.0095,
+            "inletValves": 2,
+            "inletDiameterM": 0.032,
+            "exhaustDiameterM": 0.028,
+            "camDurationDeg": 248,
+            "inletCenterDeg": 119,
+            "exhaustCenterDeg": 114,
+            "ignitionAdvanceDeg": [
+              7,
+              10,
+              14,
+              17,
+              18,
+              21,
+              24,
+              26
+            ],
+            "throttleDiameterM": 0,
+            "camTravelDeg": 22,
+            "firingOrder": [
+              0,
+              4,
+              2,
+              5,
+              1,
+              3
+            ],
+            "headerLengthsM": [
+              0.18,
+              0.09,
+              0.15,
+              0.16,
+              0.08,
+              0.17
+            ],
+            "runnerLengthM": 0.31,
+            "primaryLengthM": 0.22,
+            "tailLengthM": 2.98,
+            "mechanicalGain": 0.012,
+            "bankBias": 0.24,
+            "oddFireDeg": 0,
+            "crossBankExhaust": false,
+            "intakeControl": "continuous-cam"
+          }
+        }
       }
     }
   },
@@ -225,82 +331,6 @@
     "model": "/race-cars/bmw-m8-competition/car.glb",
     "picture": "/race-cars/bmw-m8-competition/side.webp",
     "dynamics": {
-      "engine": {
-        "name": "V8 biturbo, 4,4 litros",
-        "power": 625,
-        "idle": 700,
-        "redline": 7200,
-        "torque": [
-          [
-            0,
-            100
-          ],
-          [
-            700,
-            160
-          ],
-          [
-            1800,
-            400
-          ],
-          [
-            2500,
-            446
-          ],
-          [
-            5800,
-            446
-          ],
-          [
-            6250,
-            419
-          ],
-          [
-            7200,
-            333
-          ],
-          [
-            7500,
-            0
-          ]
-        ],
-        "boostGain": 0.8,
-        "maxBoost": 0.85,
-        "turbos": [
-          {
-            "pressure": 0.425,
-            "from": 1400,
-            "to": 2500,
-            "lag": 0.3
-          },
-          {
-            "pressure": 0.425,
-            "from": 1400,
-            "to": 2500,
-            "lag": 0.3
-          }
-        ],
-        "friction": [
-          28,
-          0.012
-        ],
-        "inertia": 0.25,
-        "backfire": {
-          "from": 4800,
-          "chance": 0.3,
-          "pops": [
-            1,
-            2
-          ],
-          "strength": [
-            0.1,
-            0.3
-          ],
-          "upshift": 0.3,
-          "limiter": 0.2,
-          "flames": false
-        }
-      },
       "gearbox": {
         "gears": [
           5,
@@ -396,6 +426,192 @@
         "pedal": 30500,
         "handbrake": 7000,
         "frontShare": 0.62
+      },
+      "engine": {
+        "id": "bmw-m8-competition",
+        "variant": "BMW M8 Competition",
+        "year": null,
+        "market": "unspecified",
+        "preparation": "stock",
+        "sources": [
+          {
+            "reference": "Arraona vehicle specification (pre-migration): bmw-m8-competition",
+            "fields": [
+              "variant",
+              "name",
+              "power",
+              "idle",
+              "redline",
+              "torque",
+              "turbos"
+            ]
+          }
+        ],
+        "estimates": [
+          "Unverified factory specifications and market assumptions",
+          "Drivetrain and boost calibration",
+          "Synthesis geometry, timing and acoustic response",
+          "Release valve, ECU cuts, mixture, catalysts and silencing"
+        ],
+        "layout": "v",
+        "displacementCc": 4395,
+        "aspiration": "parallel",
+        "release": "recirculating",
+        "name": "V8 biturbo, 4,4 litros",
+        "power": 625,
+        "idle": 700,
+        "redline": 7200,
+        "torqueBasis": "unboosted-nm-at-rpm",
+        "torque": [
+          [
+            0,
+            100
+          ],
+          [
+            700,
+            160
+          ],
+          [
+            1800,
+            400
+          ],
+          [
+            2500,
+            446
+          ],
+          [
+            5800,
+            446
+          ],
+          [
+            6250,
+            419
+          ],
+          [
+            7200,
+            333
+          ],
+          [
+            7500,
+            0
+          ]
+        ],
+        "boostGain": 0.8,
+        "maxBoost": 0.85,
+        "turbos": [
+          {
+            "from": 1400,
+            "to": 2500,
+            "pressure": 0.425,
+            "lag": 0.3
+          },
+          {
+            "from": 1400,
+            "to": 2500,
+            "pressure": 0.425,
+            "lag": 0.3
+          }
+        ],
+        "friction": [
+          28,
+          0.012
+        ],
+        "inertia": 0.25,
+        "exhaust": {
+          "limiter": "fuel",
+          "shift": "fuel",
+          "overrunFuel": 0.07,
+          "retard": 0.1,
+          "antilag": 0,
+          "catalyst": 0.9,
+          "muffler": 0.75
+        },
+        "synthesis": {
+          "tone": [
+            1450,
+            2700,
+            0.48
+          ],
+          "level": [
+            0.33,
+            0.46,
+            0.45,
+            0.09
+          ],
+          "fallback": {
+            "tone": [
+              700,
+              1500,
+              0.22
+            ],
+            "level": [
+              0.24,
+              0.85,
+              0.16,
+              0.08
+            ],
+            "firingsPerRevolution": 4
+          },
+          "native": {
+            "compressionRatio": 10,
+            "exhaustResponse": 0.21,
+            "compressorPrimaryHz": 2200,
+            "compressorSecondaryHz": 2620,
+            "kind": "piston",
+            "cylinders": 8,
+            "boreM": 0.089,
+            "strokeM": 0.0883,
+            "rodM": 0.144,
+            "intakeLiftM": 0.01,
+            "exhaustLiftM": 0.009,
+            "inletValves": 2,
+            "inletDiameterM": 0.033,
+            "exhaustDiameterM": 0.029,
+            "camDurationDeg": 250,
+            "inletCenterDeg": 118,
+            "exhaustCenterDeg": 115,
+            "ignitionAdvanceDeg": [
+              8,
+              10,
+              14,
+              16,
+              17,
+              20,
+              23,
+              25
+            ],
+            "throttleDiameterM": 0,
+            "camTravelDeg": 20,
+            "firingOrder": [
+              0,
+              4,
+              3,
+              7,
+              5,
+              2,
+              6,
+              1
+            ],
+            "headerLengthsM": [
+              0.26,
+              0.16,
+              0.12,
+              0.22,
+              0.24,
+              0.15,
+              0.13,
+              0.23
+            ],
+            "runnerLengthM": 0.32,
+            "primaryLengthM": 0.19,
+            "tailLengthM": 3.14,
+            "mechanicalGain": 0.009,
+            "bankBias": 0.43,
+            "oddFireDeg": 0,
+            "crossBankExhaust": true,
+            "intakeControl": "continuous-cam"
+          }
+        }
       }
     }
   },
@@ -421,79 +637,8 @@
       "wheelWidth": 0.33
     },
     "model": "/race-cars/ferrari-599xx/car.glb",
-    "picture": "/race-cars/ferrari-599xx/side.svg",
+    "picture": "/race-cars/ferrari-599xx/preview.webp",
     "dynamics": {
-      "engine": {
-        "name": "V12 atmosférico, 6,0 litros",
-        "power": 750,
-        "idle": 900,
-        "redline": 9000,
-        "torque": [
-          [
-            0,
-            120
-          ],
-          [
-            900,
-            240
-          ],
-          [
-            2500,
-            420
-          ],
-          [
-            4000,
-            540
-          ],
-          [
-            5500,
-            660
-          ],
-          [
-            6500,
-            700
-          ],
-          [
-            7500,
-            670
-          ],
-          [
-            8500,
-            610
-          ],
-          [
-            9000,
-            585
-          ],
-          [
-            9300,
-            0
-          ]
-        ],
-        "boostGain": 0,
-        "maxBoost": 0,
-        "turbos": [],
-        "friction": [
-          28,
-          0.012
-        ],
-        "inertia": 0.25,
-        "backfire": {
-          "from": 4800,
-          "chance": 0.6,
-          "pops": [
-            1,
-            3
-          ],
-          "strength": [
-            0.2,
-            0.5
-          ],
-          "upshift": 0.5,
-          "limiter": 0.3,
-          "flames": false
-        }
-      },
       "gearbox": {
         "gears": [
           2.9,
@@ -587,6 +732,195 @@
         "pedal": 30500,
         "handbrake": 7000,
         "frontShare": 0.62
+      },
+      "engine": {
+        "id": "ferrari-599xx",
+        "variant": "Ferrari 599XX Evoluzione",
+        "year": null,
+        "market": "track",
+        "preparation": "race",
+        "sources": [
+          {
+            "reference": "Arraona vehicle specification (pre-migration): ferrari-599xx",
+            "fields": [
+              "variant",
+              "name",
+              "power",
+              "idle",
+              "redline",
+              "torque",
+              "turbos"
+            ]
+          }
+        ],
+        "estimates": [
+          "Unverified factory specifications and market assumptions",
+          "Drivetrain and boost calibration",
+          "Synthesis geometry, timing and acoustic response",
+          "Release valve, ECU cuts, mixture, catalysts and silencing"
+        ],
+        "layout": "v",
+        "displacementCc": 5999,
+        "aspiration": "natural",
+        "release": "none",
+        "name": "V12 atmosférico, 6,0 litros",
+        "power": 750,
+        "idle": 900,
+        "redline": 9000,
+        "torqueBasis": "unboosted-nm-at-rpm",
+        "torque": [
+          [
+            0,
+            120
+          ],
+          [
+            900,
+            240
+          ],
+          [
+            2500,
+            420
+          ],
+          [
+            4000,
+            540
+          ],
+          [
+            5500,
+            660
+          ],
+          [
+            6500,
+            700
+          ],
+          [
+            7500,
+            670
+          ],
+          [
+            8500,
+            610
+          ],
+          [
+            9000,
+            585
+          ],
+          [
+            9300,
+            0
+          ]
+        ],
+        "boostGain": 0,
+        "maxBoost": 0,
+        "turbos": [],
+        "friction": [
+          28,
+          0.012
+        ],
+        "inertia": 0.25,
+        "exhaust": {
+          "limiter": "ignition",
+          "shift": "ignition",
+          "overrunFuel": 0.38,
+          "retard": 0.55,
+          "antilag": 0,
+          "catalyst": 0.05,
+          "muffler": 0.1
+        },
+        "synthesis": {
+          "tone": [
+            1250,
+            2900,
+            0.5
+          ],
+          "level": [
+            0.31,
+            0.42,
+            0.41,
+            0.09
+          ],
+          "fallback": {
+            "tone": [
+              700,
+              1500,
+              0.22
+            ],
+            "level": [
+              0.24,
+              0.85,
+              0.16,
+              0.08
+            ],
+            "firingsPerRevolution": 6
+          },
+          "native": {
+            "compressionRatio": 13,
+            "exhaustResponse": 0.49,
+            "compressorPrimaryHz": 0,
+            "compressorSecondaryHz": 0,
+            "kind": "piston",
+            "cylinders": 12,
+            "boreM": 0.092,
+            "strokeM": 0.0752,
+            "rodM": 0.143,
+            "intakeLiftM": 0.012,
+            "exhaustLiftM": 0.0115,
+            "inletValves": 2,
+            "inletDiameterM": 0.036,
+            "exhaustDiameterM": 0.031,
+            "camDurationDeg": 288,
+            "inletCenterDeg": 115,
+            "exhaustCenterDeg": 108,
+            "ignitionAdvanceDeg": [
+              12,
+              14,
+              19,
+              24,
+              26,
+              29,
+              32,
+              34
+            ],
+            "throttleDiameterM": 0,
+            "camTravelDeg": 16,
+            "firingOrder": [
+              0,
+              11,
+              4,
+              7,
+              2,
+              9,
+              5,
+              6,
+              1,
+              10,
+              3,
+              8
+            ],
+            "headerLengthsM": [
+              0.66,
+              0.64,
+              0.62,
+              0.63,
+              0.65,
+              0.67,
+              0.65,
+              0.63,
+              0.61,
+              0.62,
+              0.64,
+              0.66
+            ],
+            "runnerLengthM": 0.22,
+            "primaryLengthM": 0.24,
+            "tailLengthM": 2.16,
+            "mechanicalGain": 0.022,
+            "bankBias": 0.16,
+            "oddFireDeg": 0,
+            "crossBankExhaust": false,
+            "intakeControl": "continuous-cam"
+          }
+        }
       }
     }
   },
@@ -614,86 +948,6 @@
     "model": "/race-cars/honda-nsx/car.glb",
     "picture": "/race-cars/honda-nsx/side.webp",
     "dynamics": {
-      "engine": {
-        "name": "V6 biturbo de competición, 3,5 litros",
-        "power": 560,
-        "idle": 1000,
-        "redline": 8000,
-        "torque": [
-          [
-            0,
-            100
-          ],
-          [
-            1000,
-            190
-          ],
-          [
-            2500,
-            268
-          ],
-          [
-            4000,
-            283
-          ],
-          [
-            5500,
-            317
-          ],
-          [
-            6500,
-            311
-          ],
-          [
-            7500,
-            291
-          ],
-          [
-            8000,
-            256
-          ],
-          [
-            8300,
-            0
-          ]
-        ],
-        "boostGain": 0.8,
-        "maxBoost": 1,
-        "turbos": [
-          {
-            "pressure": 0.5,
-            "from": 1700,
-            "to": 3800,
-            "lag": 0.36
-          },
-          {
-            "pressure": 0.5,
-            "from": 1700,
-            "to": 3800,
-            "lag": 0.36
-          }
-        ],
-        "friction": [
-          28,
-          0.012
-        ],
-        "inertia": 0.25,
-        "backfire": {
-          "from": 4800,
-          "chance": 0.6,
-          "pops": [
-            1,
-            3
-          ],
-          "strength": [
-            0.2,
-            0.5
-          ],
-          "upshift": 0.5,
-          "limiter": 0.3,
-          "flames": false
-        }
-      },
       "gearbox": {
         "gears": [
           3.066,
@@ -730,7 +984,7 @@
       "dragArea": 0.8,
       "liftArea": [
         -0.8,
-        -1.0
+        -1
       ],
       "topSpeed": 84,
       "tyres": {
@@ -787,6 +1041,192 @@
         "pedal": 30500,
         "handbrake": 7000,
         "frontShare": 0.62
+      },
+      "engine": {
+        "id": "honda-nsx",
+        "variant": "Honda NSX (preparación de circuito)",
+        "year": null,
+        "market": "track",
+        "preparation": "race",
+        "sources": [
+          {
+            "reference": "Arraona vehicle specification (pre-migration): honda-nsx",
+            "fields": [
+              "variant",
+              "name",
+              "power",
+              "idle",
+              "redline",
+              "torque",
+              "turbos"
+            ]
+          }
+        ],
+        "estimates": [
+          "Unverified factory specifications and market assumptions",
+          "Drivetrain and boost calibration",
+          "Synthesis geometry, timing and acoustic response",
+          "Release valve, ECU cuts, mixture, catalysts and silencing"
+        ],
+        "layout": "v",
+        "displacementCc": 3493,
+        "aspiration": "parallel",
+        "release": "vented",
+        "name": "V6 biturbo de competición, 3,5 litros",
+        "power": 560,
+        "idle": 1000,
+        "redline": 8000,
+        "torqueBasis": "unboosted-nm-at-rpm",
+        "torque": [
+          [
+            0,
+            100
+          ],
+          [
+            1000,
+            190
+          ],
+          [
+            2500,
+            268
+          ],
+          [
+            4000,
+            283
+          ],
+          [
+            5500,
+            317
+          ],
+          [
+            6500,
+            311
+          ],
+          [
+            7500,
+            291
+          ],
+          [
+            8000,
+            256
+          ],
+          [
+            8300,
+            0
+          ]
+        ],
+        "boostGain": 0.8,
+        "maxBoost": 1,
+        "turbos": [
+          {
+            "from": 1700,
+            "to": 3800,
+            "pressure": 0.5,
+            "lag": 0.36
+          },
+          {
+            "from": 1700,
+            "to": 3800,
+            "pressure": 0.5,
+            "lag": 0.36
+          }
+        ],
+        "friction": [
+          28,
+          0.012
+        ],
+        "inertia": 0.25,
+        "exhaust": {
+          "limiter": "ignition",
+          "shift": "ignition",
+          "overrunFuel": 0.34,
+          "retard": 0.42,
+          "antilag": 0,
+          "catalyst": 0.12,
+          "muffler": 0.15
+        },
+        "synthesis": {
+          "tone": [
+            1450,
+            2700,
+            0.48
+          ],
+          "level": [
+            0.33,
+            0.46,
+            0.45,
+            0.09
+          ],
+          "fallback": {
+            "tone": [
+              700,
+              1500,
+              0.22
+            ],
+            "level": [
+              0.24,
+              0.85,
+              0.16,
+              0.08
+            ],
+            "firingsPerRevolution": 3
+          },
+          "native": {
+            "compressionRatio": 10,
+            "exhaustResponse": 0.36,
+            "compressorPrimaryHz": 2700,
+            "compressorSecondaryHz": 3900,
+            "kind": "piston",
+            "cylinders": 6,
+            "boreM": 0.091,
+            "strokeM": 0.0895,
+            "rodM": 0.153,
+            "intakeLiftM": 0.0105,
+            "exhaustLiftM": 0.01,
+            "inletValves": 2,
+            "inletDiameterM": 0.035,
+            "exhaustDiameterM": 0.03,
+            "camDurationDeg": 256,
+            "inletCenterDeg": 120,
+            "exhaustCenterDeg": 112,
+            "ignitionAdvanceDeg": [
+              10,
+              12,
+              16,
+              20,
+              18,
+              21,
+              24,
+              27
+            ],
+            "throttleDiameterM": 0,
+            "camTravelDeg": 20,
+            "firingOrder": [
+              0,
+              3,
+              1,
+              4,
+              2,
+              5
+            ],
+            "headerLengthsM": [
+              0.31,
+              0.19,
+              0.26,
+              0.24,
+              0.16,
+              0.29
+            ],
+            "runnerLengthM": 0.26,
+            "primaryLengthM": 0.21,
+            "tailLengthM": 1.43,
+            "mechanicalGain": 0.014,
+            "bankBias": 0.37,
+            "oddFireDeg": 0,
+            "crossBankExhaust": false,
+            "intakeControl": "continuous-cam"
+          }
+        }
       }
     }
   },
@@ -814,65 +1254,6 @@
     "model": "/race-cars/lamborghini-gallardo-lp560/car.glb",
     "picture": "/race-cars/lamborghini-gallardo-lp560/side.webp",
     "dynamics": {
-      "engine": {
-        "name": "V10 atmosférico, 5,2 litros",
-        "power": 560,
-        "idle": 800,
-        "redline": 8000,
-        "torque": [
-          [
-            0,
-            100
-          ],
-          [
-            800,
-            170
-          ],
-          [
-            2000,
-            340
-          ],
-          [
-            4000,
-            450
-          ],
-          [
-            6500,
-            540
-          ],
-          [
-            8000,
-            492
-          ],
-          [
-            8300,
-            0
-          ]
-        ],
-        "boostGain": 0,
-        "maxBoost": 0,
-        "turbos": [],
-        "friction": [
-          24,
-          0.012
-        ],
-        "inertia": 0.24,
-        "backfire": {
-          "from": 5000,
-          "chance": 0.2,
-          "pops": [
-            1,
-            2
-          ],
-          "strength": [
-            0.1,
-            0.25
-          ],
-          "upshift": 0.2,
-          "limiter": 0.15,
-          "flames": false
-        }
-      },
       "gearbox": {
         "gears": [
           3.15,
@@ -966,6 +1347,179 @@
         "pedal": 30000,
         "handbrake": 7000,
         "frontShare": 0.62
+      },
+      "engine": {
+        "id": "lamborghini-gallardo-lp560",
+        "variant": "Lamborghini Gallardo LP 560-4",
+        "year": null,
+        "market": "unspecified",
+        "preparation": "stock",
+        "sources": [
+          {
+            "reference": "Arraona vehicle specification (pre-migration): lamborghini-gallardo-lp560",
+            "fields": [
+              "variant",
+              "name",
+              "power",
+              "idle",
+              "redline",
+              "torque",
+              "turbos"
+            ]
+          }
+        ],
+        "estimates": [
+          "Unverified factory specifications and market assumptions",
+          "Drivetrain and boost calibration",
+          "Synthesis geometry, timing and acoustic response",
+          "Release valve, ECU cuts, mixture, catalysts and silencing"
+        ],
+        "layout": "v",
+        "displacementCc": 5204,
+        "aspiration": "natural",
+        "release": "none",
+        "name": "V10 atmosférico, 5,2 litros",
+        "power": 560,
+        "idle": 800,
+        "redline": 8000,
+        "torqueBasis": "unboosted-nm-at-rpm",
+        "torque": [
+          [
+            0,
+            100
+          ],
+          [
+            800,
+            170
+          ],
+          [
+            2000,
+            340
+          ],
+          [
+            4000,
+            450
+          ],
+          [
+            6500,
+            540
+          ],
+          [
+            8000,
+            492
+          ],
+          [
+            8300,
+            0
+          ]
+        ],
+        "boostGain": 0,
+        "maxBoost": 0,
+        "turbos": [],
+        "friction": [
+          24,
+          0.012
+        ],
+        "inertia": 0.24,
+        "exhaust": {
+          "limiter": "fuel",
+          "shift": "fuel",
+          "overrunFuel": 0.06,
+          "retard": 0.08,
+          "antilag": 0,
+          "catalyst": 0.78,
+          "muffler": 0.56
+        },
+        "synthesis": {
+          "tone": [
+            1250,
+            2900,
+            0.5
+          ],
+          "level": [
+            0.31,
+            0.42,
+            0.41,
+            0.09
+          ],
+          "fallback": {
+            "tone": [
+              700,
+              1500,
+              0.22
+            ],
+            "level": [
+              0.24,
+              0.85,
+              0.16,
+              0.08
+            ],
+            "firingsPerRevolution": 5
+          },
+          "native": {
+            "compressionRatio": 12.5,
+            "exhaustResponse": 0.41,
+            "compressorPrimaryHz": 0,
+            "compressorSecondaryHz": 0,
+            "kind": "piston",
+            "cylinders": 10,
+            "boreM": 0.0845,
+            "strokeM": 0.0928,
+            "rodM": 0.154,
+            "intakeLiftM": 0.011,
+            "exhaustLiftM": 0.0105,
+            "inletValves": 2,
+            "inletDiameterM": 0.0325,
+            "exhaustDiameterM": 0.028,
+            "camDurationDeg": 268,
+            "inletCenterDeg": 118,
+            "exhaustCenterDeg": 110,
+            "ignitionAdvanceDeg": [
+              9,
+              12,
+              18,
+              23,
+              26,
+              28,
+              30,
+              32
+            ],
+            "throttleDiameterM": 0,
+            "camTravelDeg": 18,
+            "firingOrder": [
+              0,
+              5,
+              4,
+              9,
+              1,
+              6,
+              2,
+              7,
+              3,
+              8
+            ],
+            "headerLengthsM": [
+              0.49,
+              0.41,
+              0.35,
+              0.43,
+              0.53,
+              0.47,
+              0.39,
+              0.34,
+              0.41,
+              0.51
+            ],
+            "runnerLengthM": 0.23,
+            "primaryLengthM": 0.28,
+            "tailLengthM": 1.38,
+            "mechanicalGain": 0.018,
+            "bankBias": 0.18,
+            "oddFireDeg": 18,
+            "crossBankExhaust": false,
+            "intakeControl": "continuous-cam"
+          }
+        }
       }
     }
   },
@@ -993,77 +1547,6 @@
     "model": "/race-cars/mazda-787b/car.glb",
     "picture": "/race-cars/mazda-787b/side.webp",
     "dynamics": {
-      "engine": {
-        "name": "Rotativo atmosférico de cuatro rotores, 2,6 litros",
-        "power": 700,
-        "idle": 1500,
-        "redline": 9000,
-        "torque": [
-          [
-            0,
-            80
-          ],
-          [
-            1500,
-            140
-          ],
-          [
-            3000,
-            260
-          ],
-          [
-            4500,
-            390
-          ],
-          [
-            6000,
-            590
-          ],
-          [
-            6500,
-            608
-          ],
-          [
-            7500,
-            590
-          ],
-          [
-            8500,
-            570
-          ],
-          [
-            9000,
-            546
-          ],
-          [
-            9300,
-            0
-          ]
-        ],
-        "boostGain": 0,
-        "maxBoost": 0,
-        "turbos": [],
-        "friction": [
-          28,
-          0.012
-        ],
-        "inertia": 0.25,
-        "backfire": {
-          "from": 4800,
-          "chance": 0.6,
-          "pops": [
-            1,
-            3
-          ],
-          "strength": [
-            0.2,
-            0.5
-          ],
-          "upshift": 0.5,
-          "limiter": 0.3,
-          "flames": false
-        }
-      },
       "gearbox": {
         "gears": [
           2.74,
@@ -1156,6 +1639,148 @@
         "pedal": 30500,
         "handbrake": 7000,
         "frontShare": 0.62
+      },
+      "engine": {
+        "id": "mazda-787b",
+        "variant": "Mazda 787B",
+        "year": 1991,
+        "market": "track",
+        "preparation": "race",
+        "sources": [
+          {
+            "reference": "Arraona vehicle specification (pre-migration): mazda-787b",
+            "fields": [
+              "variant",
+              "name",
+              "power",
+              "idle",
+              "redline",
+              "torque",
+              "turbos"
+            ]
+          }
+        ],
+        "estimates": [
+          "Unverified factory specifications and market assumptions",
+          "Drivetrain and boost calibration",
+          "Synthesis geometry, timing and acoustic response",
+          "Release valve, ECU cuts, mixture, catalysts and silencing"
+        ],
+        "layout": "rotary",
+        "displacementCc": 2616,
+        "aspiration": "natural",
+        "release": "none",
+        "name": "Rotativo atmosférico de cuatro rotores, 2,6 litros",
+        "power": 700,
+        "idle": 1500,
+        "redline": 9000,
+        "torqueBasis": "unboosted-nm-at-rpm",
+        "torque": [
+          [
+            0,
+            80
+          ],
+          [
+            1500,
+            140
+          ],
+          [
+            3000,
+            260
+          ],
+          [
+            4500,
+            390
+          ],
+          [
+            6000,
+            590
+          ],
+          [
+            6500,
+            608
+          ],
+          [
+            7500,
+            590
+          ],
+          [
+            8500,
+            570
+          ],
+          [
+            9000,
+            546
+          ],
+          [
+            9300,
+            0
+          ]
+        ],
+        "boostGain": 0,
+        "maxBoost": 0,
+        "turbos": [],
+        "friction": [
+          28,
+          0.012
+        ],
+        "inertia": 0.25,
+        "exhaust": {
+          "limiter": "ignition",
+          "shift": "ignition",
+          "overrunFuel": 0.45,
+          "retard": 0.52,
+          "antilag": 0,
+          "catalyst": 0,
+          "muffler": 0.02
+        },
+        "synthesis": {
+          "tone": [
+            1250,
+            2900,
+            0.5
+          ],
+          "level": [
+            0.31,
+            0.42,
+            0.41,
+            0.09
+          ],
+          "fallback": {
+            "tone": [
+              650,
+              1900,
+              0.55
+            ],
+            "level": [
+              0.3,
+              0.5,
+              0.2,
+              0.06
+            ],
+            "firingsPerRevolution": 4
+          },
+          "native": {
+            "compressionRatio": 10,
+            "exhaustResponse": 0.56,
+            "compressorPrimaryHz": 0,
+            "compressorSecondaryHz": 0,
+            "kind": "rotary",
+            "rotors": 4,
+            "intakeEndTurns": 0.83,
+            "burnTurns": 0.16,
+            "exhaustStartTurns": 2.05,
+            "inletCfm": 430,
+            "outletCfm": 520,
+            "exhaustLengthsM": [
+              0.83,
+              0.74,
+              0.77,
+              0.87
+            ],
+            "variableIntake": true
+          }
+        }
       }
     }
   },
@@ -1181,75 +1806,8 @@
       "wheelWidth": 0.31
     },
     "model": "/race-cars/mercedes-amg-gt3/car.glb",
-    "picture": "/race-cars/mercedes-amg-gt3/side.svg",
+    "picture": "/race-cars/mercedes-amg-gt3/preview.webp",
     "dynamics": {
-      "engine": {
-        "name": "V8 atmosférico, 6,3 litros",
-        "power": 550,
-        "idle": 900,
-        "redline": 7500,
-        "torque": [
-          [
-            0,
-            120
-          ],
-          [
-            900,
-            240
-          ],
-          [
-            2500,
-            420
-          ],
-          [
-            4000,
-            540
-          ],
-          [
-            5500,
-            650
-          ],
-          [
-            6500,
-            590
-          ],
-          [
-            7000,
-            552
-          ],
-          [
-            7500,
-            510
-          ],
-          [
-            7800,
-            0
-          ]
-        ],
-        "boostGain": 0,
-        "maxBoost": 0,
-        "turbos": [],
-        "friction": [
-          28,
-          0.012
-        ],
-        "inertia": 0.25,
-        "backfire": {
-          "from": 4800,
-          "chance": 0.6,
-          "pops": [
-            1,
-            3
-          ],
-          "strength": [
-            0.2,
-            0.5
-          ],
-          "upshift": 0.5,
-          "limiter": 0.3,
-          "flames": false
-        }
-      },
       "gearbox": {
         "gears": [
           2.9,
@@ -1343,6 +1901,183 @@
         "pedal": 30500,
         "handbrake": 7000,
         "frontShare": 0.62
+      },
+      "engine": {
+        "id": "mercedes-amg-gt3",
+        "variant": "Mercedes-AMG GT3 Evo",
+        "year": null,
+        "market": "track",
+        "preparation": "race",
+        "sources": [
+          {
+            "reference": "Arraona vehicle specification (pre-migration): mercedes-amg-gt3",
+            "fields": [
+              "variant",
+              "name",
+              "power",
+              "idle",
+              "redline",
+              "torque",
+              "turbos"
+            ]
+          }
+        ],
+        "estimates": [
+          "Unverified factory specifications and market assumptions",
+          "Drivetrain and boost calibration",
+          "Synthesis geometry, timing and acoustic response",
+          "Release valve, ECU cuts, mixture, catalysts and silencing"
+        ],
+        "layout": "v",
+        "displacementCc": 6208,
+        "aspiration": "natural",
+        "release": "none",
+        "name": "V8 atmosférico, 6,3 litros",
+        "power": 550,
+        "idle": 900,
+        "redline": 7500,
+        "torqueBasis": "unboosted-nm-at-rpm",
+        "torque": [
+          [
+            0,
+            120
+          ],
+          [
+            900,
+            240
+          ],
+          [
+            2500,
+            420
+          ],
+          [
+            4000,
+            540
+          ],
+          [
+            5500,
+            650
+          ],
+          [
+            6500,
+            590
+          ],
+          [
+            7000,
+            552
+          ],
+          [
+            7500,
+            510
+          ],
+          [
+            7800,
+            0
+          ]
+        ],
+        "boostGain": 0,
+        "maxBoost": 0,
+        "turbos": [],
+        "friction": [
+          28,
+          0.012
+        ],
+        "inertia": 0.25,
+        "exhaust": {
+          "limiter": "ignition",
+          "shift": "ignition",
+          "overrunFuel": 0.31,
+          "retard": 0.45,
+          "antilag": 0,
+          "catalyst": 0.24,
+          "muffler": 0.18
+        },
+        "synthesis": {
+          "tone": [
+            1250,
+            2900,
+            0.5
+          ],
+          "level": [
+            0.31,
+            0.42,
+            0.41,
+            0.09
+          ],
+          "fallback": {
+            "tone": [
+              700,
+              1500,
+              0.22
+            ],
+            "level": [
+              0.24,
+              0.85,
+              0.16,
+              0.08
+            ],
+            "firingsPerRevolution": 4
+          },
+          "native": {
+            "compressionRatio": 11.3,
+            "exhaustResponse": 0.36,
+            "compressorPrimaryHz": 0,
+            "compressorSecondaryHz": 0,
+            "kind": "piston",
+            "cylinders": 8,
+            "boreM": 0.1022,
+            "strokeM": 0.0946,
+            "rodM": 0.16,
+            "intakeLiftM": 0.012,
+            "exhaustLiftM": 0.011,
+            "inletValves": 2,
+            "inletDiameterM": 0.04,
+            "exhaustDiameterM": 0.034,
+            "camDurationDeg": 278,
+            "inletCenterDeg": 114,
+            "exhaustCenterDeg": 110,
+            "ignitionAdvanceDeg": [
+              12,
+              14,
+              21,
+              26,
+              29,
+              30,
+              31,
+              32
+            ],
+            "throttleDiameterM": 0,
+            "camTravelDeg": 14,
+            "firingOrder": [
+              0,
+              4,
+              3,
+              7,
+              5,
+              2,
+              6,
+              1
+            ],
+            "headerLengthsM": [
+              0.58,
+              0.48,
+              0.46,
+              0.56,
+              0.61,
+              0.49,
+              0.47,
+              0.59
+            ],
+            "runnerLengthM": 0.36,
+            "primaryLengthM": 0.35,
+            "tailLengthM": 1.85,
+            "mechanicalGain": 0.016,
+            "bankBias": 0.56,
+            "oddFireDeg": 0,
+            "crossBankExhaust": false,
+            "intakeControl": "continuous-cam"
+          }
+        }
       }
     }
   },
@@ -1365,95 +2100,11 @@
       "wheelbase": 2.565,
       "track": 1.364,
       "wheelRadius": 0.33,
-      "wheelWidth": 0.30
+      "wheelWidth": 0.3
     },
     "model": "/race-cars/nissan-skyline-r34/car.glb",
     "picture": "/race-cars/nissan-skyline-r34/side.webp",
     "dynamics": {
-      "engine": {
-        "name": "Seis cilindros en línea biturbo, 2,6 litros",
-        "power": 570,
-        "idle": 1000,
-        "redline": 8500,
-        "torque": [
-          [
-            0,
-            100
-          ],
-          [
-            1000,
-            190
-          ],
-          [
-            2500,
-            245
-          ],
-          [
-            4000,
-            261
-          ],
-          [
-            5500,
-            311
-          ],
-          [
-            6500,
-            306
-          ],
-          [
-            7500,
-            290
-          ],
-          [
-            8000,
-            278
-          ],
-          [
-            8500,
-            239
-          ],
-          [
-            8800,
-            0
-          ]
-        ],
-        "boostGain": 0.8,
-        "maxBoost": 1,
-        "turbos": [
-          {
-            "pressure": 0.5,
-            "from": 1700,
-            "to": 3800,
-            "lag": 0.36
-          },
-          {
-            "pressure": 0.5,
-            "from": 1700,
-            "to": 3800,
-            "lag": 0.36
-          }
-        ],
-        "friction": [
-          28,
-          0.012
-        ],
-        "inertia": 0.25,
-        "backfire": {
-          "from": 4800,
-          "chance": 0.6,
-          "pops": [
-            1,
-            3
-          ],
-          "strength": [
-            0.2,
-            0.5
-          ],
-          "upshift": 0.5,
-          "limiter": 0.3,
-          "flames": false
-        }
-      },
       "gearbox": {
         "gears": [
           3.827,
@@ -1495,8 +2146,8 @@
       "topSpeed": 85,
       "tyres": {
         "width": [
-          0.30,
-          0.30
+          0.3,
+          0.3
         ],
         "radius": [
           0.33,
@@ -1547,6 +2198,196 @@
         "pedal": 30500,
         "handbrake": 7000,
         "frontShare": 0.62
+      },
+      "engine": {
+        "id": "nissan-skyline-r34",
+        "variant": "Nissan Skyline GT-R R34 (preparación de circuito)",
+        "year": null,
+        "market": "track",
+        "preparation": "modified",
+        "sources": [
+          {
+            "reference": "Arraona vehicle specification (pre-migration): nissan-skyline-r34",
+            "fields": [
+              "variant",
+              "name",
+              "power",
+              "idle",
+              "redline",
+              "torque",
+              "turbos"
+            ]
+          }
+        ],
+        "estimates": [
+          "Unverified factory specifications and market assumptions",
+          "Drivetrain and boost calibration",
+          "Synthesis geometry, timing and acoustic response",
+          "Release valve, ECU cuts, mixture, catalysts and silencing"
+        ],
+        "layout": "inline",
+        "displacementCc": 2568,
+        "aspiration": "parallel",
+        "release": "vented",
+        "name": "Seis cilindros en línea biturbo, 2,6 litros",
+        "power": 570,
+        "idle": 1000,
+        "redline": 8500,
+        "torqueBasis": "unboosted-nm-at-rpm",
+        "torque": [
+          [
+            0,
+            100
+          ],
+          [
+            1000,
+            190
+          ],
+          [
+            2500,
+            245
+          ],
+          [
+            4000,
+            261
+          ],
+          [
+            5500,
+            311
+          ],
+          [
+            6500,
+            306
+          ],
+          [
+            7500,
+            290
+          ],
+          [
+            8000,
+            278
+          ],
+          [
+            8500,
+            239
+          ],
+          [
+            8800,
+            0
+          ]
+        ],
+        "boostGain": 0.8,
+        "maxBoost": 1,
+        "turbos": [
+          {
+            "from": 1700,
+            "to": 3800,
+            "pressure": 0.5,
+            "lag": 0.36
+          },
+          {
+            "from": 1700,
+            "to": 3800,
+            "pressure": 0.5,
+            "lag": 0.36
+          }
+        ],
+        "friction": [
+          28,
+          0.012
+        ],
+        "inertia": 0.25,
+        "exhaust": {
+          "limiter": "ignition",
+          "shift": "ignition",
+          "overrunFuel": 0.28,
+          "retard": 0.38,
+          "antilag": 0.1,
+          "catalyst": 0.85,
+          "muffler": 0.45
+        },
+        "synthesis": {
+          "tone": [
+            1450,
+            2700,
+            0.48
+          ],
+          "level": [
+            0.33,
+            0.46,
+            0.45,
+            0.09
+          ],
+          "fallback": {
+            "tone": [
+              700,
+              1500,
+              0.22
+            ],
+            "level": [
+              0.24,
+              0.85,
+              0.16,
+              0.08
+            ],
+            "firingsPerRevolution": 3
+          },
+          "native": {
+            "compressionRatio": 8.5,
+            "exhaustResponse": 0.34,
+            "compressorPrimaryHz": 3200,
+            "compressorSecondaryHz": 3650,
+            "kind": "piston",
+            "cylinders": 6,
+            "boreM": 0.086,
+            "strokeM": 0.0737,
+            "rodM": 0.1215,
+            "intakeLiftM": 0.009,
+            "exhaustLiftM": 0.0087,
+            "inletValves": 2,
+            "inletDiameterM": 0.0345,
+            "exhaustDiameterM": 0.03,
+            "camDurationDeg": 256,
+            "inletCenterDeg": 113,
+            "exhaustCenterDeg": 113,
+            "ignitionAdvanceDeg": [
+              15,
+              15,
+              20,
+              24,
+              19,
+              20,
+              23,
+              25
+            ],
+            "throttleDiameterM": 0.045,
+            "camTravelDeg": 0,
+            "firingOrder": [
+              0,
+              4,
+              2,
+              5,
+              1,
+              3
+            ],
+            "headerLengthsM": [
+              0.24,
+              0.12,
+              0.21,
+              0.22,
+              0.13,
+              0.25
+            ],
+            "runnerLengthM": 0.29,
+            "primaryLengthM": 0.32,
+            "tailLengthM": 2.72,
+            "mechanicalGain": 0.016,
+            "bankBias": 0.17,
+            "oddFireDeg": 0,
+            "crossBankExhaust": false,
+            "intakeControl": "none"
+          }
+        }
       }
     }
   },
@@ -1574,81 +2415,6 @@
     "model": "/race-cars/ferrari-daytona-sp3/car.glb",
     "picture": "/race-cars/ferrari-daytona-sp3/side.webp",
     "dynamics": {
-      "engine": {
-        "name": "V12 atmosférico, 6,5 litros",
-        "power": 840,
-        "idle": 900,
-        "redline": 9500,
-        "torque": [
-          [
-            0,
-            120
-          ],
-          [
-            900,
-            240
-          ],
-          [
-            2500,
-            420
-          ],
-          [
-            4000,
-            560
-          ],
-          [
-            5500,
-            650
-          ],
-          [
-            7250,
-            697
-          ],
-          [
-            8000,
-            680
-          ],
-          [
-            9000,
-            645
-          ],
-          [
-            9250,
-            638
-          ],
-          [
-            9500,
-            600
-          ],
-          [
-            9800,
-            0
-          ]
-        ],
-        "boostGain": 0,
-        "maxBoost": 0,
-        "turbos": [],
-        "friction": [
-          28,
-          0.012
-        ],
-        "inertia": 0.25,
-        "backfire": {
-          "from": 4800,
-          "chance": 0.5,
-          "pops": [
-            1,
-            3
-          ],
-          "strength": [
-            0.2,
-            0.5
-          ],
-          "upshift": 0.5,
-          "limiter": 0.3,
-          "flames": false
-        }
-      },
       "gearbox": {
         "gears": [
           2.83,
@@ -1743,6 +2509,199 @@
         "pedal": 30000,
         "handbrake": 7000,
         "frontShare": 0.62
+      },
+      "engine": {
+        "id": "ferrari-daytona-sp3",
+        "variant": "Ferrari Daytona SP3",
+        "year": null,
+        "market": "unspecified",
+        "preparation": "stock",
+        "sources": [
+          {
+            "reference": "Arraona vehicle specification (pre-migration): ferrari-daytona-sp3",
+            "fields": [
+              "variant",
+              "name",
+              "power",
+              "idle",
+              "redline",
+              "torque",
+              "turbos"
+            ]
+          }
+        ],
+        "estimates": [
+          "Unverified factory specifications and market assumptions",
+          "Drivetrain and boost calibration",
+          "Synthesis geometry, timing and acoustic response",
+          "Release valve, ECU cuts, mixture, catalysts and silencing"
+        ],
+        "layout": "v",
+        "displacementCc": 6496,
+        "aspiration": "natural",
+        "release": "none",
+        "name": "V12 atmosférico, 6,5 litros",
+        "power": 840,
+        "idle": 900,
+        "redline": 9500,
+        "torqueBasis": "unboosted-nm-at-rpm",
+        "torque": [
+          [
+            0,
+            120
+          ],
+          [
+            900,
+            240
+          ],
+          [
+            2500,
+            420
+          ],
+          [
+            4000,
+            560
+          ],
+          [
+            5500,
+            650
+          ],
+          [
+            7250,
+            697
+          ],
+          [
+            8000,
+            680
+          ],
+          [
+            9000,
+            645
+          ],
+          [
+            9250,
+            638
+          ],
+          [
+            9500,
+            600
+          ],
+          [
+            9800,
+            0
+          ]
+        ],
+        "boostGain": 0,
+        "maxBoost": 0,
+        "turbos": [],
+        "friction": [
+          28,
+          0.012
+        ],
+        "inertia": 0.25,
+        "exhaust": {
+          "limiter": "fuel",
+          "shift": "fuel",
+          "overrunFuel": 0.085,
+          "retard": 0.15,
+          "antilag": 0,
+          "catalyst": 0.9,
+          "muffler": 0.55
+        },
+        "synthesis": {
+          "tone": [
+            1250,
+            2900,
+            0.5
+          ],
+          "level": [
+            0.31,
+            0.42,
+            0.41,
+            0.09
+          ],
+          "fallback": {
+            "tone": [
+              700,
+              1500,
+              0.22
+            ],
+            "level": [
+              0.24,
+              0.85,
+              0.16,
+              0.08
+            ],
+            "firingsPerRevolution": 6
+          },
+          "native": {
+            "compressionRatio": 13.6,
+            "exhaustResponse": 0.45,
+            "compressorPrimaryHz": 0,
+            "compressorSecondaryHz": 0,
+            "kind": "piston",
+            "cylinders": 12,
+            "boreM": 0.094,
+            "strokeM": 0.078,
+            "rodM": 0.145,
+            "intakeLiftM": 0.0125,
+            "exhaustLiftM": 0.012,
+            "inletValves": 2,
+            "inletDiameterM": 0.037,
+            "exhaustDiameterM": 0.0315,
+            "camDurationDeg": 282,
+            "inletCenterDeg": 120,
+            "exhaustCenterDeg": 111,
+            "ignitionAdvanceDeg": [
+              10,
+              12,
+              17,
+              22,
+              25,
+              28,
+              31,
+              33
+            ],
+            "throttleDiameterM": 0,
+            "camTravelDeg": 22,
+            "firingOrder": [
+              0,
+              11,
+              4,
+              7,
+              2,
+              9,
+              5,
+              6,
+              1,
+              10,
+              3,
+              8
+            ],
+            "headerLengthsM": [
+              0.52,
+              0.48,
+              0.45,
+              0.46,
+              0.49,
+              0.54,
+              0.53,
+              0.49,
+              0.46,
+              0.47,
+              0.5,
+              0.55
+            ],
+            "runnerLengthM": 0.27,
+            "primaryLengthM": 0.19,
+            "tailLengthM": 1.58,
+            "mechanicalGain": 0.018,
+            "bankBias": 0.22,
+            "oddFireDeg": 0,
+            "crossBankExhaust": false,
+            "intakeControl": "continuous-cam"
+          }
+        }
       }
     }
   }

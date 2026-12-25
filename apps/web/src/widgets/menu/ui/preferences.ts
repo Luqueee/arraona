@@ -112,6 +112,15 @@ function saveChanges(storage: Storage, saved: string | null) {
   usePaints.subscribe(save);
 }
 
+function applyFactoryPaints(mods: ReturnType<typeof useMods.getState>["mods"]) {
+  const paints = usePaints.getState();
+  const defaults: Paints = {};
+  for (const { id, paint } of mods) {
+    if (paint && !paints[id] && PAINTS.some(({ color }) => color === paint)) defaults[id] = paint;
+  }
+  if (Object.keys(defaults).length) usePaints.setState(defaults);
+}
+
 // Runs on import, so the stored values are in place before React renders anything.
 const storage = openStorage();
 if (typeof window !== "undefined") {
@@ -122,6 +131,7 @@ if (typeof window !== "undefined") {
   const settle = ({ mods, ready }: ReturnType<typeof useMods.getState>) => {
     if (!ready) return;
     stop();
+    applyFactoryPaints(mods);
     const { carId, modId: current } = useGame.getState();
     if (modId !== null && carId === initial.carId && current === initial.modId) {
       const mod = mods.find(({ id }) => id === modId) ?? mods.find((car) => car.default === true);

@@ -1,0 +1,186 @@
+{
+  "id": "bmw-m8-competition",
+  "variant": "BMW M8 Competition",
+  "year": null,
+  "market": "unspecified",
+  "preparation": "stock",
+  "sources": [
+    {
+      "reference": "Arraona vehicle specification (pre-migration): bmw-m8-competition",
+      "fields": [
+        "variant",
+        "name",
+        "power",
+        "idle",
+        "redline",
+        "torque",
+        "turbos"
+      ]
+    }
+  ],
+  "estimates": [
+    "Unverified factory specifications and market assumptions",
+    "Drivetrain and boost calibration",
+    "Synthesis geometry, timing and acoustic response",
+    "Release valve, ECU cuts, mixture, catalysts and silencing"
+  ],
+  "layout": "v",
+  "displacementCc": 4395,
+  "aspiration": "parallel",
+  "release": "recirculating",
+  "torqueBasis": "unboosted-nm-at-rpm",
+  "name": "V8 biturbo, 4,4 litros",
+  "power": 625,
+  "idle": 700,
+  "redline": 7200,
+  "torque": [
+    [
+      0,
+      100
+    ],
+    [
+      700,
+      160
+    ],
+    [
+      1800,
+      400
+    ],
+    [
+      2500,
+      446
+    ],
+    [
+      5800,
+      446
+    ],
+    [
+      6250,
+      419
+    ],
+    [
+      7200,
+      333
+    ],
+    [
+      7500,
+      0
+    ]
+  ],
+  "boostGain": 0.8,
+  "maxBoost": 0.85,
+  "turbos": [
+    {
+      "pressure": 0.425,
+      "from": 1400,
+      "to": 2500,
+      "lag": 0.3
+    },
+    {
+      "pressure": 0.425,
+      "from": 1400,
+      "to": 2500,
+      "lag": 0.3
+    }
+  ],
+  "friction": [
+    28,
+    0.012
+  ],
+  "inertia": 0.25,
+  "exhaust": {
+    "limiter": "fuel",
+    "shift": "fuel",
+    "overrunFuel": 0.07,
+    "retard": 0.1,
+    "antilag": 0,
+    "catalyst": 0.9,
+    "muffler": 0.75
+  },
+  "synthesis": {
+    "tone": [
+      1450,
+      2700,
+      0.48
+    ],
+    "level": [
+      0.33,
+      0.46,
+      0.45,
+      0.09
+    ],
+    "fallback": {
+      "tone": [
+        700,
+        1500,
+        0.22
+      ],
+      "level": [
+        0.24,
+        0.85,
+        0.16,
+        0.08
+      ],
+      "firingsPerRevolution": 4
+    },
+    "native": {
+      "kind": "piston",
+      "cylinders": 8,
+      "boreM": 0.089,
+      "strokeM": 0.0883,
+      "rodM": 0.144,
+      "compressionRatio": 10,
+      "intakeLiftM": 0.01,
+      "exhaustLiftM": 0.009,
+      "inletValves": 2,
+      "inletDiameterM": 0.033,
+      "exhaustDiameterM": 0.029,
+      "camDurationDeg": 250,
+      "inletCenterDeg": 118,
+      "exhaustCenterDeg": 115,
+      "ignitionAdvanceDeg": [
+        8,
+        10,
+        14,
+        16,
+        17,
+        20,
+        23,
+        25
+      ],
+      "throttleDiameterM": 0,
+      "camTravelDeg": 20,
+      "firingOrder": [
+        0,
+        4,
+        3,
+        7,
+        5,
+        2,
+        6,
+        1
+      ],
+      "headerLengthsM": [
+        0.26,
+        0.16,
+        0.12,
+        0.22,
+        0.24,
+        0.15,
+        0.13,
+        0.23
+      ],
+      "runnerLengthM": 0.32,
+      "primaryLengthM": 0.19,
+      "tailLengthM": 3.14,
+      "mechanicalGain": 0.009,
+      "exhaustResponse": 0.21,
+      "bankBias": 0.43,
+      "oddFireDeg": 0,
+      "crossBankExhaust": true,
+      "intakeControl": "continuous-cam",
+      "compressorPrimaryHz": 2200,
+      "compressorSecondaryHz": 2620
+    }
+  }
+}

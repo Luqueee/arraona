@@ -81,8 +81,8 @@ public:
         const float high = std::clamp((rpm - 4200) / 2600, 0.f, 1.f);
         intakeGain = .16f + .25f * high;
         compressorGain = .72f + .22f * high;
-        primary.tune(first, pair.primary, pair.firstHz, rate);
-        secondary.tune(second, pair.secondary, pair.secondHz, rate);
+        if (pair.primary > 0) primary.tune(first, pair.primary, pair.firstHz, rate);
+        if (pair.secondary > 0) secondary.tune(second, pair.secondary, pair.secondHz, rate);
     }
 
     bool tick() const { return fraction >= 1; }

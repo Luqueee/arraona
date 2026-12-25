@@ -15,6 +15,7 @@ export {
   cellAt,
   cellCentre,
   cellId,
+  engineProfile,
   chunkIndex,
   readTerrain,
   sampleTerrain,

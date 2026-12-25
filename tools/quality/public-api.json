@@ -146,6 +146,7 @@
     "cellCentre",
     "cellId",
     "chunkIndex",
+    "engineProfile",
     "launch",
     "onTrack",
     "profile",

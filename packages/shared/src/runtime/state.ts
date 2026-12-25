@@ -13,6 +13,7 @@ export interface EventResult {
 
 export interface GameState {
   phase: "loading" | "menu" | "playing" | "paused";
+  quickGarage: boolean;
   /** null while driving freely. Setting an id together with eventPhase "countdown" starts that event. */
   eventId: string | null;
   eventPhase: "none" | "countdown" | "running" | "finished";
@@ -48,6 +49,7 @@ export interface GameState {
 /** Low-frequency state for React. Anything that changes every frame belongs in `runtime`. */
 export const useGame = create<GameState>()(() => ({
   phase: "loading",
+  quickGarage: false,
   eventId: null,
   eventPhase: "none",
   result: null,

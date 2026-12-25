@@ -237,6 +237,15 @@ export class ExhaustFlames {
     this.mesh.material.dispose();
   }
 
+  clear() {
+    this.mesh.visible = false;
+    this.until = this.cursor = 0;
+    this.origins.fill(-1e6);
+    this.attributes[0]!.clearUpdateRanges();
+    this.attributes[0]!.addUpdateRange(0, this.origins.length);
+    this.attributes[0]!.needsUpdate = true;
+  }
+
   /** Lights one pipe. */
   fire(time: number, strength: number, { position: [x, y, z], direction }: Exhaust) {
     // Pops of the same strength still differ in length, width and direction.
@@ -285,19 +294,9 @@ export class ExhaustFlames {
     strength: number,
   ) {
     const i = this.cursor * 4;
-    const { origins, aims, traits } = this;
-    origins[i] = x;
-    origins[i + 1] = y;
-    origins[i + 2] = z;
-    origins[i + 3] = time;
-    aims[i] = ax;
-    aims[i + 1] = ay;
-    aims[i + 2] = az;
-    aims[i + 3] = life;
-    traits[i] = kind;
-    traits[i + 1] = size;
-    traits[i + 2] = strength;
-    traits[i + 3] = Math.random();
+    this.attributes[0]!.setXYZW(this.cursor, x, y, z, time);
+    this.attributes[1]!.setXYZW(this.cursor, ax, ay, az, life);
+    this.attributes[2]!.setXYZW(this.cursor, kind, size, strength, Math.random());
     for (const attribute of this.attributes) {
       attribute.addUpdateRange(i, 4);
       attribute.needsUpdate = true;

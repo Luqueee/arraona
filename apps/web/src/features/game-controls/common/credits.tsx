@@ -61,9 +61,13 @@ function CreditList({ title, credits }: { title: string; credits: Credit[] }) {
       <ul>
         {credits.map(({ name, author, license, url, changes }) => (
           <li key={`${name}\n${url}`}>
-            <a href={url} target="_blank" rel="noreferrer">
-              {name}
-            </a>
+            {url ? (
+              <a href={url} target="_blank" rel="noreferrer">
+                {name}
+              </a>
+            ) : (
+              <span>{name}</span>
+            )}
             <span>{author}</span>
             <span className="license">{license}</span>
             {changes && <span className="changes">{changes}</span>}

@@ -1,0 +1,46 @@
+{
+  "vallesa": {
+    "sprint": 8.51,
+    "top": 183.52
+  },
+  "garbi": {
+    "sprint": 6.49,
+    "top": 248.35
+  },
+  "bmw-m4-modified": {
+    "sprint": 4.57,
+    "top": 278.62
+  },
+  "bmw-m8-competition": {
+    "sprint": 3.39,
+    "top": 298.42
+  },
+  "ferrari-599xx": {
+    "sprint": 3.43,
+    "top": 322.43
+  },
+  "honda-nsx": {
+    "sprint": 2.86,
+    "top": 300.78
+  },
+  "lamborghini-gallardo-lp560": {
+    "sprint": 3.77,
+    "top": 320.44
+  },
+  "mazda-787b": {
+    "sprint": 3.18,
+    "top": 340.21
+  },
+  "mercedes-amg-gt3": {
+    "sprint": 3.25,
+    "top": 269.54
+  },
+  "nissan-skyline-r34": {
+    "sprint": 3.06,
+    "top": 304.26
+  },
+  "ferrari-daytona-sp3": {
+    "sprint": 3.98,
+    "top": 340.5
+  }
+}

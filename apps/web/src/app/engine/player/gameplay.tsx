@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Group, Quaternion, Vector3 } from "three";
 import type { PerspectiveCamera } from "three";
 import { GameAudio } from "../audio/game-audio";
-import type { AudioFrame } from "../audio/game-audio";
+import { audioFrame } from "../audio/audio-frame";
 import * as Actors from "~/entities/actors";
 import {
   cellAt,
@@ -173,28 +173,7 @@ class Session {
   /** Where the player's body waits, while the view is to appear there without flying. */
   private home: Placed | null = null;
   private readonly audio = new GameAudio();
-  private readonly sound: AudioFrame = {
-    playing: false,
-    volume: 0,
-    driving: false,
-    voice: "vallesa",
-    engineOn: false,
-    rpm: 0,
-    load: 0,
-    throttle: 0,
-    boost: 0,
-    compressors: [],
-    upshifting: false,
-    speed: 0,
-    squeal: 0,
-    scrabble: 0,
-    rumble: 0,
-    rumbleRate: 0,
-    wash: 0,
-    airspeed: 0,
-    rotors: 0,
-    timeOfDay: 0,
-  };
+  private readonly sound;
   /** Seconds played; marks and smoke stand still while paused. */
   private clock = 0;
   private wasPlaying = false;
@@ -223,6 +202,7 @@ class Session {
     const start = centre?.physics.start;
     if (!start) throw new Error(`Cell ${START_CELL} has nowhere to start`);
     const spec = this.playerCar();
+    this.sound = audioFrame(spec.engine);
     this.simulation = new Simulation(
       RAPIER,
       { cells: useCells.getState().known, loaded: [...cells.loaded.values()].map(asMapCell), groundHeight, waterLevel },
@@ -419,6 +399,8 @@ class Session {
     this.fittings = fittings;
     rig.setCar(spec.size, fittings);
     if (!swap) return;
+    this.audio.mixer?.changeCar();
+    this.flames.clear();
     simulation.swapCar(spec);
     // A run belongs to one car: with another it begins again.
     if (simulation.event && simulation.event.phase !== "finished") {
@@ -553,17 +535,18 @@ class Session {
   /** Every pop of the exhaust is heard, and seen where the car shows flames, in the frame it happens. */
   private playBackfires() {
     const { vehicle } = this.simulation;
-    const { pops, spec } = vehicle.drivetrain.backfire;
+    const { pops, flames } = vehicle.drivetrain.backfire;
     if (pops.length === 0) return;
-    for (const strength of pops) {
-      this.audio.mixer?.backfire(strength);
-      if (!spec.flames) continue;
+    for (let i = 0; i < pops.length; i++) {
+      this.audio.mixer?.backfire(pops[i]!);
+      const strength = flames[i]!;
+      if (!strength) continue;
       for (const exhaust of this.fittings.exhausts) {
         this.flames.fire(this.clock, strength, exhaust);
         if (strength > SMOKY_POP) this.cough(exhaust, strength);
       }
     }
-    pops.length = 0;
+    pops.length = flames.length = 0;
   }
 
   private cough({ position: [x, y, z], direction }: Engine.Exhaust, strength: number) {
@@ -784,7 +767,11 @@ class Session {
     const { sound, flight } = this;
     const { vehicle } = this.simulation;
     const { drivetrain } = vehicle;
-    sound.voice = useGame.getState().carId;
+    const { engine } = vehicle.spec;
+    sound.voice = engine.id;
+    sound.synthesis = engine.synthesis;
+    sound.turbos = engine.turbos;
+    sound.release = engine.release;
     sound.engineOn = drivetrain.running && !flight.on;
     sound.rpm = drivetrain.rpm;
     sound.load = drivetrain.load;

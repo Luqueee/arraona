@@ -26,8 +26,8 @@ whose points are in the converted frame: metres, X right, Y forward, Z up, origi
                end]; doors, [y of the front end, y of the back end, z of the window sill].
   The mouths of the pieces that become "exhaust" are found and marked for the flames.
   eye, hip, bonnet, lamp   Optional; the driver sits by the steering wheel unless told otherwise.
-  mod          The entry for mods/cars.json, without its size, which is measured here. `mass` goes in here too. Values
-               already in cars.json stay; delete one there to take it from here again.
+  mod          The entry for mods/catalog.json, without its size, which is measured here. `mass` goes in here too. Values
+               already in catalog.json stay; delete one there to take it from here again. Keep engine.json beside the model.
 """
 import json
 import math
@@ -645,12 +645,14 @@ def main():
 
     portrait(os.path.join(folder, "side.webp"), size)
 
-    listing = os.path.join(os.path.dirname(folder), "cars.json")
+    listing = os.path.join(os.path.dirname(folder), "catalog.json")
     cars = []
     if os.path.exists(listing):
         with open(listing) as file:
             cars = json.load(file)
     fresh = dict(spec["mod"])
+    if "dynamics" in fresh:
+        fresh["dynamics"].pop("engine", None)
     mass = fresh.pop("mass")
     entry = next((c for c in cars if c["id"] == fresh["id"]), None)
     if entry is None:

@@ -1,0 +1,142 @@
+{
+  "id": "mazda-787b",
+  "variant": "Mazda 787B",
+  "year": 1991,
+  "market": "track",
+  "preparation": "race",
+  "sources": [
+    {
+      "reference": "Arraona vehicle specification (pre-migration): mazda-787b",
+      "fields": [
+        "variant",
+        "name",
+        "power",
+        "idle",
+        "redline",
+        "torque",
+        "turbos"
+      ]
+    }
+  ],
+  "estimates": [
+    "Unverified factory specifications and market assumptions",
+    "Drivetrain and boost calibration",
+    "Synthesis geometry, timing and acoustic response",
+    "Release valve, ECU cuts, mixture, catalysts and silencing"
+  ],
+  "layout": "rotary",
+  "displacementCc": 2616,
+  "aspiration": "natural",
+  "release": "none",
+  "torqueBasis": "unboosted-nm-at-rpm",
+  "name": "Rotativo atmosférico de cuatro rotores, 2,6 litros",
+  "power": 700,
+  "idle": 1500,
+  "redline": 9000,
+  "torque": [
+    [
+      0,
+      80
+    ],
+    [
+      1500,
+      140
+    ],
+    [
+      3000,
+      260
+    ],
+    [
+      4500,
+      390
+    ],
+    [
+      6000,
+      590
+    ],
+    [
+      6500,
+      608
+    ],
+    [
+      7500,
+      590
+    ],
+    [
+      8500,
+      570
+    ],
+    [
+      9000,
+      546
+    ],
+    [
+      9300,
+      0
+    ]
+  ],
+  "boostGain": 0,
+  "maxBoost": 0,
+  "turbos": [],
+  "friction": [
+    28,
+    0.012
+  ],
+  "inertia": 0.25,
+  "exhaust": {
+    "limiter": "ignition",
+    "shift": "ignition",
+    "overrunFuel": 0.45,
+    "retard": 0.52,
+    "antilag": 0,
+    "catalyst": 0,
+    "muffler": 0.02
+  },
+  "synthesis": {
+    "tone": [
+      1250,
+      2900,
+      0.5
+    ],
+    "level": [
+      0.31,
+      0.42,
+      0.41,
+      0.09
+    ],
+    "fallback": {
+      "tone": [
+        650,
+        1900,
+        0.55
+      ],
+      "level": [
+        0.3,
+        0.5,
+        0.2,
+        0.06
+      ],
+      "firingsPerRevolution": 4
+    },
+    "native": {
+      "kind": "rotary",
+      "rotors": 4,
+      "compressionRatio": 10,
+      "intakeEndTurns": 0.83,
+      "burnTurns": 0.16,
+      "exhaustStartTurns": 2.05,
+      "inletCfm": 430,
+      "outletCfm": 520,
+      "exhaustLengthsM": [
+        0.83,
+        0.74,
+        0.77,
+        0.87
+      ],
+      "variableIntake": true,
+      "exhaustResponse": 0.56,
+      "compressorPrimaryHz": 0,
+      "compressorSecondaryHz": 0
+    }
+  }
+}
