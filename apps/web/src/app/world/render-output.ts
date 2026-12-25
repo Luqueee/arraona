@@ -1,8 +1,29 @@
-import { HalfFloatType, WebGLRenderTarget, type Camera, type Group, type Scene, type WebGLRenderer } from "three";
+import {
+  HalfFloatType,
+  ShaderChunk,
+  WebGLRenderTarget,
+  type Camera,
+  type Group,
+  type Scene,
+  type WebGLRenderer,
+} from "three";
 
 import type { Quality } from "@arraona/shared";
 
 const compatibilityMode = new URLSearchParams(globalThis.location?.search).has("compat");
+
+/** Constant matrix indices avoid expensive dynamic uniform reads on ANGLE/Metal.
+ * Keep Three's PCF and back-to-front fade intact, including the overlap band. */
+function specializeSunCascades(source: string) {
+  if (!source.includes("#define SUN_LIGHT_CASCADES 2")) return source;
+  const loop = /^([ \t]*)for \( int i = SUN_LIGHT_CASCADES - 1; i >= 0; i -- \) \{([\s\S]*?)^\1\}/m;
+  return source.replace(loop, (_, indent: string, body: string) => {
+    const cascade = (index: number) => `${indent}{ const int i = ${index};${body}${indent}}`;
+    return `${cascade(1)}\n${cascade(0)}`;
+  });
+}
+
+export const sunShadowChunk = specializeSunCascades(ShaderChunk.shadowmap_pars_fragment);
 
 export function rendersDirectly(gl: WebGLRenderer) {
   return (

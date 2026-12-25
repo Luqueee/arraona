@@ -134,6 +134,9 @@ function CompositeRender() {
       pass.configuration.distanceFalloff = 0.6;
       pass.configuration.intensity = 2.6;
       pass.configuration.halfRes = ao === "half";
+      // At full resolution, sample the resolved scene depth directly. This avoids
+      // building the mip atlas and selecting a level for every occlusion tap.
+      if (ao === "full") pass.configuration.depthMips = false;
       // Keep all 16 occlusion samples; reduce only the two half-resolution blur kernels.
       if (quality === "medium") pass.configuration.denoiseSamples = 4;
       // Otherwise it searches the whole scene and draws everything transparent a second time, every frame.

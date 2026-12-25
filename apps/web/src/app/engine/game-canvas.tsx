@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { PCFShadowMap } from "three";
+import { PCFShadowMap, ShaderChunk } from "three";
 import { Effects } from "./env/effects";
 import { Environment } from "./env/environment";
 import { QUALITY } from "./env/quality";
@@ -9,7 +9,7 @@ import { onTrack, START_Z, useGame } from "@arraona/shared";
 import { TestTrack } from "../world/test-track-scene";
 import { Gameplay } from "./player/gameplay";
 import { City, isSettled } from "../world/city";
-import { compileOffscreen, recommendQuality } from "../world/render-output";
+import { compileOffscreen, recommendQuality, sunShadowChunk } from "../world/render-output";
 import { groundHeight } from "~/shared/world";
 
 const SMOOTH_FRAMES = 12;
@@ -127,6 +127,8 @@ export default function GameCanvas() {
       camera={{ fov: 58, near: 0.2, far: 6000 }}
       gl={{ antialias: false, stencil: false, powerPreference: "high-performance" }}
       onCreated={({ gl }) => {
+        // Install before any built-in material is compiled, including the warmup pass.
+        ShaderChunk.shadowmap_pars_fragment = sunShadowChunk;
         const recommendedQuality = recommendQuality(gl);
         const { automaticQuality, quality: current } = useGame.getState();
         useGame.setState({ recommendedQuality, quality: automaticQuality ? recommendedQuality : current });

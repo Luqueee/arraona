@@ -18,6 +18,7 @@ declare module "n8ao" {
       color: Color;
       gammaCorrection: boolean;
       halfRes: boolean;
+      depthMips: boolean;
       transparencyAware: boolean;
     };
   }
