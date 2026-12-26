@@ -2309,14 +2309,14 @@
         "synthesis": {
           "tone": [
             1450,
-            2700,
-            0.48
+            1200,
+            0.2
           ],
           "level": [
-            0.33,
-            0.46,
-            0.45,
-            0.09
+            0.21,
+            0.29,
+            0.29,
+            0.06
           ],
           "fallback": {
             "tone": [
@@ -2332,9 +2332,15 @@
             ],
             "firingsPerRevolution": 3
           },
+          "resonance": {
+            "q": 0.7,
+            "rpmHzPerRpm": 0.2,
+            "loadDb": 14,
+            "boostDbPerBar": 0
+          },
           "native": {
             "compressionRatio": 8.5,
-            "exhaustResponse": 0.34,
+            "exhaustResponse": 0.65,
             "compressorPrimaryHz": 3200,
             "compressorSecondaryHz": 3650,
             "kind": "piston",
@@ -2371,18 +2377,18 @@
               3
             ],
             "headerLengthsM": [
-              0.24,
-              0.12,
-              0.21,
-              0.22,
-              0.13,
-              0.25
+              0.205,
+              0.169,
+              0.196,
+              0.199,
+              0.172,
+              0.208
             ],
             "runnerLengthM": 0.29,
             "primaryLengthM": 0.32,
             "tailLengthM": 2.72,
             "mechanicalGain": 0.016,
-            "bankBias": 0.17,
+            "bankBias": 0,
             "oddFireDeg": 0,
             "crossBankExhaust": false,
             "intakeControl": "none"

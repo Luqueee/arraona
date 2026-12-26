@@ -12,7 +12,7 @@ public:
         real = decay * std::cos(angle);
         imag = decay * std::sin(angle);
         drive = std::sqrt(1 - decay * decay);
-        gain = speed * speed * .115f;
+        gain = speed * speed * .04f;
     }
 
     float sample(float noise) {
@@ -109,7 +109,7 @@ public:
         const float pressureBias = -1.35f * boost * dry * dry;
         const float exhaust = dry + idle * (body - dry) + (pressureBias - boostDc.fast_f(pressureBias));
         const float spool = primary.sample(wind) + secondary.sample(noise());
-        const float induction = (wind - hiss.fast_f(wind)) * boost * .12f;
+        const float induction = (wind - hiss.fast_f(wind)) * boost * .045f;
         const float start = std::min(speed / 382, 1.f);
         const float turbo = compressorGain * spool * (.45f + .55f * pedal);
         const float mix = exhaust * (.82f + .18f * load) + turbo + intakeGain * induction;
