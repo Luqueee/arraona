@@ -168,6 +168,11 @@ export function merge(list: Piece[], palette: Palette | null) {
     }
     assignRightSlot(buffers, start, v, right);
   }
+  return buildGeometry(buffers, list, palette);
+}
+
+function buildGeometry(buffers: ReturnType<typeof mergeBuffers>, list: Piece[], palette: Palette | null) {
+  const { position, normal, uvs, sky, part, index } = buffers;
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(position, 3));
   geometry.setAttribute("normal", new BufferAttribute(normal, 3));
