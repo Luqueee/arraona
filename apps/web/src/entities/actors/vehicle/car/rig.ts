@@ -3,7 +3,6 @@ import {
   type Camera,
   CanvasTexture,
   Group,
-  InstancedMesh,
   type Material,
   MathUtils,
   Matrix4,
@@ -22,8 +21,8 @@ import { drawRadioScreen } from "~/shared/radio";
 
 import { dashboardPage, DIAL_START, MAX_BOOST, PAGE, type BonnetPose, cockpits, RearView } from "../cabin";
 import { flakeTexture, createPaint, createShadowOnlyMaterial, type Palette } from "../materials";
-import { Wheels } from "../running-gear";
-import { createPivots, prepareModel, buildCockpit, createBodywork } from "./assembly";
+import type { Wheels } from "../running-gear";
+import { createPivots, prepareModel, buildCockpit, createBodywork, mountWheels } from "./assembly";
 import { dialSweeps, type Popup } from "./controls";
 import { leverTurn, type CarFittings, AXIS_X, AXIS_Z } from "./fittings";
 import { configureWheelMaterial } from "./geometry";
@@ -98,7 +97,8 @@ export class CarRig {
     const solid = palette.solid(this.page, null, mirrors ? this.rear : undefined);
     const rolling = palette.solid(this.page, parts.tread);
     configureWheelMaterial(rolling, parts.bakedWheel, wheel.geometry, lod?.wheel);
-    const clear = paneTable.panes(this.rear);
+    const beams = headlights(this.root, fittings.lamp);
+    const clear = paneTable.panes(beams, this.rear);
     const unseen = createShadowOnlyMaterial();
     this.materials.push(this.paint, solid, rolling, clear, unseen);
 
@@ -132,17 +132,12 @@ export class CarRig {
     this.steering = pivot(parts.steering);
     this.needles = parts.needles.map(pivot);
 
-    this.wheels = new Wheels(
-      add(new InstancedMesh(wheel.geometry, rolling, 4), true, this.root),
-      parts.calipers.map((side) => side.map(({ geometry }) => add(new InstancedMesh(geometry, solid, 2)))),
-      parts.hubs,
-      fittings.rearTyre,
-    );
+    this.wheels = mountWheels(parts, { rolling, solid, rearTyre: fittings.rearTyre, root: this.root }, add);
 
     this.bodywork = createBodywork(parts, { paint: this.paint, solid, clear, unseen }, fittings, this.geometries);
     this.scene.add(this.bodywork.fallen);
 
-    this.lights = { palette, beams: headlights(this.root, fittings.lamp), bodywork: this.bodywork };
+    this.lights = { palette, beams, bodywork: this.bodywork };
   }
 
   /** Paints the station again; call it whenever that changes. */
@@ -239,7 +234,8 @@ export class CarRig {
 
   /** Advance retractable lamp pivots and return lens emission for this frame. */
   private beamIntensity(lit: boolean, dt: number) {
-    if (!this.popups.length) return lit ? 18 : 0;
+    // A diffusing cover emits most of the light; keep the reflector visible behind it.
+    if (!this.popups.length) return lit ? (this.palette.diffused ? 0.65 : 18) : 0;
     if (this.opening !== Number(lit)) {
       this.opening = MathUtils.clamp(this.opening + (lit ? 1 : -1) * dt * 2.5, 0, 1);
       const progress = MathUtils.smoothstep(this.opening, 0, 1);
@@ -275,7 +271,8 @@ export class CarRig {
     this.updateControls(state);
 
     this.updatePaint(state.paint);
-    updateLights(this.lights, state, this.beamIntensity(state.headlights, dt));
+    const lit = state.headlights || state.highBeams || state.fogLights;
+    updateLights(this.lights, state, this.beamIntensity(lit, dt));
   }
 
   /** Release geometries, materials, textures, and lights owned by this rig. */

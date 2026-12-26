@@ -25,7 +25,7 @@ const values = z
     ...quaternion,
     speed,
     z.number().min(0).max(1),
-    z.literal([0, 1]),
+    z.int().min(0).max(31), // Low, high, fog, left and right indicators.
     ...wheel,
     ...wheel,
     ...wheel,

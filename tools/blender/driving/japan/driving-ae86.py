@@ -6,6 +6,7 @@ The car faces +Y in Blender. Fit its arches to the suspension without rescaling 
 from pathlib import Path
 import hashlib
 import sys
+import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
@@ -45,7 +46,7 @@ normal = tyre.node_tree.nodes.new('ShaderNodeNormalMap')
 tyre.node_tree.links.new(texture.outputs['Color'], normal.inputs['Color'])
 tyre.node_tree.links.new(normal.outputs['Normal'], tyre.node_tree.nodes.get('Principled BSDF').inputs['Normal'])
 window = finish('glass', (.17, .24, .26), .06, .08)
-lens = finish('lens_clear', (.77, .84, .88), 0, .08)
+lens = finish('lens_diffuser', (.77, .84, .88), 0, .12)
 beam = finish('lamp_beam', (.62, .60, .51), .63, .18)
 red = finish('lamp_brake', (.48, .007, .004), .2, .17)
 amber = finish('zenki_amber', (.93, .22, .007), .2, .19)
@@ -121,22 +122,55 @@ body = [piece('CarBody_' + k, m, n, frame) for k, m, n in [
 body.extend(piece('Headlights_' + k, m, n, frame) for k, m, n in [
     ('Trim2', trim, 3100), ('Primary', paint, 1800), ('Reflector', beam, 1200),
 ])
-# Rear combination lamps: inset reversing lights, red centre, amber outer indicators.
+
+
+def split_lamps(lights):
+    # Cut after simplification so no triangle straddles two independently lit bands.
+    for m in (amber, white, tail):
+        lights.data.materials.append(m)
+    bm = bmesh.new()
+    bm.from_mesh(lights.data)
+    cuts = [((x, 0, 0), (1, 0, 0)) for x in (-.67, -.335, .335, .67)]
+    cuts.append(((0, 0, .75), (0, 0, 1)))
+    for point, normal in cuts:
+        rear = [f for f in bm.faces if f.calc_center_median().y < 0]
+        edges = [e for e in bm.edges if e.verts[0].co.y < 0]
+        bmesh.ops.bisect_plane(bm, geom=edges + rear, plane_co=point, plane_no=normal, dist=1e-6)
+    for face in bm.faces:
+        x, y, z = face.calc_center_median()
+        if y > 0 or abs(x) > .67:
+            face.material_index = 1
+        elif abs(x) < .335:
+            face.material_index = 2
+        elif z < .75:
+            face.material_index = 3
+    bm.to_mesh(lights.data)
+    bm.free()
+    # Give each red band its own mirrored diffuser coordinates, including the distant mesh.
+    coords = lights.data.uv_layers[0].data
+    for face in lights.data.polygons:
+        if face.material_index not in (0, 3):
+            continue
+        low, high = (.75, .84) if face.material_index == 0 else (.687, .75)
+        for index in face.loop_indices:
+            x, _, z = lights.data.vertices[lights.data.loops[index].vertex_index].co
+            coords[index].uv = ((abs(x) - .335) / .335, (z - low) / (high - low))
+    return lights
+
+
 lights = piece('CarBody_LampCovers', red, 4700, frame)
-for m in (amber, white, tail):
-    lights.data.materials.append(m)
-for f in lights.data.polygons:
-    x, y, z = f.center
-    if y > 0 or abs(x) > .67:
-        f.material_index = 1
-    elif abs(x) < .335:
-        f.material_index = 2
-    elif z < .75:
-        f.material_index = 3
-body.append(lights)
+far_lights = reduce(copy_part(lights), 420)
 body = combine('body', body)
-glass = combine('glass', [piece('CarBody_Windows', window, 5400, frame),
-                          piece('Headlights_LampCovers', lens, 1700, frame)])
+# Each headlamp gets its own full UV rectangle, mirrored about the car centreline.
+covers = piece('Headlights_LampCovers', lens, 1700, frame)
+points = [(abs(v.co.x), v.co.z) for v in covers.data.vertices]
+left, bottom = map(min, zip(*points))
+right, top = map(max, zip(*points))
+coords = covers.data.uv_layers[0].data
+for loop in covers.data.loops:
+    x, z = points[loop.vertex_index]
+    coords[loop.index].uv = ((x - left) / (right - left), (z - bottom) / (top - bottom))
+glass = combine('glass', [piece('CarBody_Windows', window, 5400, frame), covers])
 
 # One shared rolling mesh and four pivots. Brakes turn with the steering but never spin with the tyres.
 wheel_frame = Matrix.Diagonal((.205 / 25.4, .315 / 31.1465, .315 / 31.1465, 1)) @ Matrix.Translation((-71.2568, 122.5431, -31.7155))
@@ -167,7 +201,9 @@ for side, sign in [('FL', -1), ('FR', 1)]:
 dark = copy_part(glass)
 dark.data.materials.clear()
 dark.data.materials.append(finish('zenki_distant_glass', (.026, .043, .057), .4, .19))
-far = reduce(combine('distant', [copy_part(body), dark]), 7200)
+far = reduce(combine('distant', [copy_part(body), dark]), 6780)
+body = combine('body', [body, split_lamps(lights)])
+far = combine('distant', [far, split_lamps(far_lights)])
 shadow = reduce(copy_part(far), 1550)
 shadow.name = 'shadow'
 shadow.data.materials.clear()

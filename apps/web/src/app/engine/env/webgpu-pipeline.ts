@@ -3,13 +3,14 @@ import {
   AgXToneMapping,
   FloatType,
   HalfFloatType,
+  UnsignedByteType,
   NearestFilter,
   Quaternion,
   RedFormat,
   RGFormat,
   Vector3,
 } from "three";
-import { RenderPipeline, type WebGPURenderer } from "three/webgpu";
+import { RenderPipeline, type Node, type TextureNode, type WebGPURenderer } from "three/webgpu";
 import {
   exp,
   float,
@@ -27,6 +28,7 @@ import {
   vec3,
   vec4,
   velocity,
+  wgslFn,
 } from "three/tsl";
 import { ao } from "three/addons/tsl/display/GTAONode.js";
 import { traa } from "three/addons/tsl/display/TRAANode.js";
@@ -35,8 +37,17 @@ import { ambientObscurance } from "./ambient-obscurance";
 import { lampBloom } from "./lamp-bloom";
 import { urbanNight } from "./night";
 import { QUALITY } from "./quality";
+import { reflectiveSurface, streetReflections } from "./reflections";
 
 import type { Camera, Object3D, Scene } from "three";
+/** TRAA needs velocity; reflective presets also write which pixels mirror the street. */
+function declareOutputs(beauty: ReturnType<typeof pass>, reflective: boolean) {
+  beauty.setMRT(mrt(reflective ? { output, velocity, surface: reflectiveSurface() } : { output, velocity }));
+  // TRAA reads only screen-space XY. Keep both at full half-float precision.
+  beauty.getTexture("velocity").format = RGFormat;
+  if (reflective) beauty.getTexture("surface").type = UnsignedByteType;
+}
+
 function createPasses(renderer: WebGPURenderer, camera: Camera, scene: Scene, quality: keyof typeof QUALITY) {
   const preset = QUALITY[quality];
   const options = new URLSearchParams(location.search);
@@ -48,16 +59,14 @@ function createPasses(renderer: WebGPURenderer, camera: Camera, scene: Scene, qu
     // Keep multisampled depth for GTAO. Revisit if adding transmissive glass.
     storeMultisampledColorBuffer: false,
   });
-  if (temporal) {
-    // TRAA reads only screen-space XY. Keep both at full half-float precision.
-    beauty.getTexture("velocity").format = RGFormat;
-    beauty.setMRT(mrt({ output, velocity }));
-  }
+  const reflective = temporal && (quality === "ultra" || quality === "high") && options.get("ssr") !== "off";
+  if (temporal) declareOutputs(beauty, reflective);
   const color = beauty.getTextureNode("output");
   const depth = beauty.getTextureNode("depth");
+  const reflections = reflective ? streetReflections(color, depth, beauty.getTextureNode("surface"), camera) : null;
   const history = temporal ? traa(color, depth, beauty.getTextureNode("velocity"), camera) : null;
   const { distance, resolvedDepth, ambient, occlusion } = createOcclusion(renderer, camera, beauty, preset);
-  return { beauty, color, depth, history, distance, resolvedDepth, ambient, occlusion };
+  return { beauty, color, depth, history, distance, resolvedDepth, ambient, occlusion, reflections };
 }
 
 function resolveDepth(renderer: WebGPURenderer, beauty: ReturnType<typeof pass>, spiral: boolean, enabled: boolean) {
@@ -95,6 +104,28 @@ function createOcclusion(
   return { distance, resolvedDepth, ambient, occlusion };
 }
 
+// Restore local contrast after temporal filtering. Limit the gain in HDR so
+// bright lamps cannot carve dark outlines into neighbouring pixels.
+const sharpen = wgslFn<[TextureNode, ReturnType<typeof uv>]>(`
+fn sharpenHistory(source: texture_2d<f32>, coord: vec2f) -> vec3f {
+  let size = vec2i(textureDimensions(source));
+  let p = vec2i(coord * vec2f(size));
+  let center = textureLoad(source, p, 0).rgb;
+  let lo = max(p - 1, vec2i(0));
+  let hi = min(p + 1, size - 1);
+  let sum = textureLoad(source, vec2i(lo.x, p.y), 0).rgb + textureLoad(source, vec2i(hi.x, p.y), 0).rgb
+          + textureLoad(source, vec2i(p.x, lo.y), 0).rgb + textureLoad(source, vec2i(p.x, hi.y), 0).rgb;
+  let limit = center * 0.12;
+  return center + clamp((center - sum * 0.25) * 0.42, -limit, limit);
+}`);
+
+function sceneDetail({ history, color }: ReturnType<typeof createPasses>) {
+  if (!history) return color.rgb;
+  // Three r187 exposes the resolved texture but omits the accessor from its declarations.
+  const resolved = (history as typeof history & { getTextureNode(): TextureNode }).getTextureNode();
+  return sharpen(resolved, uv()) as Node<"vec3">;
+}
+
 function createGrade(renderer: WebGPURenderer, camera: Camera, passes: ReturnType<typeof createPasses>) {
   const { history, color, depth, distance, ambient, occlusion } = passes;
   // Threshold the resolved image, not the jittered subpixel lamp coverage.
@@ -112,7 +143,8 @@ function createGrade(renderer: WebGPURenderer, camera: Camera, passes: ReturnTyp
   const fogDensity = uniform(0);
   const fogVisibility = exp(fogDensity.mul(fogDensity).mul(distance.mul(distance)).negate());
   const factor = visibility ? mix(1, visibility, fade.mul(fogVisibility)) : float(1);
-  const hdr = stabilized.rgb.mul(factor).add(light.color.rgb);
+  const lit = sceneDetail(passes).mul(factor).add(light.color.rgb);
+  const hdr = passes.reflections ? lit.add(passes.reflections.color) : lit;
   const exposure = uniform(renderer.toneMappingExposure);
   const mapped = toneMapping(AgXToneMapping, exposure, hdr).rgb;
   const c = mapped
@@ -123,7 +155,7 @@ function createGrade(renderer: WebGPURenderer, camera: Camera, passes: ReturnTyp
   const shade = smoothstep(0, 0.12, max(c.r, max(c.g, c.b))).oneMinus();
   const tinted = c.add(vec3(0.0015, 0.0028, 0.0055).mul(night).mul(shade));
   const grade = mix(vec3(tinted.dot(vec3(0.2126, 0.7152, 0.0722))), tinted, 1.03).max(0);
-  const radial = uv().sub(0.5).mul(1.32);
+  const radial = uv().sub(0.5).mul(1.05);
   const graded = vec4(grade.mul(radial.dot(radial).mul(0.36).oneMinus()), 1);
   const antialias = !passes.history && passes.beauty.renderTarget.samples === 0 ? smaa(graded) : null;
   const result = new RenderPipeline(renderer, antialias ?? graded);
@@ -142,6 +174,7 @@ function disposePipeline(passes: ReturnType<typeof createPasses>, grade: ReturnT
   passes.occlusion?.dispose();
   passes.ambient?.dispose();
   passes.resolvedDepth?.dispose();
+  passes.reflections?.dispose();
   passes.beauty.dispose();
 }
 

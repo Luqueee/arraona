@@ -42,17 +42,17 @@ function asphalt(nodes: SurfaceNodes) {
     .mul(data.y)
     .mul(smoothstep(0.4, 0.8, mid.r.add(fine.g.mul(0.3))));
   color = mix(color, cracks, aged.mul(0.85))
-    .mul(mix(0.74, 1.24, wide.g))
-    .mul(mix(0.9, 1.1, fine.r))
+    .mul(mix(0.66, 1.32, wide.g))
+    .mul(mix(0.8, 1.2, fine.r))
     .mul(tracks.mul(-0.3).sub(drip.mul(0.22)).add(1))
     .mul(mix(vec3(1), vec3(0.96, 0.95, 0.92), tracks.mul(0.45).add(drip.mul(0.3))));
   const exposed = smoothstep(0.12, 0.42, length(slope));
   roughness = clamp(
-    roughness.mul(0.25).add(0.72).add(exposed.mul(0.035)).sub(tracks.mul(0.07)).sub(drip.mul(0.08)),
+    roughness.mul(0.38).add(0.56).add(exposed.mul(0.06)).sub(tracks.mul(0.13)).sub(drip.mul(0.12)),
     0,
     1,
   );
-  slope = slope.mul(tracks.mul(-0.3).add(1));
+  slope = slope.mul(tracks.mul(-0.42).add(1.22));
 
   return { ...nodes, color, roughness, slope };
 }

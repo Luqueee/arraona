@@ -108,6 +108,11 @@ export class Mixer {
     this.cues.starter();
   }
 
+  /** Both indicators share one flasher relay. */
+  indicator(on: boolean) {
+    this.cues.indicator(on);
+  }
+
   /** Play the gear engagement transient. */
   shift() {
     this.cues.shift();

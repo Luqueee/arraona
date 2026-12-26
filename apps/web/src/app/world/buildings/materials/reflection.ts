@@ -43,10 +43,11 @@ export function facadeReflection(
     .oneMinus()
     .mul(smoothstep(0.32, 0.36, w.y).oneMinus());
   const hole = mix(float(0.33), window, smoothstep(0.3, 0.7, away));
-  const tint = mix(vec3(0.75, 0.66, 0.52), vec3(0.6, 0.5, 0.42), house).mul(float(1).sub(hole.mul(0.75)));
+  const tint = mix(vec3(1.12, 1.02, 0.88), vec3(0.78, 0.73, 0.68), house).mul(float(1).sub(hole.mul(0.8)));
   const roofline = positionWorld.y.sub(info.panel.y).add(info.misc.x.mul(0.01).sub(300)).add(8).add(house.mul(5));
   const amount = glass
     .mul(float(1).sub(roughness.mul(night)))
+    .mul(away.mul(0.46).add(0.48))
     .mul(smoothstep(roofline.sub(0.4), roofline.add(0.4), opposite.y).oneMinus());
   return { tint, amount };
 }

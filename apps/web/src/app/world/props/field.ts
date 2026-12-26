@@ -11,6 +11,7 @@ import {
   type Group,
   type Material,
 } from "three";
+import { StorageInstancedBufferAttribute } from "three/webgpu";
 import { CHUNK_SIZE, type Instances } from "~/shared/world";
 
 import { flush, mark, type InstanceUploads } from "./instance-uploads";
@@ -120,7 +121,8 @@ export class PropField {
     geometry.setAttribute("iTint", tint);
     const treeData = treeAttribute(geometry, capacity, batch.treeGeometry, batch.treeData);
     const mesh = new InstancedMesh(geometry, materials.lit, capacity);
-    mesh.instanceMatrix.setUsage(DynamicDrawUsage);
+    // A uniform array would bake the capacity into the shader and compile one more every time a batch grows.
+    mesh.instanceMatrix = new StorageInstancedBufferAttribute(capacity, 16).setUsage(DynamicDrawUsage);
     mesh.frustumCulled = false;
     mesh.matrixAutoUpdate = false;
     mesh.visible = false;

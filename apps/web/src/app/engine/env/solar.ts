@@ -22,7 +22,7 @@ export function updateSolar(rig: { sun: SunLight; urbanAmbient: HemisphereLight 
   const night = nightFromSunY(dir.y);
   const cityNight = onTrack ? 0 : night;
   // Diffuse-only fill keeps urban shadows readable without brightening the sky or adding specular reflections.
-  rig.urbanAmbient.intensity = 0.038 * cityNight;
+  rig.urbanAmbient.intensity = 0.13 * cityNight;
 
   // A single shadow-casting light keeps the cost of cascades fixed. Blend its
   // direction and radiance through twilight instead of abruptly replacing the

@@ -18,6 +18,12 @@ export class RaceCues {
       this.graph.burst("bandpass", 520 + (i % 2) * 90, 2.2, 1.1, 0.02, 0.09, 0.16 + i * 0.085);
   }
 
+  /** The relay closes with a bright tick and releases with a lower, softer click. */
+  indicator(on: boolean) {
+    this.graph.burst("bandpass", on ? 3200 : 2100, 2.4, on ? 0.32 : 0.26, 0.0006, 0.024);
+    this.graph.thump(on ? 940 : 680, on ? 620 : 430, on ? 0.14 : 0.11, 0.035);
+  }
+
   /** Play the gear engagement transient. */
   shift() {
     this.graph.burst("bandpass", 1900, 2.2, 0.16, 0.002, 0.03);

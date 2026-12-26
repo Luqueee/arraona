@@ -46,7 +46,7 @@ def duplicate(obj):
 swatches = [(.012, .013, .015), (1, 1, 1), (.029, .054, .081), (.55, .013, .004),
             (.92, .23, .008), (.48, .46, .40), (.36, .37, .38), (.03, .031, .035)]
 slots = {'paint': 1, 'zenki_distant_glass': 2, 'lamp_brake': 3, 'lamp_tail': 3,
-         'zenki_amber': 4, 'lamp_beam': 5, 'lens_clear': 5, 'zenki_alloy': 6,
+         'zenki_amber': 4, 'lamp_beam': 5, 'lens_clear': 5, 'lens_diffuser': 5, 'zenki_alloy': 6,
          'mirror': 6, 'zenki_plate': 6, 'lamp_reverse': 6, 'zenki_lower': 7}
 image = bpy.data.images.new('Zenki palette', width=8, height=1)
 image.pixels = [value for rgb in swatches for value in (*rgb, 1)]

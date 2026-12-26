@@ -2,6 +2,8 @@ import {
   Box3,
   BufferGeometry,
   Color,
+  type Group,
+  InstancedMesh,
   type Material,
   Matrix4,
   Mesh,
@@ -16,7 +18,7 @@ import { groundHeight } from "~/shared/world";
 
 import { bonnetPose, bonnetRange, cabinTrim, type cockpits } from "../cabin";
 import { NEEDLES, PANE_ORDER, Palette } from "../materials";
-import { runningGearShadow, wheelShell } from "../running-gear";
+import { runningGearShadow, Wheels, wheelShell } from "../running-gear";
 import { addControls } from "./controls";
 import type { CarFittings } from "./fittings";
 import { type Piece, pieces, merge, stuffOf, distantGeometry } from "./geometry";
@@ -89,6 +91,8 @@ export function prepareModel(source: Object3D, model: string, size: CarSize) {
     palette,
   );
   const panes = merge(glass, paneTable);
+  palette.diffused = paneTable.names.includes("lens_diffuser");
+  palette.roundLamps = palette.names.includes("rx7_garnish");
   const moving = (node: Object3D) => ({ node, geometry: merge(pieces([node], node), palette) });
   const steering = present(["steering_wheel"]).map(moving);
   const needles = NEEDLES.map((name) => present([name]).map(moving));
@@ -106,6 +110,20 @@ export function prepareModel(source: Object3D, model: string, size: CarSize) {
     needles,
     ...prepareRunningGear(source, size, palette, find),
   };
+}
+
+/** Mount rolling meshes and fixed brake calipers on the four hubs. */
+export function mountWheels(
+  parts: ReturnType<typeof prepareModel>,
+  { rolling, solid, rearTyre, root }: { rolling: Material; solid: Material; rearTyre: number; root: Group },
+  add: <T extends Mesh>(mesh: T, receives?: boolean, parent?: Group) => T,
+) {
+  return new Wheels(
+    add(new InstancedMesh(parts.wheel.geometry, rolling, 4), true, root),
+    parts.calipers.map((side) => side.map(({ geometry }) => add(new InstancedMesh(geometry, solid, 2)))),
+    parts.hubs,
+    rearTyre,
+  );
 }
 
 /** Fit the donor cabin and prepare its seated-only geometry. */

@@ -22,6 +22,11 @@ export interface InputState {
   reset: boolean;
   view: boolean;
   headlights: boolean;
+  highBeams: boolean;
+  fogLights: boolean;
+  signalLeft: boolean;
+  signalRight: boolean;
+  hazards: boolean;
   shiftUp: boolean;
   shiftDown: boolean;
   radioNext: boolean;
@@ -34,6 +39,11 @@ export type Action =
   | "reset"
   | "view"
   | "headlights"
+  | "highBeams"
+  | "fogLights"
+  | "signalLeft"
+  | "signalRight"
+  | "hazards"
   | "shiftUp"
   | "shiftDown"
   | "radioNext"
@@ -45,6 +55,9 @@ export class InputShared {
   protected readonly forwardKeys = new KeyAxis(0.45, 9, 1.2, 7);
   protected readonly backKeys = new KeyAxis(0.6, 12, 2.2, 10);
   lookBack = false;
+  signalMode = 0;
+  signalStart = 0;
+  signalArmed = false;
   readonly controls: Controls = {
     forward: 0,
     back: 0,
@@ -70,6 +83,11 @@ export class InputShared {
     reset: false,
     view: false,
     headlights: false,
+    highBeams: false,
+    fogLights: false,
+    signalLeft: false,
+    signalRight: false,
+    hazards: false,
     shiftUp: false,
     shiftDown: false,
     radioNext: false,

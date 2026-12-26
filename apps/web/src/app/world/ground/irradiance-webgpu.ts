@@ -57,14 +57,15 @@ export function litGroundNode(
       builder.geometry.hasAttribute("lightVisibility") ? attribute("lightVisibility", "vec2") : vec2(1),
     )();
     const sources = cellLightMap(map).rg.mul(visibility);
-    const pool = sources.r.mul(sources.r).mul(sources.r);
-    street = vec3(0.88, 0.51, 0.25)
+    // Squared falloff: lamp pools meet each other instead of leaving black gaps.
+    const pool = sources.r.mul(sources.r).mul(0.9);
+    street = vec3(0.86, 0.6, 0.37)
       .mul(pool)
-      .add(vec3(0.44, 0.28, 0.15).mul(sources.g))
+      .add(vec3(0.38, 0.3, 0.22).mul(sources.g))
       .mul(1 / Math.PI);
     if (asphalt) {
       const grazing = float(1).sub(normalView.dot(positionViewDirection).clamp(0, 1));
-      sheen = vec3(0.88, 0.51, 0.25)
+      sheen = vec3(0.86, 0.6, 0.37)
         .mul(pool)
         .mul(float(0.008).add(grazing.pow(4).mul(0.04)));
     }

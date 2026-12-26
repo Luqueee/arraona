@@ -225,5 +225,6 @@ bpy.ops.export_scene.gltf(
     export_animations=False,
     export_copyright=f"1997 Toyota Supra RZ by OUTPISTON, adapted for Arraona. {entry['credit']['url']} - {entry['credit']['license']}",
 )
+runpy.run_path(str(Path(__file__).with_name("supra-fittings.py")))["fit_car"](out / "car.glb")
 portrait = runpy.run_path(str(root / "tools/blender/mod-car.py"))["portrait"]
 portrait(str(out / "side.webp"), size)

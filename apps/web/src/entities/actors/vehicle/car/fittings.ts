@@ -86,7 +86,7 @@ export const CAR_FITTINGS: Record<CarId, CarFittings> = {
     lever: null,
     pedals: null,
     gears: 5,
-    lamp: [0.62, 0.74, -1.98],
+    lamp: [0.55, 0.784, -2.11],
     maxKmh: 200,
     maxRpm: 7000,
     rearTyre: 1,
@@ -179,6 +179,11 @@ function readControls(scene: Object3D): Pick<CarFittings, "lever" | "pedals"> {
 
 /** The rim is whatever lies furthest from the axis of a steering wheel. */
 function measureRim(steering: Object3D) {
+  const grip = steering.userData.grip;
+  if (grip) {
+    const { wheelRadius, rimThickness, rimOffset } = grip;
+    return { wheelRadius, rimThickness, rimOffset };
+  }
   const list = pieces([steering], steering);
   const p = new Vector3();
   const each = (visit: (radius: number, z: number) => void) => {

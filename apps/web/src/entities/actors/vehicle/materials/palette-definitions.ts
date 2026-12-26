@@ -15,7 +15,11 @@ export const BACKLIGHT = 0.02;
 
 /** Lamp colours and initial intensities; animation updates some of them. */
 export const GLOW: Record<string, readonly [color: string, intensity: number]> = {
-  lamp_head: ["#fff1dc", 1.2],
+  lamp_head: ["#fff1dc", 0],
+  lamp_high: ["#fff5e6", 0],
+  lamp_fog: ["#ffe4b2", 0],
+  lamp_signal_left: ["#ff6400", 0],
+  lamp_signal_right: ["#ff6400", 0],
   lamp_beam: ["#fff1dc", 0],
   lamp_tail: ["#ff1408", 0.1],
   lamp_brake: ["#ff1408", 0],
@@ -33,6 +37,7 @@ export const PANES: Record<string, readonly [opacity: number, reflection: number
   glass_inside: [0.075, 0.32],
   glass: [0.22, 1],
   lens_clear: [0.1, 0.45],
+  lens_diffuser: [0.4, 0.55],
   lens_red: [0.62, 0.45],
 };
 export const LIT_INK = Object.keys(GLOW).filter((name) => name.startsWith("gauge_"));

@@ -21,7 +21,52 @@ export function actions(session: Session, camera: PerspectiveCamera) {
     session.flight.start(camera, session.simulation.mode === "foot");
   }
   pressed.interact = pressed.fly = pressed.reset = pressed.view = pressed.headlights = false;
+  pressed.highBeams = pressed.fogLights = false;
+  flashSignals(session);
+  pressed.signalLeft = pressed.signalRight = pressed.hazards = false;
   pressed.shiftUp = pressed.shiftDown = pressed.radioNext = pressed.radioPrevious = false;
+}
+
+// Front wheel angles in radians. Ignore small corrections and catch a return past centre.
+const ARM_ANGLE = 0.08;
+const CANCEL_ANGLE = 0.02;
+
+function cancelAfterTurn(input: Session["input"]) {
+  if (input.signalMode !== 1 && input.signalMode !== 2) return;
+  const steer = runtime.car.wheels[0]!.steer;
+  const towardSignal = input.signalMode === 1 ? steer : -steer;
+  if (towardSignal >= ARM_ANGLE) input.signalArmed = true;
+  if (input.signalArmed && towardSignal <= CANCEL_ANGLE) {
+    input.signalMode = 0;
+    input.signalArmed = false;
+  }
+}
+
+/** Use the traffic blink period; send the same lit phase to the HUD and other drivers. */
+function flashSignals({ input, audio }: Session) {
+  const { car } = runtime;
+  const phase = input.signalMode && (performance.now() - input.signalStart) % 720 < 396 ? input.signalMode : 0;
+  const left = !!(phase & 1);
+  const right = !!(phase & 2);
+  if (car.signalLeft === left && car.signalRight === right) return;
+  car.signalLeft = left;
+  car.signalRight = right;
+  if (runtime.mode === "car") audio.mixer?.indicator(phase !== 0);
+}
+
+function toggleLights(input: Session["input"]) {
+  const { pressed } = input;
+  const mode = pressed.hazards ? 3 : pressed.signalLeft ? 1 : pressed.signalRight ? 2 : 0;
+  if (mode) {
+    input.signalMode = input.signalMode === mode ? 0 : mode;
+    input.signalStart = performance.now();
+    input.signalArmed = false;
+  }
+  cancelAfterTurn(input);
+  const { car } = runtime;
+  if (pressed.headlights) car.headlights = !car.headlights;
+  if (pressed.highBeams) car.highBeams = !car.highBeams;
+  if (pressed.fogLights) car.fogLights = !car.fogLights;
 }
 
 export function groundActions(session: Session) {
@@ -40,7 +85,7 @@ export function groundActions(session: Session) {
     rig.snap(simulation.vehicle.heading);
   }
   if (pressed.view) rig.cycleView();
-  if (pressed.headlights && simulation.mode === "car") runtime.car.headlights = !runtime.car.headlights;
+  if (simulation.mode === "car") toggleLights(session.input);
   if (pressed.shiftUp !== pressed.shiftDown) shift(session, pressed.shiftUp ? 1 : -1);
   if (simulation.mode === "car" && pressed.radioNext !== pressed.radioPrevious)
     void radio.step(pressed.radioNext ? 1 : -1);

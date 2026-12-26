@@ -17,7 +17,8 @@ const obscurance = /* wgsl */ `
   let size = vec2f(textureDimensions(depthMap));
   let pixel = vec2i(pos.xy);
   let z = textureLoad(depthMap, pixel, 0).r;
-  if (z <= 0.6) { return vec2f(1.0, z); }
+  // Beyond one pixel even the nearest distinct texel is outside the sampling disc.
+  if (z <= 0.6 || pitch * z >= 1.6) { return vec2f(1.0, z); }
   let ray = vec3f((pos.xy - 0.5 * size) * pitch, 1.0);
   let left = z - textureLoad(depthMap, pixel - vec2i(1,0), 0).r;
   let right = textureLoad(depthMap, pixel + vec2i(1,0), 0).r - z;
@@ -35,7 +36,8 @@ const obscurance = /* wgsl */ `
     let t = (f32(i) + 0.5 + phase * 0.5) / 16.0;
     let delta = round(direction * (1.0 + radius * t * t));
     let samplePixel = pixel + vec2i(delta);
-    let other = textureLoad(depthMap, clamp(samplePixel, vec2i(0), vec2i(size) - 1), 0).r;
+    // WebGPU bounds-checks textureLoad; the validity mask below rejects off-screen samples.
+    let other = textureLoad(depthMap, samplePixel, 0).r;
     let v = ray * (other - z) + vec3f(delta * (pitch * other), 0.0);
     let distance2 = dot(v, v);
     let cosine = max(0.0, dot(n, v) * inverseSqrt(distance2 + 0.0001) - 0.045);

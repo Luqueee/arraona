@@ -74,9 +74,12 @@ export function updateBounce(rig: ReturnType<typeof createRig>, sky: Color, dire
   const position = rig.skyline.geometry.getAttribute("position");
   const colors = rig.skyline.geometry.getAttribute("color");
   const wall = new Color();
+  // A second diffuse bounce from sunlit walls reaches the shaded side of the street.
+  const fill = direct.clone().multiply(WALL_ALBEDO);
+  fill.multiplyScalar((0.55 * 0.4 * Math.hypot(rig.sun.position.x, rig.sun.position.z)) / Math.PI);
   for (let i = 0; i < position.count; i++) {
     const facing = -(position.getX(i) * rig.sun.position.x + position.getZ(i) * rig.sun.position.z) / WALL_RADIUS;
-    wall.copy(sky).multiplyScalar(0.45);
+    wall.copy(sky).multiplyScalar(0.5).add(fill);
     addScaled(wall, direct, 0.55 * Math.max(0, facing));
     addScaled(wall, ground, 0.5 * Math.PI);
     wall

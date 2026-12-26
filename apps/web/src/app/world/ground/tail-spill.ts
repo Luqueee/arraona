@@ -8,9 +8,9 @@ export class TailSpill {
   private readonly rotation = new Quaternion();
 
   update(night: number) {
-    const { position, quaternion, headlights, brake } = runtime.car;
+    const { position, quaternion, headlights, highBeams, fogLights, brake } = runtime.car;
     const rear = this.rear.value;
-    rear.w = night * ((headlights ? 0.055 : 0) + (brake > 0.02 ? 0.11 : 0));
+    rear.w = night * ((headlights || highBeams || fogLights ? 0.055 : 0) + (brake > 0.02 ? 0.11 : 0));
     if (!rear.w) return;
     const axis = this.axis.value.set(0, 0, 1).applyQuaternion(this.rotation.fromArray(quaternion));
     const offset = CAR.length * 0.5 + 0.35;

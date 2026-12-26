@@ -17,6 +17,35 @@ const SHIFT_MARGIN = 500;
 /** How much of the arc lies past the limiter. */
 const HEADROOM = 1.03;
 
+function useLampIndicator(key: "headlights" | "highBeams" | "fogLights" | "handbrake" | "signalLeft" | "signalRight") {
+  const icon = useRef<SVGSVGElement>(null);
+  useLayoutEffect(() => {
+    let shown: boolean | undefined;
+    return onFrame(() => {
+      const active = runtime.car[key];
+      if (active === shown) return;
+      shown = active;
+      icon.current!.toggleAttribute("data-on", active);
+    });
+  }, [key]);
+  return icon;
+}
+
+function TurnSignals() {
+  const left = useLampIndicator("signalLeft");
+  const right = useLampIndicator("signalRight");
+  return (
+    <div className="turn-signals">
+      <svg ref={left} viewBox="0 0 24 24" role="img" aria-label="Intermitente izquierdo">
+        <path d="M2 12 12 3v5h10v8H12v5Z" />
+      </svg>
+      <svg ref={right} viewBox="0 0 24 24" role="img" aria-label="Intermitente derecho">
+        <path d="M22 12 12 3v5H2v8h10v5Z" />
+      </svg>
+    </div>
+  );
+}
+
 /** Speed and gear inside an arc of revs, with a finer one for the turbo in the cars that have it. */
 function Dashboard({ spec }: { spec: CarSpec }) {
   const { redline, maxBoost } = spec.engine;
@@ -26,8 +55,10 @@ function Dashboard({ spec }: { spec: CarSpec }) {
   const gear = useRef<HTMLSpanElement>(null);
   const revs = useRef<SVGPathElement>(null);
   const boost = useRef<SVGPathElement>(null);
-  const handbrake = useRef<SVGSVGElement>(null);
-  const lights = useRef<SVGSVGElement>(null);
+  const handbrake = useLampIndicator("handbrake");
+  const lights = useLampIndicator("headlights");
+  const high = useLampIndicator("highBeams");
+  const fog = useLampIndicator("fogLights");
 
   useLayoutEffect(() => {
     let shownMode: typeof runtime.mode | undefined;
@@ -36,8 +67,6 @@ function Dashboard({ spec }: { spec: CarSpec }) {
     let shownRevs = -1;
     let shownBoost = -1;
     let shownShift: boolean | undefined;
-    let shownHandbrake: boolean | undefined;
-    let shownLights: boolean | undefined;
     return onFrame(() => {
       if (runtime.mode !== shownMode) {
         shownMode = runtime.mode;
@@ -71,14 +100,6 @@ function Dashboard({ spec }: { spec: CarSpec }) {
         shownShift = shift;
         panel.current!.toggleAttribute("data-shift", shift);
       }
-      if (car.handbrake !== shownHandbrake) {
-        shownHandbrake = car.handbrake;
-        handbrake.current!.toggleAttribute("data-on", shownHandbrake);
-      }
-      if (car.headlights !== shownLights) {
-        shownLights = car.headlights;
-        lights.current!.toggleAttribute("data-on", shownLights);
-      }
     });
   }, [redline, maxBoost]);
 
@@ -89,6 +110,7 @@ function Dashboard({ spec }: { spec: CarSpec }) {
         inner={maxBoost > 0 ? boost : undefined}
         redFrom={(redline - SHIFT_MARGIN) / (redline * HEADROOM)}
       >
+        <TurnSignals />
         <div className="speed-readout">
           <Digits count={3} cells={digits} />
           <span className="gear">
@@ -110,8 +132,14 @@ function Dashboard({ spec }: { spec: CarSpec }) {
             <circle cx="12" cy="12" r="7" />
             <path d="M4.2 5A10.5 10.5 0 0 0 4.2 19M19.8 5A10.5 10.5 0 0 1 19.8 19M10.2 15.6V8.6H12.6A2.1 2.1 0 0 1 12.6 12.8H10.2" />
           </svg>
-          <svg ref={lights} className="sign sign-lights" viewBox="0 0 24 24" role="img" aria-label="Luces">
+          <svg ref={lights} className="sign sign-lights" viewBox="0 0 24 24" role="img" aria-label="Luces cortas">
             <path d="M12.5 5.5H14A6.5 6.5 0 0 1 14 18.5H12.5C11 15 11 9 12.5 5.5ZM8.5 7L3 8.4M7.8 12L2.5 13M8.5 17L3 18.4" />
+          </svg>
+          <svg ref={high} className="sign sign-high" viewBox="0 0 24 24" role="img" aria-label="Luces largas">
+            <path d="M12.5 5.5H14A6.5 6.5 0 0 1 14 18.5H12.5C11 15 11 9 12.5 5.5ZM2 7H8M2 12H8M2 17H8" />
+          </svg>
+          <svg ref={fog} className="sign sign-lights" viewBox="0 0 24 24" role="img" aria-label="Antinieblas">
+            <path d="M14 5.5H15A6.5 6.5 0 0 1 15 18.5H14C12 15 12 9 14 5.5ZM10 7L2 9M10 12L2 14M10 17L2 19M6 4C1 9 11 15 6 21" />
           </svg>
         </div>
       </Dial>

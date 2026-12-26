@@ -79,7 +79,7 @@ export class TrackClient {
     const { vehicle } = sim;
     if (this.socket?.readyState === WebSocket.OPEN && now - this.sent >= 30 && this.socket.bufferedAmount < 2048) {
       const { forward, back, steer, keys, handbrake } = controls;
-      const { paint, headlights } = runtime.car;
+      const { paint, headlights, highBeams, fogLights } = runtime.car;
       this.socket.send(
         JSON.stringify({
           forward,
@@ -89,6 +89,10 @@ export class TrackClient {
           handbrake,
           paint,
           headlights,
+          highBeams,
+          fogLights,
+          signalLeft: runtime.car.signalLeft,
+          signalRight: runtime.car.signalRight,
           carId,
           modId,
           reset: this.reset,
@@ -124,6 +128,10 @@ export class TrackClient {
     this.q.copy(a.rotation).slerp(this.target.copy(b.rotation), t).toArray(car.quaternion);
     car.paint = b.paint;
     car.headlights = b.headlights;
+    car.highBeams = b.highBeams ?? false;
+    car.fogLights = b.fogLights ?? false;
+    car.signalLeft = b.signalLeft ?? false;
+    car.signalRight = b.signalRight ?? false;
     car.speed = b.speed;
     car.brake = b.brake;
     for (let i = 0; i < 4; i++) {

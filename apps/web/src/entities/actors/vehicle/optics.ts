@@ -1,6 +1,9 @@
 /** Stored in the spare byte of aPart. Brake lights can illuminate independently. */
 export function opticalGain(name: string) {
   switch (name) {
+    case "lamp_fog":
+      return 2;
+    case "lamp_high":
     case "lamp_head":
       return 5;
     case "lamp_beam":

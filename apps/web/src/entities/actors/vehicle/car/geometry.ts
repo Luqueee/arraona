@@ -44,9 +44,9 @@ function pieceDetails(mesh: Piece["mesh"], control: number | undefined, palette:
   const { position: from, normal: facing, color } = attributes;
   const channel = mesh.material.map?.channel;
   const uv = (channel && attributes[`uv${channel}`]) || attributes.uv;
-  const slot = palette ? palette.index(mesh.material) : 0;
-  // Mirrors show the street behind, whatever stands in front of them.
   const name = trimName(mesh.material.name);
+  const { slot, right } = materialSlots(mesh, palette, name);
+  // Mirrors show the street behind, whatever stands in front of them.
   const open = name === "mirror";
   const [left, top, wide, high] = PAGE[name] ?? [0, 0, PAGE_WIDTH, PAGE_HEIGHT];
   // The boot is held at its foot and follows the lever at its neck.
@@ -56,11 +56,20 @@ function pieceDetails(mesh: Piece["mesh"], control: number | undefined, palette:
   if (boot) mesh.geometry.computeBoundingBox();
   const foot = mesh.geometry.boundingBox?.min.y ?? 0;
   const neck = mesh.geometry.boundingBox?.max.y ?? 1;
-  return { source, from, facing, color, uv, slot, open, left, top, wide, high, boot, flexHeight, pivotY, foot, neck };
+  return { source, from, facing, color, uv, slot, right, open, left, top, wide, high, boot, flexHeight, pivotY, foot, neck };
 }
 
-/** One geometry out of many, each vertex carrying its part of the palette and its share of sky. */
-export function merge(list: Piece[], palette: Palette | null) {
+/** Assign paired reflectors by car-space X, keeping the original batch and vertex buffers. */
+function materialSlots(mesh: Piece["mesh"], palette: Palette | null, name: string) {
+  if (!palette) return { slot: 0 };
+  if (!name.startsWith("lamp_signal_") && name !== "zenki_amber") return { slot: palette.index(mesh.material, name) };
+  return {
+    slot: palette.index(mesh.material, `${name}_left`),
+    right: palette.index(mesh.material, `${name}_right`),
+  };
+}
+
+function mergeBuffers(list: Piece[]) {
   let vertices = 0;
   let corners = 0;
   for (const { mesh } of list) {
@@ -73,15 +82,28 @@ export function merge(list: Piece[], palette: Palette | null) {
   const sky = new Uint8Array(vertices);
   const part = new Uint8Array(vertices * 4);
   const index = new Uint32Array(corners);
+  return { position, normal, uvs, sky, part, index };
+}
+
+function assignRightSlot({ position, part }: ReturnType<typeof mergeBuffers>, start: number, end: number, right?: number) {
+  if (right === undefined) return;
+  for (let i = start; i < end; i++) if (position[i * 3]! > 0) part[i * 4] = right;
+}
+
+/** One geometry out of many, each vertex carrying its part of the palette and its share of sky. */
+export function merge(list: Piece[], palette: Palette | null) {
+  const buffers = mergeBuffers(list);
+  const { position, normal, uvs, sky, part, index } = buffers;
   const p = new Vector3();
   const turn = new Matrix3();
   let v = 0;
   let c = 0;
   for (const { mesh, matrix, control } of list) {
-    const { source, from, facing, color, uv, slot, open, left, top, wide, high, boot, flexHeight, pivotY, foot, neck } =
+    const { source, from, facing, color, uv, slot, right, open, left, top, wide, high, boot, flexHeight, pivotY, foot, neck } =
       pieceDetails(mesh, control, palette);
     turn.getNormalMatrix(matrix);
     const gain = opticalGain(trimName(mesh.material.name));
+    const start = v;
     for (let i = 0; i < source!.count; i++) index[c++] = v + source!.getX(i);
     for (let i = 0; i < from!.count; i++, v++) {
       p.fromBufferAttribute(from!, i)
@@ -104,6 +126,7 @@ export function merge(list: Piece[], palette: Palette | null) {
           : 1;
       part[v * 4 + 2] = Math.round(255 * weight);
     }
+    assignRightSlot(buffers, start, v, right);
   }
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(position, 3));

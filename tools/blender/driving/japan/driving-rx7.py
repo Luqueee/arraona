@@ -12,6 +12,7 @@ import urllib.request
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Matrix, Vector
 
 def clean():
@@ -82,6 +83,37 @@ def inside_surface(source, name, lining, roof=False):
     inner.data.materials.append(lining)
     inner.data.update()
     return inner
+
+
+# Half width of the black garnish, and the metric cell each round lamp is drawn in by the shader.
+GARNISH, CELL = .33, .14
+
+
+def split_rear_lamps(lamps):
+    """Gloss black garnish in the middle of the wrap-around strip, three round lamps under smoked glass at each end."""
+    lamps.data.materials.append(material("rx7_garnish", (.004, .004, .005), .2, .05))
+    bm = bmesh.new()
+    bm.from_mesh(lamps.data)
+    for x in (-GARNISH, GARNISH):
+        geometry = [*bm.verts, *bm.edges, *bm.faces]
+        bmesh.ops.bisect_plane(bm, geom=geometry, plane_co=(x, 0, 0), plane_no=(1, 0, 0), dist=1e-6)
+    bm.to_mesh(lamps.data)
+    bm.free()
+    # The strip climbs towards its ends; follow its centre line so the lamps stay round.
+    mids = []
+    for start in range(int((.76 - GARNISH) / .05) + 1):
+        low = GARNISH + start * .05
+        heights = [v.co.z for v in lamps.data.vertices if low <= abs(v.co.x) < low + .05]
+        if heights:
+            mids.append((low + .025, (min(heights) + max(heights)) / 2))
+    centre = np.polynomial.Polynomial.fit(*zip(*mids), 2)
+    uvs = lamps.data.uv_layers.active or lamps.data.uv_layers.new(name="UVMap")
+    for face in lamps.data.polygons:
+        if abs(face.center.x) < GARNISH:
+            face.material_index = 1
+        for index in face.loop_indices:
+            co = lamps.data.vertices[lamps.data.loops[index].vertex_index].co
+            uvs.data[index].uv = ((abs(co.x) - GARNISH) / CELL, (co.z - centre(abs(co.x))) / CELL + .5)
 
 
 def main():
@@ -194,14 +226,21 @@ def main():
                     ob.data.materials[i] = material("paint", (.8, .8, .8), .35, .3)
                 elif name.startswith(("headlights.",)):
                     ob.data.materials[i] = material("lamp_head", (.9, .88, .8), .1, .3)
-                elif name.startswith(("rear_lights.", "rear_headlight", "bacl_lamp")):
-                    ob.data.materials[i] = material("lamp_brake", (.65, .025, .015), .1, .3)
+                elif name.startswith("rear_headlight"):
+                    lamps = ob
+                    ob.data.materials[i] = material("lamp_brake", (.09, .003, .003), .1, .08)
+                elif name.startswith("rear_lights."):
+                    # Bumper reflectors return light but never make their own.
+                    ob.data.materials[i] = material("rx7_reflector", (.22, .006, .004), .2, .16)
+                elif name.startswith("bacl_lamp"):
+                    ob.data.materials[i] = material("lamp_reverse", (.05, .05, .055), .1, .1)
                 elif name.startswith("mirror"):
                     ob.data.materials[i] = bpy.data.materials["mirror"]
                 elif name.startswith(("muffler", "44343")):
                     ob.data.materials[i] = material("rx7_steel", (.32, .31, .29), .86, .3)
                 else:
                     ob.data.materials[i] = material("rx7_trim", (.012, .013, .014), .1, .42)
+        split_rear_lamps(lamps)
         panel = join(body, "body")
         glass = join(glass, "glass")
         distant_body = panel.copy()

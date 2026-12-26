@@ -1468,6 +1468,15 @@
   @apply leading-[1.2];
   @apply [text-decoration:none];
 }
+.turn-signals {
+  @apply absolute flex gap-4 top-[16%] left-1/2 -translate-x-1/2;
+}
+.turn-signals svg {
+  @apply size-5 fill-white/20;
+}
+.turn-signals svg[data-on] {
+  @apply fill-[#74e08f];
+}
 .signs {
   @apply flex;
   @apply gap-[0.75rem];
@@ -1487,6 +1496,9 @@
 }
 .sign-lights[data-on] {
   @apply [stroke:#74e08f];
+}
+.sign-high[data-on] {
+  @apply [stroke:#66baff];
 }
 
 .hint {

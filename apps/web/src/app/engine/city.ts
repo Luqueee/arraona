@@ -239,7 +239,12 @@ export class CityClient {
       }
       car.speed = b[7]!;
       car.brake = b[8]!;
-      car.headlights = !!b[9];
+      const lamps = b[9]!;
+      car.headlights = !!(lamps & 1);
+      car.highBeams = !!(lamps & 2);
+      car.fogLights = !!(lamps & 4);
+      car.signalLeft = !!(lamps & 8);
+      car.signalRight = !!(lamps & 16);
       let i = 10;
       for (const wheel of car.wheels) {
         wheel.drop = a[i]! + t * (b[i]! - a[i]!);

@@ -103,7 +103,8 @@ function solidColorNode(solid: MeshStandardNodeMaterial, surface: SolidSurface) 
 
 function solidFinish(solid: MeshStandardNodeMaterial, surface: SolidSurface) {
   const { solidLayer, solidNormal, isCurtain, window, sign, nightNode, room, jointX } = surface;
-  solid.normalNode = normalMap(select(solidLayer.lessThan(9), solidNormal.rgb, vec3(0.5, 0.5, 1)));
+  // The blue channel stores roughness, not the tangent-space normal's Z component.
+  solid.normalNode = normalMap(select(solidLayer.lessThan(9), vec3(solidNormal.rg, 1), vec3(0.5, 0.5, 1)));
   solid.roughnessNode = select(
     solidLayer.lessThan(9),
     clamp(solidNormal.b, 0.4, 1),

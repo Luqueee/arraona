@@ -42,6 +42,13 @@ export function prepareTrack(root: string) {
   })());
 }
 
+function validSwitches(d: Drive) {
+  return (
+    [d.keys, d.easy, d.handbrake, d.headlights, d.reset].every((v) => typeof v === "boolean") &&
+    [d.highBeams, d.fogLights, d.signalLeft, d.signalRight].every((v) => v === undefined || typeof v === "boolean")
+  );
+}
+
 function valid(d: Drive) {
   return (
     d &&
@@ -50,7 +57,7 @@ function valid(d: Drive) {
     (d.modId === null || mods.has(d.modId)) &&
     typeof d.paint === "string" &&
     /^#[\da-f]{6}$/i.test(d.paint) &&
-    [d.keys, d.easy, d.handbrake, d.headlights, d.reset].every((v) => typeof v === "boolean") &&
+    validSwitches(d) &&
     [d.forward, d.back, d.steer, d.sent].every(Number.isFinite) &&
     d.forward >= 0 &&
     d.forward <= 1 &&
@@ -68,6 +75,10 @@ function pose({ simulation, drive }: Seat): Pose | null {
     carId,
     modId,
     headlights,
+    highBeams: drive.highBeams ?? false,
+    fogLights: drive.fogLights ?? false,
+    signalLeft: drive.signalLeft ?? false,
+    signalRight: drive.signalRight ?? false,
     paint,
     position,
     rotation,

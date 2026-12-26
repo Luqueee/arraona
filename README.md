@@ -19,7 +19,8 @@ Append `?pista` to the URL printed by Vite, for example `http://localhost:5173/?
 | Space | Handbrake or jump |
 | E or F | Interact, enter or exit the car |
 | C / B | Switch camera / look back |
-| H | Toggle headlights |
+| H / J / U | Toggle low beams / high beams / front fog lights independently |
+| I / O / P | Left indicator / hazards / right indicator. Indicators cancel when steering returns to centre after a turn. Press again to cancel manually. |
 | K | Quick car selector |
 | R | Reset the vehicle |
 | V | Drone mode |

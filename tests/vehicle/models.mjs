@@ -57,5 +57,18 @@ for (const [file, halfTrack, halfWheelbase, radius, boost] of [
   const materials = (name) => mesh(name).primitives.map((p) => gltf.materials[p.material].name);
   for (const name of ["paint", "lamp_brake"]) assert(materials("body").includes(name), `${file}: missing ${name}`);
   assert(materials("glass").includes("glass"), `${file}: missing glass material`);
+  if (file === "car.glb") {
+    for (const level of ["body", "distant"]) {
+      const bounds = (name) => {
+        const part = mesh(level).primitives.find((p) => gltf.materials[p.material].name === name);
+        assert(part, `${level}: missing ${name}`);
+        return gltf.accessors[part.attributes.POSITION];
+      };
+      const brake = bounds("lamp_brake");
+      const tail = bounds("lamp_tail");
+      assert(Math.abs(brake.min[1] - tail.max[1]) < 0.0001, `${level}: uneven brake and tail light boundary`);
+      assert(Math.abs(brake.max[0] - tail.max[0]) < 0.0001, `${level}: uneven indicator boundary`);
+    }
+  }
   console.log(`${file}: driven-car geometry and controls OK`);
 }

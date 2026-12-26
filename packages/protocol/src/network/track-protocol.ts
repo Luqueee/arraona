@@ -8,6 +8,10 @@ export interface Drive extends DriveControls {
   modId: string | null;
   easy: boolean;
   headlights: boolean;
+  highBeams?: boolean;
+  fogLights?: boolean;
+  signalLeft?: boolean;
+  signalRight?: boolean;
   paint: string;
   reset: boolean;
   sent: number;
@@ -23,6 +27,10 @@ export interface Pose {
   speed: number;
   brake: number;
   headlights: boolean;
+  highBeams?: boolean;
+  fogLights?: boolean;
+  signalLeft?: boolean;
+  signalRight?: boolean;
   paint: string;
 }
 

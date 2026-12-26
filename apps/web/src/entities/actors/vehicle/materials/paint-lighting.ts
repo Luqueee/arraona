@@ -24,7 +24,7 @@ export class PaintMaterial extends MeshPhysicalNodeMaterial {
       const sky = smoothstep(-0.08, 0.35, reflected.y);
       const street = this.baked
         ? mix(float(1), mix(float(1.7), float(2.8), sky), smoothstep(0.05, 0.55, facing))
-        : mix(float(0.3), float(1), smoothstep(0.1, 0.6, reflected.y));
+        : mix(float(0.38), float(1.18), smoothstep(-0.15, 0.18, reflected.y));
       (model.clearcoatSpecularIndirect as Node<"vec3">).mulAssign(smoothstep(0.05, 0.6, this.shelter).mul(street));
     };
     return model;

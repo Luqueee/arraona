@@ -39,7 +39,8 @@ export function createWebGPUBuildingMaterials(textures: BuildingTextures, night:
       const light = cellLightMap(map, float(0)).r;
       const falloff = smoothstep(1, 6, panel.y.sub(misc.x.mul(0.01).sub(300))).oneMinus();
       const bounce = light
-        .pow(3)
+        .pow(2)
+        .mul(0.9)
         .mul(falloff)
         .mul(nightNode)
         .mul(1 / Math.PI);

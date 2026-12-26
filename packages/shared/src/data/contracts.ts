@@ -533,6 +533,11 @@ export interface CarState {
    * Lever: -1 to 1, right and forward positive; along 0 is neutral. */
   shift: { hand: number; clutch: number; across: number; along: number };
   headlights: boolean;
+  highBeams: boolean;
+  fogLights: boolean;
+  /** Lit indicators for this frame, including both sides during hazards. */
+  signalLeft: boolean;
+  signalRight: boolean;
   paint: string;
 }
 
