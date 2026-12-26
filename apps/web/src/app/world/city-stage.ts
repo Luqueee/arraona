@@ -1,4 +1,4 @@
-import { type Camera, type DataTexture, Group, type Scene, type WebGLRenderer } from "three";
+import { type Camera, Group, type Scene, type WebGLRenderer } from "three";
 import { type CellId, cellCentre, useGame } from "@arraona/shared";
 import * as World from "~/shared/world";
 import { ChunkMesh, type ChunkOptions, chunkSettings } from "./chunk-mesh";
@@ -122,13 +122,13 @@ export class CityStage implements World.Stage {
     for (const [layer, chunked] of ground) {
       add(
         chunked,
-        this.optionsFor(layer, map, () => this.ground.forCell(layer, map, this.buildings.night)),
+        this.optionsFor(layer, () => this.ground.forCell(layer, map, this.buildings.night)),
       );
     }
     if (buildings.facade) {
       add(
         buildings.facade,
-        this.optionsFor("facade", map, () => this.buildings.facadeForCell(map)),
+        this.optionsFor("facade", () => this.buildings.facadeForCell(map)),
         "facade",
       );
     }
@@ -149,12 +149,12 @@ export class CityStage implements World.Stage {
     return group;
   }
 
-  private optionsFor(name: string, map: DataTexture, create: () => ChunkOptions) {
-    const key = `${name}:${map.image.width}`;
-    let options = this.cellMaterials.get(key);
+  /** A material made again would be compiled again, in the middle of a drive. */
+  private optionsFor(name: string, create: () => ChunkOptions) {
+    let options = this.cellMaterials.get(name);
     if (!options) {
       options = create();
-      this.cellMaterials.set(key, options);
+      this.cellMaterials.set(name, options);
     }
     return options;
   }

@@ -8,68 +8,12 @@ import { FrameDriver } from "./frame-driver";
 import { onTrack, START_Z, useGame } from "@arraona/shared";
 import { TestTrack } from "../world/test-track-scene";
 import { Gameplay } from "./player/gameplay";
-import { City, isSettled } from "../world/city";
+import { City } from "../world/city";
 import { recommendQuality } from "../world/render-output";
-import { scenePipeline } from "./env/webgpu-effects";
+import { SceneReady } from "./scene-ready";
 import { groundHeight } from "~/shared/world";
 import type { Session } from "./player/session/session";
 import { createRenderer, selectRenderer, setRendererIdentity, type RenderBackend } from "./render-backend";
-
-const SMOOTH_FRAMES = 12;
-const MAX_WARMUP_SECONDS = 25;
-
-function warmingUp() {
-  return useGame.getState().phase === "loading" && isSettled();
-}
-
-/**
- * Shaders compile on first use, which freezes whole frames. The loading screen stays up until the city is built,
- * everything is compiled and the picture runs steadily; that last part only for a limited time, as some machines never
- * get there.
- */
-function SceneReady({ failed }: { failed: (error: unknown) => void }) {
-  const elapsed = useRef(0);
-  const smooth = useRef(0);
-  const shaders = useRef<"waiting" | "compiling" | "ready">("waiting");
-  const generation = useRef(0);
-  useEffect(
-    () => () => {
-      generation.current++;
-    },
-    [],
-  );
-  function steadyFrames() {
-    return elapsed.current > (onTrack ? 0.25 : 2) && smooth.current >= SMOOTH_FRAMES;
-  }
-  useFrame((_, delta) => {
-    if (!warmingUp()) return;
-    elapsed.current += delta;
-    smooth.current = delta < 0.1 ? smooth.current + 1 : 0;
-    const steady = steadyFrames();
-    if (steady && shaders.current === "waiting") {
-      shaders.current = "compiling";
-      const current = generation.current;
-      void scenePipeline.current!.compile().then(
-        () => {
-          if (current !== generation.current) return;
-          shaders.current = "ready";
-          smooth.current = 0;
-        },
-        (error: unknown) => {
-          if (current !== generation.current) return;
-          console.error("[Arraona] Shader warmup failed", error);
-          failed(error);
-          shaders.current = "ready";
-        },
-      );
-      return;
-    }
-    if ((steady && shaders.current === "ready") || elapsed.current > MAX_WARMUP_SECONDS) {
-      useGame.setState({ phase: "menu" });
-    }
-  });
-  return null;
-}
 
 /** Plaça del Doctor Robert, between the town hall and Sant Fèlix. */
 const focus = { x: 158, z: 185 };
@@ -200,13 +144,14 @@ function configureCanvas({ gl }: Parameters<NonNullable<ComponentProps<typeof Ca
 export default function GameCanvas() {
   const quality = useGame((s) => s.quality);
   const { backend, sessionRef } = useRendererBackend();
+  const [compiling, setCompiling] = useState(false);
 
   if (!backend) return null;
   return (
     <Canvas
       key={backend.adapter}
       flat
-      frameloop="demand"
+      frameloop={compiling ? "never" : "demand"}
       shadows={{ type: PCFShadowMap }}
       dpr={[1, QUALITY[quality].maxDpr]}
       camera={{ fov: 58, near: 0.2, far: 6000 }}
@@ -230,6 +175,7 @@ export default function GameCanvas() {
       </Suspense>
       <MenuCamera />
       <SceneReady
+        compiling={setCompiling}
         failed={(error) => {
           backend.device.destroy();
           useGame.setState({ error: `El juego necesita un navegador compatible con WebGPU. Motivo: ${String(error)}` });

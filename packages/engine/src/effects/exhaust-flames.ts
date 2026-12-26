@@ -66,7 +66,7 @@ export class ExhaustFlames {
     );
     geometry.setAttribute("origin", this.attributes[0]!);
     geometry.setAttribute("aim", this.attributes[1]!);
-    geometry.setAttribute("trait", this.attributes[2]!);
+    geometry.setAttribute("flameTrait", this.attributes[2]!);
     const material = exhaustNodes(this.eye, this.values);
     this.mesh = new Mesh(geometry, material);
     this.mesh.frustumCulled = false;

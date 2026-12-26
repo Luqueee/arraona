@@ -51,7 +51,8 @@ function exhaustSetup(eyeValue: Vector3, values: { time: number; flame: number; 
   const { material, eye, time, flame, glow } = exhaustUniforms(eyeValue, values);
   const origin = attribute("origin", "vec4");
   const aim = attribute("aim", "vec4");
-  const trait = attribute("trait", "vec4");
+  // Not "trait", which WGSL reserves.
+  const trait = attribute("flameTrait", "vec4");
   const age = time.sub(origin.w).div(aim.w);
   const jet = trait.x.lessThan(0.5);
   const ground = trait.x.lessThan(1.5);

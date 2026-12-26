@@ -1,10 +1,9 @@
 import { DoubleSide, MeshDepthMaterial } from "three";
 import type { DataTexture, IUniform } from "three";
-import { float, positionLocal, smoothstep, texture, vec3 } from "three/tsl";
+import { float, smoothstep, vec3 } from "three/tsl";
 import type { MeshStandardNodeMaterial, Node } from "three/webgpu";
 
-import { CELL } from "@arraona/shared";
-
+import { cellLightMap } from "../../ground/irradiance-webgpu";
 import type { BuildingTextures } from "../textures";
 import { facadeInputs, facadeMaterial } from "./facade";
 import { createRail } from "./rail";
@@ -37,10 +36,7 @@ export function createWebGPUBuildingMaterials(textures: BuildingTextures, night:
       const wall = facade.clone();
       wall.setupLightingModel = facade.setupLightingModel;
       wall.setupSpecular = facade.setupSpecular;
-      const streetUv = positionLocal.xz.mul((1 - 2 / map.image.width) / CELL).add(0.5);
-      const lightMap = texture(map, streetUv, float(0));
-      lightMap.onObjectUpdate(({ object }) => object!.userData.streetLight);
-      const light = lightMap.r;
+      const light = cellLightMap(map, float(0)).r;
       const falloff = smoothstep(1, 6, panel.y.sub(misc.x.mul(0.01).sub(300))).oneMinus();
       const bounce = light
         .pow(3)

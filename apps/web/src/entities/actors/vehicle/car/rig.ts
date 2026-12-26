@@ -2,14 +2,12 @@ import {
   BufferGeometry,
   type Camera,
   CanvasTexture,
-  DoubleSide,
   Group,
   InstancedMesh,
   type Material,
   MathUtils,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
   Quaternion,
@@ -23,7 +21,7 @@ import { type CarSize, type CarState } from "@arraona/shared";
 import { drawRadioScreen } from "~/shared/radio";
 
 import { dashboardPage, DIAL_START, MAX_BOOST, PAGE, type BonnetPose, cockpits, RearView } from "../cabin";
-import { flakeTexture, createPaint, type Palette } from "../materials";
+import { flakeTexture, createPaint, createShadowOnlyMaterial, type Palette } from "../materials";
 import { Wheels } from "../running-gear";
 import { createPivots, prepareModel, buildCockpit, createBodywork } from "./assembly";
 import { dialSweeps, type Popup } from "./controls";
@@ -101,8 +99,7 @@ export class CarRig {
     const rolling = palette.solid(this.page, parts.tread);
     configureWheelMaterial(rolling, parts.bakedWheel, wheel.geometry, lod?.wheel);
     const clear = paneTable.panes(this.rear);
-    // Only the shadow maps ever see it.
-    const unseen = new MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: DoubleSide });
+    const unseen = createShadowOnlyMaterial();
     this.materials.push(this.paint, solid, rolling, clear, unseen);
 
     this.root.add(this.detail);

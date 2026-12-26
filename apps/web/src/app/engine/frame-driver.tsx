@@ -22,6 +22,8 @@ export function FrameDriver() {
   const canvas = useThree((s) => s.gl.domElement);
   useEffect(() => observePlayers(canvas), [canvas]);
   const invalidate = useThree((s) => s.invalidate);
+  // Stopped while shaders compile; nothing restarts the frames by itself afterwards.
+  const frameloop = useThree((s) => s.frameloop);
 
   useFrame(() => {
     if (isRunning()) invalidate();
@@ -46,7 +48,7 @@ export function FrameDriver() {
       clearInterval(menu);
       window.removeEventListener("focus", wake);
     };
-  }, [clock, invalidate]);
+  }, [clock, invalidate, frameloop]);
 
   return null;
 }

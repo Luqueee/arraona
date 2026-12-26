@@ -15,10 +15,23 @@ import {
   reference,
   smoothstep,
   texture,
+  uniform,
   vec2,
   vec3,
 } from "three/tsl";
 import type { TailSpill } from "./tail-spill";
+
+/**
+ * The light map of the cell being drawn. Its size is read per object, so that one material serves every cell.
+ */
+export function cellLightMap(map: DataTexture, level?: Node) {
+  const scale = uniform(0).onObjectUpdate(
+    ({ object }) => (1 - 2 / (object!.userData.streetLight as DataTexture).image.width) / CELL,
+  );
+  const node = texture(map, positionLocal.xz.mul(scale).add(0.5), level);
+  node.onObjectUpdate(({ object }) => object!.userData.streetLight);
+  return node;
+}
 
 /** Apply the same baked street irradiance and moving tail-light lobes to a node material. */
 export function litGroundNode(
@@ -40,13 +53,10 @@ export function litGroundNode(
   let street: Node<"vec3"> = vec3(0);
   let sheen: Node<"vec3"> = vec3(0);
   if (map) {
-    const scale = (1 - 2 / map.image.width) / CELL;
     const visibility = Fn((builder) =>
       builder.geometry.hasAttribute("lightVisibility") ? attribute("lightVisibility", "vec2") : vec2(1),
     )();
-    const lightMap = texture(map, positionLocal.xz.mul(scale).add(0.5));
-    lightMap.onObjectUpdate(({ object }) => object!.userData.streetLight);
-    const sources = lightMap.rg.mul(visibility);
+    const sources = cellLightMap(map).rg.mul(visibility);
     const pool = sources.r.mul(sources.r).mul(sources.r);
     street = vec3(0.88, 0.51, 0.25)
       .mul(pool)

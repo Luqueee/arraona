@@ -36,7 +36,7 @@ import { lampBloom } from "./lamp-bloom";
 import { urbanNight } from "./night";
 import { QUALITY } from "./quality";
 
-import type { Camera, Scene } from "three";
+import type { Camera, Object3D, Scene } from "three";
 function createPasses(renderer: WebGPURenderer, camera: Camera, scene: Scene, quality: keyof typeof QUALITY) {
   const preset = QUALITY[quality];
   const options = new URLSearchParams(location.search);
@@ -145,6 +145,25 @@ function disposePipeline(passes: ReturnType<typeof createPasses>, grade: ReturnT
   passes.beauty.dispose();
 }
 
+/**
+ * Also compiles what the camera does not see yet, so that it does not freeze a frame when it first appears. Three
+ * collects the objects before it first yields, so their flags can be restored as soon as the call returns.
+ */
+function compileWholeScene(compile: () => Promise<unknown>, scene: Scene) {
+  const changed: { object: Object3D; visible: boolean; frustumCulled: boolean }[] = [];
+  scene.traverse((object) => {
+    if (!("isMesh" in object) && !("isGroup" in object)) return;
+    changed.push({ object, visible: object.visible, frustumCulled: object.frustumCulled });
+    object.visible = true;
+    object.frustumCulled = false;
+  });
+  try {
+    return compile();
+  } finally {
+    for (const { object, visible, frustumCulled } of changed) Object.assign(object, { visible, frustumCulled });
+  }
+}
+
 export function createWebGpuPipeline(
   renderer: WebGPURenderer,
   camera: Camera,
@@ -162,7 +181,7 @@ export function createWebGpuPipeline(
   let previousScale = camera.projectionMatrix.elements[5];
   return {
     /** Compiles the scene for the render target and outputs that `render` draws into. */
-    compile: () => passes.beauty.compileAsync(renderer),
+    compile: () => compileWholeScene(() => passes.beauty.compileAsync(renderer), scene),
     render() {
       const { timeOfDay } = useGame.getState();
       if (history) {
