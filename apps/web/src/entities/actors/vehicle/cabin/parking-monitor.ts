@@ -21,7 +21,7 @@ import {
   vec3,
   vec4,
 } from "three/tsl";
-import { MeshBasicNodeMaterial } from "three/webgpu";
+import { MeshBasicNodeMaterial, type Node } from "three/webgpu";
 
 import type { CarSize } from "@arraona/shared";
 
@@ -88,8 +88,8 @@ export class ParkingMonitor {
     );
     const color = mix(feed, tint, guide);
     const edge = feedUv.min(vec2(1).sub(feedUv)).mul(vec2(576, 384));
-    // Encoded here because `draw` writes the canvas directly.
-    material.colorNode = sRGBTransferOETF(edge.x.min(edge.y).lessThan(5).select(vec3(0.012), color));
+    // Encoded here because `draw` writes the canvas directly. The typings lose that the result is still a vec3.
+    material.colorNode = sRGBTransferOETF(edge.x.min(edge.y).lessThan(5).select(vec3(0.012), color)) as Node<"vec3">;
     material.toneMapped = false;
     return material;
   }
