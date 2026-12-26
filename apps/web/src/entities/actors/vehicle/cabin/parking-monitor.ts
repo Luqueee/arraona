@@ -1,5 +1,26 @@
-import { Mesh, OrthographicCamera, PlaneGeometry, Vector2, RenderTarget, type WebGLRenderer } from "three";
-import { float, mix, positionGeometry, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from "three/tsl";
+import {
+  LinearSRGBColorSpace,
+  Mesh,
+  NoToneMapping,
+  OrthographicCamera,
+  PlaneGeometry,
+  Vector2,
+  RenderTarget,
+  type WebGLRenderer,
+} from "three";
+import {
+  float,
+  mix,
+  positionGeometry,
+  smoothstep,
+  sRGBTransferOETF,
+  texture,
+  uniform,
+  uv,
+  vec2,
+  vec3,
+  vec4,
+} from "three/tsl";
 import { MeshBasicNodeMaterial } from "three/webgpu";
 
 import type { CarSize } from "@arraona/shared";
@@ -67,7 +88,8 @@ export class ParkingMonitor {
     );
     const color = mix(feed, tint, guide);
     const edge = feedUv.min(vec2(1).sub(feedUv)).mul(vec2(576, 384));
-    material.colorNode = edge.x.min(edge.y).lessThan(5).select(vec3(0.012), color);
+    // Encoded here because `draw` writes the canvas directly.
+    material.colorNode = sRGBTransferOETF(edge.x.min(edge.y).lessThan(5).select(vec3(0.012), color));
     material.toneMapped = false;
     return material;
   }
@@ -77,12 +99,17 @@ export class ParkingMonitor {
     this.curvature.value = curvature;
     const w = Math.min(300, width * 0.46, height * 0.32);
     this.scale.set((2 * w) / width, (2 * w) / (1.5 * height));
-    const clear = gl.autoClear;
+    const { autoClear, toneMapping, outputColorSpace } = gl;
     try {
       gl.autoClear = false;
+      // With either of these set, WebGPURenderer draws into a buffer and then copies it over the whole canvas.
+      gl.toneMapping = NoToneMapping;
+      gl.outputColorSpace = LinearSRGBColorSpace;
       gl.render(this.screen, this.camera);
     } finally {
-      gl.autoClear = clear;
+      gl.autoClear = autoClear;
+      gl.toneMapping = toneMapping;
+      gl.outputColorSpace = outputColorSpace;
     }
   }
 
