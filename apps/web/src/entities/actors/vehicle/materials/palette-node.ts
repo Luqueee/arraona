@@ -167,7 +167,10 @@ function rearDiffusion(code: Node<"float">, night: Node<"float">, base: Node<"fl
   const p = uv().sub(0.5).mul(vec2(2.4, 2));
   const core = float(1).div(p.dot(p).mul(2.8).add(1));
   // Night exposure and bloom already amplify the red channel.
-  const spread = core.mul(2.9).add(0.09).mul(mix(1, 0.22, abs(night)));
+  const spread = core
+    .mul(2.9)
+    .add(0.09)
+    .mul(mix(1, 0.22, abs(night)));
   return select(code.equal(3).or(code.equal(6)), spread, base);
 }
 

@@ -9,8 +9,11 @@ export function pack(c: CarState): Motion[3] {
     ...c.quaternion,
     c.speed,
     c.brake,
-    Number(c.headlights) | (Number(c.highBeams) << 1) | (Number(c.fogLights) << 2) |
-      (Number(c.signalLeft) << 3) | (Number(c.signalRight) << 4),
+    Number(c.headlights) |
+      (Number(c.highBeams) << 1) |
+      (Number(c.fogLights) << 2) |
+      (Number(c.signalLeft) << 3) |
+      (Number(c.signalRight) << 4),
     a!.drop,
     a!.spin,
     a!.steer,

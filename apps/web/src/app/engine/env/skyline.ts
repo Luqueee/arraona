@@ -39,18 +39,22 @@ function makeGpuMaterial(night: { value: number }) {
   const frontage = smoothstep(-0.45, 0.7, cos(azimuth.mul(5)));
   // Bake recessed windows into the shared environment, not each reflective surface.
   const pane = abs(fract(vec2(azimuth.mul(64 / Math.PI), ray.y.mul(14))).sub(0.5));
-  const windows = smoothstep(0.22, 0.29, pane.x).oneMinus().mul(smoothstep(0.26, 0.34, pane.y).oneMinus());
+  const windows = smoothstep(0.22, 0.29, pane.x)
+    .oneMinus()
+    .mul(smoothstep(0.26, 0.34, pane.y).oneMinus());
   const glazing = windows.mul(smoothstep(0.08, 0.12, ray.y)).add(shop.mul(0.8));
   // Lamp-lit lower walls: a warm band for paint and glass to reflect after dark.
   const litWalls = smoothstep(0.02, 0.17, ray.y).oneMinus().mul(frontage.mul(0.6).add(0.4));
-  nodeMaterial.colorNode = vertexColor().rgb.mul(vec3(1).sub(vec3(0.68, 0.59, 0.46).mul(glazing))).add(
-    streetNight.mul(
-      vec3(8.5, 5.7, 3.1)
-        .mul(lamp.add(halo.mul(0.025)))
-        .add(vec3(0.12, 0.15, 0.2).mul(shop).mul(frontage))
-        .add(vec3(0.1, 0.063, 0.034).mul(litWalls)),
-    ),
-  );
+  nodeMaterial.colorNode = vertexColor()
+    .rgb.mul(vec3(1).sub(vec3(0.68, 0.59, 0.46).mul(glazing)))
+    .add(
+      streetNight.mul(
+        vec3(8.5, 5.7, 3.1)
+          .mul(lamp.add(halo.mul(0.025)))
+          .add(vec3(0.12, 0.15, 0.2).mul(shop).mul(frontage))
+          .add(vec3(0.1, 0.063, 0.034).mul(litWalls)),
+      ),
+    );
   return nodeMaterial;
 }
 

@@ -56,7 +56,25 @@ function pieceDetails(mesh: Piece["mesh"], control: number | undefined, palette:
   if (boot) mesh.geometry.computeBoundingBox();
   const foot = mesh.geometry.boundingBox?.min.y ?? 0;
   const neck = mesh.geometry.boundingBox?.max.y ?? 1;
-  return { source, from, facing, color, uv, slot, right, open, left, top, wide, high, boot, flexHeight, pivotY, foot, neck };
+  return {
+    source,
+    from,
+    facing,
+    color,
+    uv,
+    slot,
+    right,
+    open,
+    left,
+    top,
+    wide,
+    high,
+    boot,
+    flexHeight,
+    pivotY,
+    foot,
+    neck,
+  };
 }
 
 /** Assign paired reflectors by car-space X, keeping the original batch and vertex buffers. */
@@ -85,7 +103,12 @@ function mergeBuffers(list: Piece[]) {
   return { position, normal, uvs, sky, part, index };
 }
 
-function assignRightSlot({ position, part }: ReturnType<typeof mergeBuffers>, start: number, end: number, right?: number) {
+function assignRightSlot(
+  { position, part }: ReturnType<typeof mergeBuffers>,
+  start: number,
+  end: number,
+  right?: number,
+) {
   if (right === undefined) return;
   for (let i = start; i < end; i++) if (position[i * 3]! > 0) part[i * 4] = right;
 }
@@ -99,8 +122,25 @@ export function merge(list: Piece[], palette: Palette | null) {
   let v = 0;
   let c = 0;
   for (const { mesh, matrix, control } of list) {
-    const { source, from, facing, color, uv, slot, right, open, left, top, wide, high, boot, flexHeight, pivotY, foot, neck } =
-      pieceDetails(mesh, control, palette);
+    const {
+      source,
+      from,
+      facing,
+      color,
+      uv,
+      slot,
+      right,
+      open,
+      left,
+      top,
+      wide,
+      high,
+      boot,
+      flexHeight,
+      pivotY,
+      foot,
+      neck,
+    } = pieceDetails(mesh, control, palette);
     turn.getNormalMatrix(matrix);
     const gain = opticalGain(trimName(mesh.material.name));
     const start = v;
